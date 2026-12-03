@@ -9,6 +9,12 @@ How it works (see CLAUDE.md "dump.md: idea inbox"):
 ## Inbox
 
 ## Reviewed
+- [2026-12-03] Remove analysis dropdown from the top bar → conflicts with CONCEPTS A10 (header selector scopes every page); owner: skip → no change
+- [2026-12-03] Detect randomized MAC → already done (oui.py locally administered bit, vendor "Private (randomised) MAC"); owner wanted it in Type: "Randomized MAC" note in the Type cell and pop-up, type unchanged (A14 weights kept) → CONCEPTS A10, brief §9 → b85841b
+- [2026-12-03] Settings sections closed by default → conflicted with CONCEPTS A10 ("all open"); done, `#tab-<name>` still opens its section → CONCEPTS A10, brief §9 → b85841b
+- [2026-12-03] Cases: "Attacker"/"Victim" → "Source"/"Destination" → conflicts with CONCEPTS A10; owner: skip → no change
+- [2026-12-03] Which phase is not done → C1–C4 completed (awaiting owner demos), Phase 4 Cutover not started; Tailscale is development-only, W9 UFW LAN-only stands; stale health line dropped from RAD-PLAN Phase 4 → RAD-PLAN → b85841b
+- [2026-12-03] ./stopnetseer.sh + stop every related process (Suricata kept running after a forced stop) → new; offline tools under `setpriv --pdeathsig TERM` (verified: child dies on parent SIGKILL, plain Popen child survived), app shutdown and start-up stop open live sessions (owner chose), script stops app then leftovers and live units → CONCEPTS A13, brief §6c, CLAUDE.md, RAD-PLAN → b85841b
 - [2026-12-03] Remove Network Health → conflicted with CONCEPTS A5.4/A5.6/A10; owner chose full removal; done (no P(N), health, gauge or saturation check; I1 now evidence only) → CONCEPTS glossary/A5.4/A5.6/A10, brief §6/§9/§10, WRITEUP §4, CLAUDE.md → 4e2ae92, 9d14e5f
 - [2026-12-03] "Incident" → "Case" → conflicted with CONCEPTS glossary ("possible incident"); owner chose a full rename; done in UI, URLs (/cases, old /incidents 404), schema (cases, case_groups, case_id, in-place migration), tests and docs; real DB migrated, data kept → CONCEPTS, brief, WRITEUP, RAD-PLAN → 9d14e5f
 - [2026-12-03] Settings tabs → one page of collapsible sections, Configuration first, all open → conflicted with brief §9 ("one tab per section"); done → CONCEPTS A10, brief §9 → 4e2ae92
