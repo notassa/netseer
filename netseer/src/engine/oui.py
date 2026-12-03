@@ -68,6 +68,14 @@ def _load(path: str) -> dict[str, str]:
     return table
 
 
+def is_randomised(mac: str | None) -> bool:
+    """True when the MAC is 12 hex digits whose first octet has the locally administered bit set."""
+    hexdigits = (mac or "").replace(":", "").replace("-", "").upper()
+    if not re.fullmatch(r"[0-9A-F]{12}", hexdigits):
+        return False
+    return bool(int(hexdigits[:2], 16) & 0x02)
+
+
 def vendor_for(mac: str | None, oui_csv: str | Path) -> str | None:
     """Vendor name for a MAC, the private-MAC label for locally administered addresses, or None if unknown."""
     if not mac:
@@ -75,8 +83,7 @@ def vendor_for(mac: str | None, oui_csv: str | Path) -> str | None:
     hexdigits = mac.replace(":", "").replace("-", "").upper()
     if len(hexdigits) != 12:
         return None
-    first = int(hexdigits[:2], 16)
-    if first & 0x02:            # locally administered bit: phones and laptops randomise their MAC
+    if is_randomised(mac):      # locally administered bit: phones and laptops randomise their MAC
         return PRIVATE_MAC
     manuf = _manuf(str(MANUF_PATH))
     for bits in (36, 28, 24):
@@ -102,7 +109,7 @@ def online_vendors(conn: sqlite3.Connection, analysis_id: int, get=httpx.get) ->
         hexdigits = mac.replace(":", "").replace("-", "").upper()
         if len(hexdigits) != 12 or not is_unicast(mac):
             continue
-        if int(hexdigits[:2], 16) & 0x02:       # locally administered bit: randomised MACs are never sent
+        if is_randomised(mac):                  # locally administered bit: randomised MACs are never sent
             continue
         oui = hexdigits[:6]
         indicator = f"maclookup:{oui}"
@@ -182,7 +189,8 @@ def sll_macs(capture: Path) -> dict[str, str]:
     if struct.unpack(f"{endian}I", head[20:24])[0] not in SLL_LINKTYPES:
         return {}
     seen: dict[str, Counter] = defaultdict(Counter)
-    proc = subprocess.Popen([str(app_config("tcpdump_bin")), "-e", "-nn", "-r", str(capture), "-c", str(SLL_MAX_PACKETS),
+    proc = subprocess.Popen(["setpriv", "--pdeathsig", "TERM", "--",        # ends with the app (as ingest.child_cmd)
+                             str(app_config("tcpdump_bin")), "-e", "-nn", "-r", str(capture), "-c", str(SLL_MAX_PACKETS),
                              "ip"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     for line in proc.stdout:
         if (hit := parse_sll_line(line)) and is_unicast(hit[1]):

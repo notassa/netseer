@@ -18,6 +18,7 @@ from netseer.src.engine.acp import ensure_acp, rescore
 from netseer.src.engine.constants import DEVICE_TYPE, DEVICE_TYPE_LABEL
 from netseer.src.engine.netmap import build_map
 from netseer.src.engine.networks import ensure_networks
+from netseer.src.engine.oui import is_randomised
 from netseer.src.engine.scorer import device_bands
 
 router = APIRouter()
@@ -55,6 +56,7 @@ def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
             "WHERE analysis_id = ? AND kind = 'proto' GROUP BY ip", (selected["id"],))}
         for r in rows:
             d = dict(r)
+            d["randomised"] = is_randomised(r["mac"])
             d["services"] = json.loads(r["services_json"] or "[]")
             d["risk_label"] = bands.get(r["ip"], "Low")
             if r["ip"] in vol:

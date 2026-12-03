@@ -12,7 +12,7 @@ from netseer.src.api.routers.alerts import top_devices
 from netseer.src.api.routers.home import format_total
 from netseer.src.config import CONFIG_DIR, setting_defaults
 from netseer.src.database import db
-from netseer.src.engine import logger
+from netseer.src.engine import logger, oui
 from netseer.tests.test_auth import USER_PW, csrf, do_setup, login
 from netseer.tests.test_ingest import needs_suricata, upload
 from netseer.tests.test_logger import FIXTURE, OUI
@@ -388,6 +388,23 @@ def test_protocols_api(analysed):
     assert client.get("/api/analyses/1/protocols?ip=192.168.100.24").json()["proto"]
     assert client.get("/api/analyses/1/protocols?ip=203.0.113.99").json() == {"proto": [], "app": []}
     assert client.get("/api/analyses/999/protocols").status_code == 404
+
+
+def test_randomised_mac_noted_in_type(analysed):
+    client, conn = analysed
+    conn.execute("UPDATE devices SET mac = 'b2:18:57:dc:ab:20' WHERE analysis_id = 1 AND ip = '192.168.100.50'")
+    conn.execute("UPDATE devices SET mac = '00:50:56:00:00:01' WHERE analysis_id = 1 AND ip = '192.168.100.60'")
+    conn.commit()
+    page = client.get("/devices").text
+    assert "Randomized MAC" in page
+    assert page.count("Randomized MAC") == 2      # table cell plus the one device's popup
+
+
+def test_is_randomised():
+    assert oui.is_randomised("b2:18:57:dc:ab:20") is True
+    assert oui.is_randomised("00:50:56:00:00:01") is False
+    assert oui.is_randomised(None) is False
+    assert oui.is_randomised("zz") is False
 
 
 def test_devices_table_has_data_column(analysed):

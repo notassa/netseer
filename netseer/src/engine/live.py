@@ -190,6 +190,22 @@ def stop(conn, data_dir: Path, analysis_id: int) -> None:
             state.pop(analysis_id, None)
 
 
+def stop_all(conn, data_dir: Path) -> int:
+    """Stop every open live session (app shutdown and start-up); return how many stopped.
+
+    A session that fails to stop is audited as `live_error` and the rest still stop.
+    """
+    stopped = 0
+    for row in conn.execute(f"SELECT id FROM analyses WHERE mode = 'live' AND status IN ({','.join('?' * len(OPEN_STATES))})",
+                            OPEN_STATES).fetchall():
+        try:
+            stop(conn, data_dir, row["id"])
+            stopped += 1
+        except Exception as exc:  # noqa: BLE001 - keep closing the rest
+            db.audit(conn, None, "live_error", f"analysis {row['id']}: {exc}"[:500])
+    return stopped
+
+
 def _new_lines(eve: Path, offset: int, analysis_id: int) -> tuple[list[str], int]:
     """Complete lines after `offset`; a new inode or a shorter file (rotation) starts again at 0."""
     try:

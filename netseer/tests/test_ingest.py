@@ -64,6 +64,10 @@ def test_auto_name_single_file():
     assert ingest.auto_name(["x.pcap"], datetime(2026, 1, 2, 3, 4)) == "Offline — x.pcap — 2026-01-02 03:04"
 
 
+def test_child_cmd_uses_pdeathsig():
+    assert ingest.child_cmd(["suricata", "-V"]) == ["setpriv", "--pdeathsig", "TERM", "--", "suricata", "-V"]
+
+
 @pytest.mark.skipif(not shutil.which("mergecap"), reason="mergecap not installed")
 def test_merge_is_chronological_regardless_of_upload_order(tmp_path):
     later = pcapgen.demo_part_b(tmp_path / "later.pcap")

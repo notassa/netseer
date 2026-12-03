@@ -266,9 +266,18 @@ def read_position(pid: int, path: Path) -> int | None:
     return None
 
 
+def child_cmd(cmd: list[str]) -> list[str]:
+    """Wrap a tool so the child gets SIGTERM when the thread that started it dies.
+
+    `setpriv --pdeathsig TERM -- cmd…` (util-linux) delivers SIGTERM on parent death, and setpriv
+    execs in place so the pid stays the tool's pid.
+    """
+    return ["setpriv", "--pdeathsig", "TERM", "--", *cmd]
+
+
 def _run(cmd: list[str], what: str, poll: Callable[[int], None] | None = None) -> None:
     """Run a tool; call `poll(pid)` every second while it runs; raise IngestError on failure."""
-    with subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True) as proc:
+    with subprocess.Popen(child_cmd(cmd), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True) as proc:
         while True:
             try:
                 proc.wait(timeout=1)

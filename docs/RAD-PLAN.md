@@ -72,7 +72,7 @@ Cycles C1–C4 as in the schedule; step-level detail and checks are in the brief
 2. **Hardening:** OWASP ASVS 5.0 walk-through; ISO/IEC 27001:2022 Annex A mapping (report Table 4.9); OWASP ZAP baseline scan.
 3. **Evaluation (report §3.4):**
    - **Suricata validation:** TP/FP/uncertain per UNSW-NB15 category.
-   - **ACP:** volume reduction %, group/incident purity against GT, traceability = 100%; risk-model sanity (ordering vs expert ranking; saturation behaviour of the health score).
+   - **ACP:** volume reduction %, group/incident purity against GT, traceability = 100%; risk-model sanity (ordering vs expert ranking).
    - **AI:** faithfulness, unsupported-claim rate, accuracy on about 30 sampled incidents, uncertainty clarity, action relevance (expert Likert).
    - **System:** seconds per MB, live alert delay, LLM latency, CPU/RAM; SUS; comprehension study (raw alert vs NetSeer explanation).
 4. **Report:** Ch.4–6 and the CONCEPTS A11 items (hybrid risk model, hardware, password length, real-time scope); add screenshots via `report/tools/build_report.py`.
@@ -232,8 +232,9 @@ Moved from `docs/progress.md` (2026-11-18). Rules that the owner confirmed belon
 - **Risk spec review:** I3 (attack type) dominates the bands on "unsw": ablating it to "other" (4) lifts recon incidents from Low to Medium. That is by design (A5.2: the attack type sets the ceiling), but say it in the report. Analyses scored before this change have no `_meta` until re-analysed or `cli acp <id>`.
 
 ### Remote access (2026-11-23)
-- The owner reaches the site over Tailscale during development, while W9 plans UFW LAN-only. Decide before cutover whether Tailscale access stays.
+- The owner reaches the site over Tailscale during development, while W9 plans UFW LAN-only. **Decided 2026-12-03:** Tailscale is for development only; W9 UFW LAN-only stands. Phase 4 (cutover) is not started.
 
 ### dump.md ideas (2026-12-03)
 - **Network health removed** (owner decision): no P(N), no 0–100 health, no Home gauge, no saturation check. Risk is per case (band, R) and per device (P(d), worst band). Asset criticality I1 now feeds no score; it is kept as evidence in the factor table. Earlier build-record rows and decisions that mention health are history.
 - **"Possible incident" renamed to "case"** everywhere (owner decision): UI, URLs (`/cases`, `/api/cases/...`; old `/incidents` links now 404, no redirect), schema (`cases`, `case_groups`, `case_id`; `db._migrate` renames old tables in place), evidence `scope = "case"`. Cached AI explanations stay in the DB, but their evidence hash no longer matches, so each case is explained again on request (~1.5 min each on Ollama). The KB playbook text changed: rebuild the knowledge base (Settings → Rebuild) so retrieved playbooks say "case". Earlier build-record rows keep the old word as history.
+- **NetSeer stops everything it started** (owner decision): app shutdown and start-up close every open live session (stopping a live session on restart, which used to resume). A SIGKILLed app leaves its live unit running until the next start or `./stopnetseer.sh`.

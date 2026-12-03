@@ -4,7 +4,7 @@
 {% block content %}
 <h1>Settings</h1>
 {% if user.role == "admin" %}
-<details class="card section" id="tab-config" open>
+<details class="card section" id="tab-config">
   <summary><h2>NetSeer configuration</h2></summary>
   <p class="muted">Saving a new aggregation gap or correlation window re-runs case building for the selected analysis{% if selected %} (<strong>{{ selected.name }}</strong>){% endif %}; a new half-life re-scores its device risk. LAN CIDRs apply to the next analysis or a re-analyse.</p>
   <form method="post" action="/settings/config" style="max-width:520px">
@@ -43,7 +43,7 @@
 </details>
 {% endif %}
 
-<details class="card section" id="tab-theme" open>
+<details class="card section" id="tab-theme">
   <summary><h2>Theme</h2></summary>
   <form method="post" action="/settings/theme" class="row-actions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -54,7 +54,7 @@
 </details>
 
 {% if user.role == "admin" %}
-<details class="card section" id="tab-accounts" open>
+<details class="card section" id="tab-accounts">
   <summary><h2>Accounts</h2></summary>
   <div class="table-tools" style="margin-top:0">{{ reset_sort("accounts-table") }}</div>
   <p class="muted">NetSeer has one administrator (view and manage) and at most one user (view only).</p>
@@ -112,7 +112,7 @@
   {% endif %}
 </details>
 
-<details class="card section" id="tab-ai" open>
+<details class="card section" id="tab-ai">
   <summary><h2>AI backend and API keys</h2></summary>
   <p class="muted">The local model runs on this machine. The cloud LLM, AbuseIPDB and VirusTotal are optional and use your own keys: with the cloud LLM the evidence package is sent to that service, and threat intelligence sends the outside IP addresses of cases. Keys are stored encrypted and never shown again.</p>
   <form method="post" action="/settings/ai" style="max-width:520px">
@@ -190,7 +190,7 @@
   </script>
 </details>
 
-<details class="card section" id="tab-kb" open>
+<details class="card section" id="tab-kb">
   <summary><h2>Suricata rules and AI knowledge base</h2></summary>
   <p class="muted">Rules, MITRE ATT&amp;CK, classtypes and playbooks the AI explanations draw on (built offline).
     {% if kb.building %}<strong>Rebuilding now…</strong>{% elif kb.built %}Built {{ kb.built }}.{% else %}<strong>Not built yet.</strong>{% endif %}</p>
@@ -202,7 +202,7 @@
   </form>
 </details>
 
-<details class="card section" id="tab-oui" open>
+<details class="card section" id="tab-oui">
   <summary><h2>MAC vendor list</h2></summary>
   <p class="muted">Device vendors come from Wireshark's MAC vendor list (it also knows the smaller 28 and 36-bit blocks); until it is downloaded, the IEEE list installed on this machine is used. Wireshark refreshes the list about once a week.</p>
   <table class="kv">
@@ -215,7 +215,7 @@
   </form>
 </details>
 
-<details class="card section" id="tab-detonate" open style="border-color:var(--danger)">
+<details class="card section" id="tab-detonate" style="border-color:var(--danger)">
   <summary><h2 style="color:var(--danger)">Danger zone — Detonate</h2></summary>
   <p>Returns NetSeer to its clean, first-launch state. This permanently deletes <strong>every analysis and its stored pcap and eve files, both accounts, all settings, API keys and logs</strong>. It cannot be undone. Afterwards NetSeer asks you to create a new administrator.</p>
   <form method="post" action="/settings/detonate" style="max-width:420px"

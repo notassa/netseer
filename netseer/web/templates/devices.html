@@ -77,6 +77,7 @@
         </select>
       </form>
       {% else %}{{ types[d.type] }}{% endif %}
+      {% if d.randomised %}<br><span class="muted">Randomized MAC</span>{% endif %}
       {% if not d.attributed %}<span class="badge warn">not attributed</span>{% endif %}
     </td>
     <td data-sort="{{ '%.4f' | format(d.risk) }}"><span class="band {{ d.risk_label | lower }}" title="Combined risk from the scored cases that involve this device">{{ '%.0f' | format(100 * d.risk) }}%</span></td>
@@ -188,6 +189,7 @@
           <button class="btn small primary" type="submit">Save type</button>
         </form>
         {% else %}{{ types[d.type] }}{% endif %}
+        {% if d.randomised %}<br><span class="muted">Randomized MAC</span>{% endif %}
         {% if not d.attributed %}<span class="badge warn">not attributed</span>{% endif %}
       </td></tr>
       <tr><th>Risk</th><td><span class="band {{ d.risk_label | lower }}">{{ '%.0f' | format(100 * d.risk) }}%</span></td></tr>

@@ -167,6 +167,32 @@ def test_stop_closes_the_record(conn, sys_net, tmp_path, monkeypatch):  # noqa: 
     assert second != sid
 
 
+def test_stop_all_closes_open_sessions(conn, sys_net, tmp_path, monkeypatch):  # noqa: F811
+    calls = []
+    monkeypatch.setattr(live, "_systemctl", lambda action, nic: calls.append((action, nic)))
+    sid = live.create_session(conn, "mirror0", "eno1", sys_net)
+    conn.execute("UPDATE analyses SET status = 'running', started_at = 'x' WHERE id = ?", (sid,))
+    sid2 = conn.execute("INSERT INTO analyses(name, mode, status, created_at, mirror_if, lan_if) "
+                        "VALUES ('Live2', 'live', 'waiting_traffic', 'x', 'mirror0', 'eno1')").lastrowid
+    assert live.stop_all(conn, tmp_path) == 2
+    rows = conn.execute("SELECT status, stopped_at FROM analyses WHERE id IN (?, ?) ORDER BY id",
+                        (sid, sid2)).fetchall()
+    assert all(r["status"] == "stopped" and r["stopped_at"] for r in rows)
+    assert calls == [("stop", "mirror0")]
+
+
+def test_stop_all_records_error_and_keeps_going(conn, sys_net, tmp_path, monkeypatch):  # noqa: F811
+    sid = live.create_session(conn, "mirror0", "eno1", sys_net)
+    conn.execute("UPDATE analyses SET status = 'running', started_at = 'x' WHERE id = ?", (sid,))
+    sid2 = conn.execute("INSERT INTO analyses(name, mode, status, created_at, mirror_if, lan_if) "
+                        "VALUES ('Live2', 'live', 'waiting_traffic', 'x', 'mirror0', 'eno1')").lastrowid
+    monkeypatch.setattr(live, "_systemctl", lambda action, nic: (_ for _ in ()).throw(live.LiveError("boom")))
+    assert live.stop_all(conn, tmp_path) == 1
+    assert conn.execute("SELECT status FROM analyses WHERE id = ?", (sid2,)).fetchone()[0] == "stopped"
+    row = conn.execute("SELECT detail FROM audit_log WHERE action = 'live_error'").fetchone()
+    assert row and f"analysis {sid}" in row[0] and "boom" in row[0]
+
+
 def test_network_page_opens_and_stops_a_live_session(admin_client, monkeypatch):  # noqa: F811
     fake = [{"name": "eno1", "operstate": "up", "carrier": True, "mac": "x", "rx_packets": 1, "has_ipv4": True},
             {"name": "mirror0", "operstate": "down", "carrier": False, "mac": "y", "rx_packets": 0, "has_ipv4": False}]

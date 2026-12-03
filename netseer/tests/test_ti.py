@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import httpx
 import pytest
@@ -107,11 +108,11 @@ def test_cloud_backend_posts_openai_style(scored, monkeypatch):  # noqa: F811
     assert sent["body"]["response_format"]["type"] == "json_schema"
 
 
-def test_settings_sections_are_open_details_and_saves_return_to_their_section(scored):  # noqa: F811
+def test_settings_sections_are_closed_details_and_saves_return_to_their_section(scored):  # noqa: F811
     client, _ = scored
     page = client.get("/settings").text
     for tab in ("theme", "accounts", "config", "ai", "kb", "oui", "detonate"):
-        assert f'<details class="card section" id="tab-{tab}" open' in page
+        assert re.search(rf'<details class="card section" id="tab-{tab}"(?: style="[^"]*")?>', page)   # closed by default
     assert 'id="settings-tabs"' not in page and page.index('id="tab-config"') < page.index('id="tab-theme"')
     r = client.post("/settings/ai", data={"csrf_token": csrf(client, "/settings"), "llm_backend": "ollama",
                                           "llm_model": "llama3.2:3b", "cloud_provider": "openai", "cloud_model": ""})
