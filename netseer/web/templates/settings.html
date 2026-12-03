@@ -6,7 +6,7 @@
 {% if user.role == "admin" %}
 <details class="card section" id="tab-config" open>
   <summary><h2>NetSeer configuration</h2></summary>
-  <p class="muted">Saving a new aggregation gap or correlation window re-runs incident building for the selected analysis{% if selected %} (<strong>{{ selected.name }}</strong>){% endif %}; a new half-life re-scores its device risk. LAN CIDRs apply to the next analysis or a re-analyse.</p>
+  <p class="muted">Saving a new aggregation gap or correlation window re-runs case building for the selected analysis{% if selected %} (<strong>{{ selected.name }}</strong>){% endif %}; a new half-life re-scores its device risk. LAN CIDRs apply to the next analysis or a re-analyse.</p>
   <form method="post" action="/settings/config" style="max-width:520px">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% for key, (label, kind, low, high, unit) in config_fields.items() %}
@@ -114,7 +114,7 @@
 
 <details class="card section" id="tab-ai" open>
   <summary><h2>AI backend and API keys</h2></summary>
-  <p class="muted">The local model runs on this machine. The cloud LLM, AbuseIPDB and VirusTotal are optional and use your own keys: with the cloud LLM the evidence package is sent to that service, and threat intelligence sends the outside IP addresses of incidents. Keys are stored encrypted and never shown again.</p>
+  <p class="muted">The local model runs on this machine. The cloud LLM, AbuseIPDB and VirusTotal are optional and use your own keys: with the cloud LLM the evidence package is sent to that service, and threat intelligence sends the outside IP addresses of cases. Keys are stored encrypted and never shown again.</p>
   <form method="post" action="/settings/ai" style="max-width:520px">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <fieldset style="border:0;padding:0;margin:0">

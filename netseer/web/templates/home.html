@@ -13,7 +13,7 @@
     <div class="stat"><div class="value">{{ analysis.n_events }}</div><div class="label">Events</div></div>
     <div class="stat"><div class="value">{{ counts.alerts }}</div><div class="label">Alerts</div></div>
     <div class="stat"><div class="value">{{ total_traffic[0] }}</div><div class="label">{{ total_traffic[1] }}</div></div>
-    <div class="stat"><div class="value">{{ counts.incidents }}</div><div class="label">Possible incidents</div></div>
+    <div class="stat"><div class="value">{{ counts.cases }}</div><div class="label">Cases</div></div>
     <div class="stat"><div class="value">{{ counts.devices }}</div><div class="label">Devices</div></div>
   </div>
   {% if analysis.error %}<p class="muted" style="margin-bottom:0">{{ analysis.error }}</p>{% endif %}
@@ -29,23 +29,23 @@
       <li><span class="band {{ d.label | lower }}">{{ '%.0f' | format(100 * d.risk) }}%</span> {{ d.ip }}
           {% if d.hostname %}<span class="muted">{{ d.hostname }}</span>{% endif %} · {{ types[d.type] }}</li>
     {% else %}
-      <li class="muted">No device in a Medium, High or Critical incident.</li>
+      <li class="muted">No device in a Medium, High or Critical case.</li>
     {% endfor %}
     </ul>
   </div>
   <div class="card">
-    <h2 style="margin-top:0">Top incidents</h2>
+    <h2 style="margin-top:0">Top cases</h2>
     <ul class="list-plain">
-    {% for i in top_incidents %}
-      <li>{{ band_chip(i.band) }} <a href="/incidents/{{ i.id }}">{{ i.title }}</a><br>
+    {% for i in top_cases %}
+      <li>{{ band_chip(i.band) }} <a href="/cases/{{ i.id }}">{{ i.title }}</a><br>
           <span class="muted">score {{ '%.2f' | format(i.score or 0) }} · {{ i.n_alerts }} alerts · {{ i.first_seen[:16] | replace('T', ' ') }} UTC</span></li>
     {% else %}
-      <li class="muted">No possible incidents in this analysis.</li>
+      <li class="muted">No cases in this analysis.</li>
     {% endfor %}
     </ul>
-    {% if counts.incidents > 5 %}<p style="margin-bottom:0"><a href="/incidents">All {{ counts.incidents }} incidents →</a></p>{% endif %}
+    {% if counts.cases > 5 %}<p style="margin-bottom:0"><a href="/cases">All {{ counts.cases }} cases →</a></p>{% endif %}
     <div class="row-actions" style="margin-top:.75rem">
-      {% for b, n in bands if n %}<a href="/incidents?band={{ b }}" style="text-decoration:none">{{ band_chip(b) }} <span class="muted">{{ n }}</span></a>{% endfor %}
+      {% for b, n in bands if n %}<a href="/cases?band={{ b }}" style="text-decoration:none">{{ band_chip(b) }} <span class="muted">{{ n }}</span></a>{% endfor %}
     </div>
   </div>
 </div>

@@ -398,7 +398,7 @@ def run_offline(db_path: Path, data_dir: Path, analysis_id: int) -> None:
                      f"analysis {analysis_id}: {size / (1 << 20):.0f} MB in {secs:.0f} s "
                      f"({size / (1 << 20) / max(secs, 0.001):.1f} MB/s), {log.n_events} events, "
                      f"{log.n_alerts} alerts, {n_devices} devices, {acp['groups']} alert groups, "
-                     f"{acp['incidents']} possible incidents")
+                     f"{acp['cases']} cases")
         oui.online_vendors(conn, analysis_id)          # A3: fill unknown vendors from maclookup.app
         if ti.enrich(conn, analysis_id):     # optional TI, outside the Suricata lock; re-score with L5
             rescore(conn, analysis_id)
@@ -494,7 +494,7 @@ def _clear_results(conn: sqlite3.Connection, analysis_id: int, commit: bool = Tr
     """Delete everything an analysis run produced (its captures, files and settings stay)."""
     if commit:
         conn.execute("BEGIN")
-    for table in ("incidents", "alert_groups", "alerts", "devices", "packet_stats", "traffic_stats",
+    for table in ("cases", "alert_groups", "alerts", "devices", "packet_stats", "traffic_stats",
                   "external_hosts", "analysis_info", "host_links", "proto_stats"):
         conn.execute(f"DELETE FROM {table} WHERE analysis_id = ?", (analysis_id,))
     conn.execute("UPDATE analyses SET n_events = 0, n_alerts = 0 WHERE id = ?", (analysis_id,))
@@ -527,7 +527,7 @@ def detonate(conn: sqlite3.Connection, data_dir: Path) -> None:
     conn.execute("BEGIN")
     for table in ("analyses", "interpretations", "sessions", "users", "login_attempts", "audit_log",
                   "settings", "api_keys", "ti_cache", "ip_names"):
-        conn.execute(f"DELETE FROM {table}")      # analyses cascades to files, alerts, devices, groups, incidents
+        conn.execute(f"DELETE FROM {table}")      # analyses cascades to files, alerts, devices, groups, cases
     conn.execute("COMMIT")
     conn.execute("VACUUM")
     for sub in ("pcaps", "eves"):

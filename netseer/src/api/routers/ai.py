@@ -17,7 +17,7 @@ from netseer.src.database.db import audit
 
 router = APIRouter(dependencies=[Depends(require_user)])
 
-INCIDENT_CHOICES = 50
+CASE_CHOICES = 50
 HISTORY = 100                # saved explanations listed per analysis
 SECTIONS = (("summary", "Summary"), ("what_happened", "What happened"), ("why_it_matters", "Why it matters"),
             ("risk_explanation", "Risk"), ("uncertainty", "What we don't know"))
@@ -36,10 +36,10 @@ def marked(text: str, flags: list[dict]) -> Markup:
     return Markup(" ").join(parts)
 
 
-def _incident(conn: sqlite3.Connection, incident_id: int) -> sqlite3.Row:
-    row = conn.execute("SELECT * FROM incidents WHERE id = ?", (incident_id,)).fetchone()
+def _case(conn: sqlite3.Connection, case_id: int) -> sqlite3.Row:
+    row = conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
     if row is None:
-        raise HTTPException(status_code=404, detail="No such incident.")
+        raise HTTPException(status_code=404, detail="No such case.")
     return row
 
 
@@ -51,24 +51,24 @@ def _intent(intent: str) -> str:
 
 @router.get("/ai")
 def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
-    """Explanation of one incident (default: the selected analysis's top incident) for one Prompt Maker intent."""
+    """Explanation of one case (default: the selected analysis's top case) for one Prompt Maker intent."""
     ctx = layout_context(request, conn, "ai")
     params = request.query_params
     intent = _intent(params.get("intent", "explain_simple"))
-    incident_id = params.get("incident", "")
+    case_id = params.get("case", "")
     saved = None
     if params.get("interpretation", "").isdigit():
         saved = conn.execute("SELECT * FROM interpretations WHERE id = ?", (int(params["interpretation"]),)).fetchone()
         if saved is None:
             raise HTTPException(status_code=404, detail="No such saved explanation.")
-        incident_id, intent = str(saved["incident_id"]), _intent(saved["intent"])
-    if incident_id.isdigit():
-        inc = _incident(conn, int(incident_id))
+        case_id, intent = str(saved["case_id"]), _intent(saved["intent"])
+    if case_id.isdigit():
+        inc = _case(conn, int(case_id))
     else:
-        inc = conn.execute("SELECT * FROM incidents WHERE analysis_id = ? ORDER BY score DESC, first_seen, id LIMIT 1",
+        inc = conn.execute("SELECT * FROM cases WHERE analysis_id = ? ORDER BY score DESC, first_seen, id LIMIT 1",
                            (ctx["selected"]["id"] if ctx["selected"] else -1,)).fetchone()
-    choices = conn.execute("SELECT id, title, band, score FROM incidents WHERE analysis_id = ? ORDER BY score DESC, first_seen, id "
-                           "LIMIT ?", (inc["analysis_id"] if inc else -1, INCIDENT_CHOICES)).fetchall()
+    choices = conn.execute("SELECT id, title, band, score FROM cases WHERE analysis_id = ? ORDER BY score DESC, first_seen, id "
+                           "LIMIT ?", (inc["analysis_id"] if inc else -1, CASE_CHOICES)).fetchall()
     result = None
     state = {"state": "none"}
     prompt_text = ""
@@ -87,8 +87,8 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
                       "verification": verification, "flags": verification["flags"],
                       "outdated": state.get("interpretation") != row["id"]}
     history = conn.execute(
-        "SELECT p.id, p.intent, p.model, p.created_at, p.latency_s, p.verification_json, i.id AS incident_id, i.title, "
-        "i.band FROM interpretations p JOIN incidents i ON i.id = p.incident_id WHERE i.analysis_id = ? "
+        "SELECT p.id, p.intent, p.model, p.created_at, p.latency_s, p.verification_json, i.id AS case_id, i.title, "
+        "i.band FROM interpretations p JOIN cases i ON i.id = p.case_id WHERE i.analysis_id = ? "
         "ORDER BY p.id DESC LIMIT ?", (inc["analysis_id"] if inc else -1, HISTORY)).fetchall()
     history = [dict(h) | {"flags": len(json.loads(h["verification_json"])["flags"])} for h in history]
     return render(request, "ai.html", {
@@ -98,21 +98,21 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     })
 
 
-@router.post("/api/incidents/{incident_id}/explain", dependencies=[Depends(verify_csrf)])
-def start_explain(request: Request, incident_id: int, intent: str = Form(...), conn: sqlite3.Connection = Depends(get_db)):
+@router.post("/api/cases/{case_id}/explain", dependencies=[Depends(verify_csrf)])
+def start_explain(request: Request, case_id: int, intent: str = Form(...), conn: sqlite3.Connection = Depends(get_db)):
     """Start (or reuse) an explanation in the background; poll the GET for its state."""
-    _incident(conn, incident_id)
+    _case(conn, case_id)
     _intent(intent)
-    if explain.status(conn, incident_id, intent)["state"] != "done":
-        explain.start(request.app.state.db_path, incident_id, intent)
-    return explain.status(conn, incident_id, intent)
+    if explain.status(conn, case_id, intent)["state"] != "done":
+        explain.start(request.app.state.db_path, case_id, intent)
+    return explain.status(conn, case_id, intent)
 
 
-@router.post("/api/incidents/{incident_id}/explain/stop", dependencies=[Depends(verify_csrf)])
-def stop_explain(incident_id: int, intent: str = Form(...), conn: sqlite3.Connection = Depends(get_db)):
+@router.post("/api/cases/{case_id}/explain/stop", dependencies=[Depends(verify_csrf)])
+def stop_explain(case_id: int, intent: str = Form(...), conn: sqlite3.Connection = Depends(get_db)):
     """Stop a running explanation (the model stops generating; nothing is saved)."""
-    _incident(conn, incident_id)
-    return {"stopped": explain.stop_job(incident_id, _intent(intent))}
+    _case(conn, case_id)
+    return {"stopped": explain.stop_job(case_id, _intent(intent))}
 
 
 @router.post("/ai/history/clear", dependencies=[Depends(verify_csrf)])
@@ -121,14 +121,14 @@ def clear_history(request: Request, admin=Depends(require_admin), conn: sqlite3.
     selected = layout_context(request, conn, "ai")["selected"]
     if selected is None:
         return redirect("/ai", "error", "Choose an analysis first.")
-    n = conn.execute("DELETE FROM interpretations WHERE incident_id IN "
-                     "(SELECT id FROM incidents WHERE analysis_id = ?)", (selected["id"],)).rowcount
+    n = conn.execute("DELETE FROM interpretations WHERE case_id IN "
+                     "(SELECT id FROM cases WHERE analysis_id = ?)", (selected["id"],)).rowcount
     audit(conn, admin["id"], "explanations_cleared", f"analysis {selected['id']}: {n} explanations", *who(request))
     return redirect("/ai", "ok", f"{n} saved explanation{'s' if n != 1 else ''} cleared.")
 
 
-@router.get("/api/incidents/{incident_id}/explain")
-def explain_state(incident_id: int, intent: str, conn: sqlite3.Connection = Depends(get_db)):
+@router.get("/api/cases/{case_id}/explain")
+def explain_state(case_id: int, intent: str, conn: sqlite3.Connection = Depends(get_db)):
     """State of an explanation: done (with its id), running, failed (with the error) or none."""
-    _incident(conn, incident_id)
-    return explain.status(conn, incident_id, _intent(intent))
+    _case(conn, case_id)
+    return explain.status(conn, case_id, _intent(intent))

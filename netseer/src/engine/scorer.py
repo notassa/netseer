@@ -1,7 +1,7 @@
-"""Scorer (ACP 6, CONCEPTS A5): incident factors, band and score; device risk.
+"""Scorer (ACP 6, CONCEPTS A5): case factors, band and score; device risk.
 
-Every constant comes from `constants.py`. The pure functions below are the model; `score_incidents` and
-`roll_up` apply them to an analysis and store the results (`incidents.*`, `devices.risk`).
+Every constant comes from `constants.py`. The pure functions below are the model; `score_cases` and
+`roll_up` apply them to an analysis and store the results (`cases.*`, `devices.risk`).
 """
 
 from __future__ import annotations
@@ -87,7 +87,7 @@ def score(L: float, I: float) -> float:  # noqa: N803
     return 10 * (L / 9) * (I / 9)
 
 
-def incident_probability(R: float, age_s: float, half_life_days: float) -> float:  # noqa: N803
+def case_probability(R: float, age_s: float, half_life_days: float) -> float:  # noqa: N803
     """pᵢ = R/10 · 0.5^(age/half_life)."""
     return R / 10 * 0.5 ** (max(age_s, 0.0) / (half_life_days * 86400))
 
@@ -101,7 +101,7 @@ def damped_union(xs: Iterable[float]) -> float:
     """Rank-damped union (A5.4): 1 − Π_k (1 − x_(k) / k^1.5) over the values sorted worst first.
 
     One value gives x; more values never lower it; it stays below 1 for any number of values, and splitting one
-    incident into two barely moves it.
+    case into two barely moves it.
     """
     return union(x / k ** DAMPING_P for k, x in enumerate(sorted(xs, reverse=True), 1))
 
@@ -117,14 +117,14 @@ def _devices(conn: sqlite3.Connection, analysis_id: int) -> dict[str, sqlite3.Ro
     return {r["ip"]: r for r in conn.execute("SELECT * FROM devices WHERE analysis_id = ?", (analysis_id,))}
 
 
-def _incident_alerts(conn: sqlite3.Connection, analysis_id: int) -> dict[int, list[sqlite3.Row]]:
+def _case_alerts(conn: sqlite3.Connection, analysis_id: int) -> dict[int, list[sqlite3.Row]]:
     rows = conn.execute(
-        "SELECT ig.incident_id, a.id, a.priority, a.sig_severity, a.direction, a.src_port, a.dest_port, a.classtype, "
-        "a.sid FROM incident_groups ig JOIN alert_groups g ON g.id = ig.group_id "
+        "SELECT ig.case_id, a.id, a.priority, a.sig_severity, a.direction, a.src_port, a.dest_port, a.classtype, "
+        "a.sid FROM case_groups ig JOIN alert_groups g ON g.id = ig.group_id "
         "JOIN json_each(g.alert_ids_json) j JOIN alerts a ON a.id = j.value WHERE g.analysis_id = ?", (analysis_id,))
     out: dict[int, list[sqlite3.Row]] = defaultdict(list)
     for r in rows:
-        out[r["incident_id"]].append(r)
+        out[r["case_id"]].append(r)
     return out
 
 
@@ -187,11 +187,11 @@ def _factors(inc: sqlite3.Row, alerts: list[sqlite3.Row], devices: dict[str, sql
     return f
 
 
-def score_incidents(conn: sqlite3.Connection, analysis_id: int) -> int:
-    """Compute and store L, I, band, R and the factor breakdown for every incident; returns the count."""
+def score_cases(conn: sqlite3.Connection, analysis_id: int) -> int:
+    """Compute and store L, I, band, R and the factor breakdown for every case; returns the count."""
     devices = _devices(conn, analysis_id)
-    alerts = _incident_alerts(conn, analysis_id)
-    rows = conn.execute("SELECT * FROM incidents WHERE analysis_id = ?", (analysis_id,)).fetchall()
+    alerts = _case_alerts(conn, analysis_id)
+    rows = conn.execute("SELECT * FROM cases WHERE analysis_id = ?", (analysis_id,)).fetchall()
     ti_results = ti.cached(conn, sorted({ip for inc in rows for col in ("src_ips_json", "dest_ips_json")
                                         for ip in json.loads(inc[col])}))
     updates = []
@@ -205,7 +205,7 @@ def score_incidents(conn: sqlite3.Connection, analysis_id: int) -> int:
         I = impact(f["I2"]["value"], f["I3"]["value"])                        # noqa: N806, E741
         updates.append((L, I, band(L, I), score(L, I), json.dumps(f), inc["id"]))
     conn.execute("BEGIN")
-    conn.executemany("UPDATE incidents SET likelihood = ?, impact = ?, band = ?, score = ?, factors_json = ? "
+    conn.executemany("UPDATE cases SET likelihood = ?, impact = ?, band = ?, score = ?, factors_json = ? "
                      "WHERE id = ?", updates)
     conn.execute("COMMIT")
     return len(updates)
@@ -220,21 +220,21 @@ def analysis_end(conn: sqlite3.Connection, analysis_id: int) -> datetime:
     return datetime.fromisoformat(row["last"])
 
 
-def _scored_incidents(conn: sqlite3.Connection, analysis_id: int) -> list[tuple[sqlite3.Row, float]]:
-    """Non-Note incidents with their decayed probability pᵢ (A5.4)."""
+def _scored_cases(conn: sqlite3.Connection, analysis_id: int) -> list[tuple[sqlite3.Row, float]]:
+    """Non-Note cases with their decayed probability pᵢ (A5.4)."""
     half_life = float(get_setting(conn, "half_life_days"))
     end = analysis_end(conn, analysis_id)
-    return [(inc, incident_probability(inc["score"], (end - datetime.fromisoformat(inc["last_seen"])).total_seconds(),
+    return [(inc, case_probability(inc["score"], (end - datetime.fromisoformat(inc["last_seen"])).total_seconds(),
                                        half_life))
-            for inc in conn.execute("SELECT * FROM incidents WHERE analysis_id = ? AND band IS NOT NULL "
+            for inc in conn.execute("SELECT * FROM cases WHERE analysis_id = ? AND band IS NOT NULL "
                                     "AND band != 'Note'", (analysis_id,))]
 
 
 def roll_up(conn: sqlite3.Connection, analysis_id: int) -> None:
-    """Store each device's risk P(d) (0–1, unweighted): the rank-damped union of pᵢ over the non-Note incidents involving it."""
+    """Store each device's risk P(d) (0–1, unweighted): the rank-damped union of pᵢ over the non-Note cases involving it."""
     devices = _devices(conn, analysis_id)
     ps: dict[str, list[float]] = defaultdict(list)
-    for inc, p in _scored_incidents(conn, analysis_id):
+    for inc, p in _scored_cases(conn, analysis_id):
         for ip in set(json.loads(inc["src_ips_json"])) | set(json.loads(inc["dest_ips_json"])):
             if ip in devices:
                 ps[ip].append(p)
@@ -245,9 +245,9 @@ def roll_up(conn: sqlite3.Connection, analysis_id: int) -> None:
 
 
 def device_bands(conn: sqlite3.Connection, analysis_id: int) -> dict[str, str]:
-    """Device colour (A5.4): the worst band among the non-Note incidents involving each IP; absent if none."""
+    """Device colour (A5.4): the worst band among the non-Note cases involving each IP; absent if none."""
     out: dict[str, str] = {}
-    for inc in conn.execute("SELECT band, src_ips_json, dest_ips_json FROM incidents WHERE analysis_id = ? "
+    for inc in conn.execute("SELECT band, src_ips_json, dest_ips_json FROM cases WHERE analysis_id = ? "
                             "AND band IS NOT NULL AND band != 'Note'", (analysis_id,)):
         for ip in set(json.loads(inc["src_ips_json"])) | set(json.loads(inc["dest_ips_json"])):
             if ip not in out or BANDS.index(inc["band"]) < BANDS.index(out[ip]):

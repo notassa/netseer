@@ -1,9 +1,9 @@
-"""Contextor (ACP 3–5, CONCEPTS A4): alerts → alert groups → possible incidents.
+"""Contextor (ACP 3–5, CONCEPTS A4): alerts → alert groups → cases.
 
 ACP 3 aggregates alerts on (src_ip, dest_ip, sid, proto, dest_port); a gap longer than the aggregation window
-starts a new group. ACP 4 links groups into possible incidents with rules R1–R4 (R2/R3 per signature, R4 only for a
+starts a new group. ACP 4 links groups into cases with rules R1–R4 (R2/R3 per signature, R4 only for a
 forward kill-chain step; recon only links with recon) when no gap inside them exceeds the correlation window (union-find), recording which rules
-linked each incident. ACP 5 adds plain context (signatures, classtypes,
+linked each case. ACP 5 adds plain context (signatures, classtypes,
 ATT&CK tactics, directions, ports, internal hosts) to `evidence_json` and a title from a fixed template.
 Scoring is left to the scorer (ACP 6).
 """
@@ -122,7 +122,7 @@ def _windows(members: list[int], groups: list[Group], window: timedelta) -> list
 def correlate(groups: list[Group], window_min: float, internal: Callable[[str | None], bool]) -> list[tuple[list[int], list[str]]]:
     """Link groups with R1–R4 inside the correlation window.
 
-    Returns (group indexes, rules) per possible incident; rules are strongest first, ["single"] if none fired.
+    Returns (group indexes, rules) per case; rules are strongest first, ["single"] if none fired.
     """
     window = timedelta(minutes=window_min)
     uf = _UnionFind(len(groups))
@@ -133,7 +133,7 @@ def correlate(groups: list[Group], window_min: float, internal: Callable[[str | 
             uf.union(i, members[0])
             fired[i].add(rule)
 
-    # Recon (scans, sweeps) only links with recon, so a scan stays its own incident; R4 leaves recon out.
+    # Recon (scans, sweeps) only links with recon, so a scan stays its own case; R4 leaves recon out.
     by_pair, by_src, by_dest, by_host = defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(list)
     for i, g in enumerate(groups):
         recon = g.classtype in RECON
@@ -157,18 +157,18 @@ def correlate(groups: list[Group], window_min: float, internal: Callable[[str | 
                 if len(run) > 1 and fires(run):
                     link(run, rule)
 
-    incidents: dict[int, list[int]] = defaultdict(list)
+    cases: dict[int, list[int]] = defaultdict(list)
     for i in range(len(groups)):
-        incidents[uf.find(i)].append(i)
+        cases[uf.find(i)].append(i)
     out = []
-    for members in incidents.values():
+    for members in cases.values():
         rules = set().union(*(fired[i] for i in members)) or {"single"}
         out.append((members, sorted(rules, key=lambda r: -L3_RULE[r])))
     return out
 
 
 def _title(rule: str, members: list[Group], internal: Callable[[str | None], bool]) -> str:
-    """Plain title from a fixed template for the incident's strongest rule."""
+    """Plain title from a fixed template for the case's strongest rule."""
     sig = Counter()
     for g in members:
         sig[g.signature or f"SID {g.sid}"] += len(g.alert_ids)
@@ -194,7 +194,7 @@ def _title(rule: str, members: list[Group], internal: Callable[[str | None], boo
 
 
 def _evidence(rules: list[str], members: list[Group], internal: Callable[[str | None], bool]) -> dict:
-    """ACP 5 incident context, read by the Incidents page and (in C3) the evidence package."""
+    """ACP 5 case context, read by the Cases page and (in C3) the evidence package."""
     sigs: Counter = Counter()
     classtypes: Counter = Counter()
     directions: Counter = Counter()
@@ -225,20 +225,20 @@ def _evidence(rules: list[str], members: list[Group], internal: Callable[[str | 
 
 
 def run_contextor(conn: sqlite3.Connection, analysis_id: int) -> tuple[int, int]:
-    """Rebuild the analysis's alert groups and possible incidents; returns (n_groups, n_incidents)."""
+    """Rebuild the analysis's alert groups and cases; returns (n_groups, n_cases)."""
     nets = parse_networks(analysis_lan(conn, analysis_id))
     internal = lambda ip: is_internal(ip, nets)  # noqa: E731
     alerts = conn.execute(
         "SELECT id, ts, src_ip, dest_ip, sid, proto, dest_port, signature, classtype, priority, mitre_tactic, "
         "mitre_technique, direction FROM alerts WHERE analysis_id = ? ORDER BY ts, id", (analysis_id,))
     groups = aggregate(alerts, float(get_setting(conn, "aggregation_gap_s")))
-    incidents = correlate(groups, float(get_setting(conn, "correlation_window_min")), internal)
+    cases = correlate(groups, float(get_setting(conn, "correlation_window_min")), internal)
 
-    # An incident keeps its id (and so its saved explanations) while its first alert stays the same: live sessions
+    # A case keeps its id (and so its saved explanations) while its first alert stays the same: live sessions
     # rebuild ACP every interval, and a window change re-runs it.
     old = dict(conn.execute(
-        "SELECT MIN(j.value), ig.incident_id FROM incident_groups ig JOIN alert_groups g ON g.id = ig.group_id "
-        "JOIN json_each(g.alert_ids_json) j WHERE g.analysis_id = ? GROUP BY ig.incident_id", (analysis_id,)).fetchall())
+        "SELECT MIN(j.value), ig.case_id FROM case_groups ig JOIN alert_groups g ON g.id = ig.group_id "
+        "JOIN json_each(g.alert_ids_json) j WHERE g.analysis_id = ? GROUP BY ig.case_id", (analysis_id,)).fetchall())
     conn.execute("BEGIN")
     try:
         conn.execute("DELETE FROM alert_groups WHERE analysis_id = ?", (analysis_id,))
@@ -251,7 +251,7 @@ def run_contextor(conn: sqlite3.Connection, analysis_id: int) -> tuple[int, int]
                  g.first_seen, g.last_seen, len(g.alert_ids), g.max_priority, g.alert_ids[0],
                  json.dumps(g.alert_ids))).lastrowid
         kept = []
-        for indexes, rules in incidents:
+        for indexes, rules in cases:
             members = [groups[i] for i in indexes]
             values = (_title(next((r for r in TITLE_ORDER if r in rules), rules[0]), members, internal),
                       ",".join(rules),
@@ -259,23 +259,23 @@ def run_contextor(conn: sqlite3.Connection, analysis_id: int) -> tuple[int, int]
                       json.dumps(sorted({g.dest_ip for g in members if g.dest_ip})),
                       min(g.first_seen for g in members), max(g.last_seen for g in members),
                       sum(len(g.alert_ids) for g in members), json.dumps(_evidence(rules, members, internal)))
-            incident_id = old.pop(min(a for g in members for a in g.alert_ids), None)
-            if incident_id is None:
-                incident_id = conn.execute(
-                    "INSERT INTO incidents(analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, "
+            case_id = old.pop(min(a for g in members for a in g.alert_ids), None)
+            if case_id is None:
+                case_id = conn.execute(
+                    "INSERT INTO cases(analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, "
                     "last_seen, n_alerts, evidence_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (analysis_id, *values)).lastrowid
             else:
-                conn.execute("UPDATE incidents SET title = ?, rule = ?, src_ips_json = ?, dest_ips_json = ?, "
+                conn.execute("UPDATE cases SET title = ?, rule = ?, src_ips_json = ?, dest_ips_json = ?, "
                              "first_seen = ?, last_seen = ?, n_alerts = ?, evidence_json = ? WHERE id = ?",
-                             (*values, incident_id))
-            kept.append(incident_id)
-            conn.executemany("INSERT INTO incident_groups(incident_id, group_id) VALUES (?, ?)",
-                             [(incident_id, g.id) for g in members])
-        conn.execute(f"DELETE FROM incidents WHERE analysis_id = ? AND id NOT IN ({','.join('?' * len(kept))})",
+                             (*values, case_id))
+            kept.append(case_id)
+            conn.executemany("INSERT INTO case_groups(case_id, group_id) VALUES (?, ?)",
+                             [(case_id, g.id) for g in members])
+        conn.execute(f"DELETE FROM cases WHERE analysis_id = ? AND id NOT IN ({','.join('?' * len(kept))})",
                      (analysis_id, *kept))
         conn.execute("COMMIT")
     except Exception:
         conn.execute("ROLLBACK")
         raise
-    return len(groups), len(incidents)
+    return len(groups), len(cases)

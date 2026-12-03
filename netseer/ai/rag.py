@@ -34,7 +34,7 @@ def _query(words: Iterable[str]) -> str:
 
 def retrieve(sids: Iterable[int], classtypes: Iterable[str] = (), techniques: Iterable[str] = (),
              text: str = "", kb_path: Path = KB_PATH) -> list[dict]:
-    """Knowledge items for an incident: {kind, key, title, text, url}, in a stable order; [] without a KB."""
+    """Knowledge items for a case: {kind, key, title, text, url}, in a stable order; [] without a KB."""
     if not kb_ready(kb_path):
         return []
     conn = sqlite3.connect(f"file:{kb_path}?mode=ro", uri=True)

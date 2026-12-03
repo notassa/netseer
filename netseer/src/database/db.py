@@ -51,6 +51,14 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("DELETE FROM api_keys WHERE name = 'cloud_llm'")           # per-provider keys replace the shared one
     if "settings" in tables:
         conn.execute("DELETE FROM settings WHERE key = 'cloud_url'")
+    if "incidents" in tables and "cases" not in tables:
+        conn.execute("DROP INDEX IF EXISTS idx_incidents_analysis")
+        conn.execute("DROP INDEX IF EXISTS idx_incident_groups_incident")
+        conn.execute("DROP INDEX IF EXISTS idx_interpretations_incident")
+        conn.execute("ALTER TABLE incidents RENAME TO cases")                  # RENAME TO updates foreign keys (SQLite 3.45)
+        conn.execute("ALTER TABLE incident_groups RENAME TO case_groups")
+        conn.execute("ALTER TABLE case_groups RENAME COLUMN incident_id TO case_id")
+        conn.execute("ALTER TABLE interpretations RENAME COLUMN incident_id TO case_id")
 
 
 def audit(conn: sqlite3.Connection, user_id: int | None, action: str, detail: str = "",

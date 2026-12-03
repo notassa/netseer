@@ -17,12 +17,12 @@ from netseer.src.engine.constants import BANDS, FACTOR_NAMES
 
 MAX_HOSTS = 5
 MAX_GROUPS = 5
-MAX_INCIDENTS = 5
+MAX_CASES = 5
 KNOWLEDGE_CHARS = 250          # per K# item; keeps the prompt inside num_ctx 4096
 
 INTENTS = {
     "explain_simple": ("Explain simply",
-                       "Explain this possible incident to someone with no security background. Short sentences, no jargon."),
+                       "Explain this case to someone with no security background. Short sentences, no jargon."),
     "what_to_do": ("What should I do now?",
                    "Focus on recommended_actions: 3 to 5 concrete, safe steps in order, each with its reason."),
     "is_serious": ("Is this serious?",
@@ -30,7 +30,7 @@ INTENTS = {
     "technical": ("Explain technically",
                   "Explain for an IT technician: signatures, ports, ATT&CK techniques and the scoring factors."),
     "summarise_analysis": ("Summarise this analysis",
-                           "Summarise the whole analysis: the most important possible incidents, "
+                           "Summarise the whole analysis: the most important cases, "
                            "and what to look at first."),
 }
 
@@ -84,15 +84,15 @@ class _Package:
         return {**head, "band": band, "facts": self.facts, "knowledge": self.knowledge, "unknowns": self.unknowns}
 
 
-def build_evidence(conn: sqlite3.Connection, incident_id: int) -> dict:
-    """The evidence package of one possible incident."""
-    inc = conn.execute("SELECT * FROM incidents WHERE id = ?", (incident_id,)).fetchone()
+def build_evidence(conn: sqlite3.Connection, case_id: int) -> dict:
+    """The evidence package of one case."""
+    inc = conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
     if inc is None:
-        raise KeyError(incident_id)
+        raise KeyError(case_id)
     ev = json.loads(inc["evidence_json"] or "{}")
     factors = json.loads(inc["factors_json"] or "{}")
     p = _Package()
-    p.fact(f"Possible incident \"{inc['title']}\": {inc['n_alerts']} alerts in {ev.get('groups', 0)} alert group{'s' if ev.get('groups', 0) != 1 else ''} "
+    p.fact(f"Case \"{inc['title']}\": {inc['n_alerts']} alerts in {ev.get('groups', 0)} alert group{'s' if ev.get('groups', 0) != 1 else ''} "
            f"from {_ts(inc['first_seen'])} to {_ts(inc['last_seen'])} UTC.", "overview")
     p.fact(f"NetSeer's risk band is {inc['band']} (likelihood L {inc['likelihood']:.1f} of 9, impact I "
            f"{inc['impact']:.1f} of 9, score R {inc['score']:.1f} of 10).", "band")
@@ -117,8 +117,8 @@ def build_evidence(conn: sqlite3.Connection, incident_id: int) -> dict:
     if len(ips) > MAX_HOSTS:
         p.unknowns.append(f"{len(ips) - MAX_HOSTS} more hosts are involved but not listed.")
     groups = conn.execute(
-        "SELECT g.* FROM incident_groups ig JOIN alert_groups g ON g.id = ig.group_id WHERE ig.incident_id = ? "
-        "ORDER BY g.count DESC, g.first_seen LIMIT ?", (incident_id, MAX_GROUPS)).fetchall()
+        "SELECT g.* FROM case_groups ig JOIN alert_groups g ON g.id = ig.group_id WHERE ig.case_id = ? "
+        "ORDER BY g.count DESC, g.first_seen LIMIT ?", (case_id, MAX_GROUPS)).fetchall()
     for g in groups:
         p.fact(f"Alert group: SID {g['sid']} \"{g['signature']}\" ({g['classtype'] or 'no classtype'}), "
                f"{g['src_ip']} -> {g['dest_ip']} port {g['dest_port'] if g['dest_port'] is not None else 'unknown'}"
@@ -143,42 +143,42 @@ def build_evidence(conn: sqlite3.Connection, incident_id: int) -> dict:
     sids = [s["sid"] for s in ev.get("signatures", [])]
     p.know(rag.retrieve(sids, list(ev.get("classtypes") or {}), ev.get("techniques", []),
                         " ".join([inc["title"], *(s["signature"] for s in ev.get("signatures", [])[:3])])))
-    return p.done(inc["band"], scope="incident", incident_id=incident_id, analysis_id=inc["analysis_id"],
+    return p.done(inc["band"], scope="case", case_id=case_id, analysis_id=inc["analysis_id"],
                   success_signal=bool(success))
 
 
 def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int) -> dict:
-    """The evidence package of a whole analysis ("Summarise this analysis"): band counts and the top incidents."""
+    """The evidence package of a whole analysis ("Summarise this analysis"): band counts and the top cases."""
     a = conn.execute("SELECT * FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
     if a is None:
         raise KeyError(analysis_id)
-    incs = conn.execute("SELECT * FROM incidents WHERE analysis_id = ? AND band != 'Note' ORDER BY score DESC, first_seen, id "
-                        "LIMIT ?", (analysis_id, MAX_INCIDENTS)).fetchall()
-    total = conn.execute("SELECT COUNT(*) FROM incidents WHERE analysis_id = ?", (analysis_id,)).fetchone()[0]
+    incs = conn.execute("SELECT * FROM cases WHERE analysis_id = ? AND band != 'Note' ORDER BY score DESC, first_seen, id "
+                        "LIMIT ?", (analysis_id, MAX_CASES)).fetchall()
+    total = conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ?", (analysis_id,)).fetchone()[0]
     n_dev = conn.execute("SELECT COUNT(*) FROM devices WHERE analysis_id = ?", (analysis_id,)).fetchone()[0]
     p = _Package()
-    p.fact(f"Analysis \"{a['name']}\": {a['n_alerts']} alerts, {total} possible incidents, {n_dev} internal devices.",
+    p.fact(f"Analysis \"{a['name']}\": {a['n_alerts']} alerts, {total} cases, {n_dev} internal devices.",
            "overview")
-    band_rows = dict(conn.execute("SELECT band, COUNT(*) FROM incidents WHERE analysis_id = ? GROUP BY band",
+    band_rows = dict(conn.execute("SELECT band, COUNT(*) FROM cases WHERE analysis_id = ? GROUP BY band",
                                   (analysis_id,)).fetchall())
     counts = [(b, band_rows[b]) for b in BANDS if band_rows.get(b, 0)]
-    p.fact("Bands of the possible incidents: " + (", ".join(f"{b} {n}" for b, n in counts) if counts else "none."),
+    p.fact("Bands of the cases: " + (", ".join(f"{b} {n}" for b, n in counts) if counts else "none."),
            "band")
     classes: dict[str, int] = {}
     sids: list[int] = []
     for inc in incs:
         ev = json.loads(inc["evidence_json"] or "{}")
-        p.fact(f"Possible incident \"{inc['title']}\": band {inc['band']}, score R {inc['score']:.1f} of 10, "
-               f"{inc['n_alerts']} alerts from {_ts(inc['first_seen'])} to {_ts(inc['last_seen'])} UTC.", "incident")
+        p.fact(f"Case \"{inc['title']}\": band {inc['band']}, score R {inc['score']:.1f} of 10, "
+               f"{inc['n_alerts']} alerts from {_ts(inc['first_seen'])} to {_ts(inc['last_seen'])} UTC.", "case")
         for c, n in (ev.get("classtypes") or {}).items():
             classes[c] = classes.get(c, 0) + n
         sids += [s["sid"] for s in ev.get("signatures", [])[:1]]
     if total > len(incs):
-        p.unknowns.append(f"{total - len(incs)} lower-ranked possible incidents are not listed.")
+        p.unknowns.append(f"{total - len(incs)} lower-ranked cases are not listed.")
     p.unknowns.append("Whether any attempt succeeded: network alerts alone do not show it.")
     p.know(rag.retrieve(sids, sorted(classes, key=classes.get, reverse=True)[:3]))
     top = incs[0]["band"] if incs else "Note"
-    return p.done(top, scope="analysis", incident_id=incs[0]["id"] if incs else None, analysis_id=analysis_id,
+    return p.done(top, scope="analysis", case_id=incs[0]["id"] if incs else None, analysis_id=analysis_id,
                   success_signal=False)
 
 
@@ -192,7 +192,7 @@ def messages(evidence: dict, intent: str) -> tuple[str, str]:
     instruction = INTENTS[intent][1]
     package = {"facts": evidence["facts"], "unknowns": evidence["unknowns"],
                "knowledge": [{k: v for k, v in item.items() if k != "url"} for item in evidence["knowledge"]]}
-    band = f"{evidence['band']} (the worst possible incident band)" if evidence["scope"] == "analysis" else evidence["band"]
+    band = f"{evidence['band']} (the worst band among the cases)" if evidence["scope"] == "analysis" else evidence["band"]
     return (SYSTEM_PROMPT.format(band=band),
             f"{instruction}\n\nEvidence package:\n{json.dumps(package, ensure_ascii=False)}")
 

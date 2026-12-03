@@ -3,12 +3,12 @@
 > Give this file and `docs/CONCEPTS.md` to Claude Code on the server: "Read docs/PROTOTYPE-BRIEF.md and docs/CONCEPTS.md, then build cycle C1." Build **one RAD cycle at a time** (§10). Each cycle ends at a checkpoint, a demo and a commit. `CONCEPTS.md` is the source of truth; this brief is how to build it. The schedule is in `docs/RAD-PLAN.md`.
 
 ## 1. What NetSeer is (one paragraph)
-NetSeer is an AI-assisted alert interpretation layer for small flat networks. Suricata detects. NetSeer runs **Alert-Context Processing (ACP)**: a deterministic pipeline that normalises, enriches, aggregates, correlates and risk-scores Suricata alerts into *possible incidents*. It then builds a structured evidence package that a **local LLM (Ollama)** explains in plain language for non-expert admins. A **verifier** checks every explanation against the evidence. There is **no machine learning**; the LLM never detects, scores or confirms a compromise. NetSeer works on **uploaded pcaps (offline)** and on **live traffic from a switch mirror port (real-time)**.
+NetSeer is an AI-assisted alert interpretation layer for small flat networks. Suricata detects. NetSeer runs **Alert-Context Processing (ACP)**: a deterministic pipeline that normalises, enriches, aggregates, correlates and risk-scores Suricata alerts into *cases*. It then builds a structured evidence package that a **local LLM (Ollama)** explains in plain language for non-expert admins. A **verifier** checks every explanation against the evidence. There is **no machine learning**; the LLM never detects, scores or confirms a compromise. NetSeer works on **uploaded pcaps (offline)** and on **live traffic from a switch mirror port (real-time)**.
 
 ## 2. Scope
 All features in `CONCEPTS.md`, built in four cycles:
 - **C1 — Foundation & offline mode:** first-launch setup, two accounts, auth, theme, network selection (offline), multi-pcap upload, Suricata, logger, devices + attribution, analyses browser, Alerts page with alert mix.
-- **C2 — ACP & risk:** aggregation, correlation, hybrid risk model (CONCEPTS A5), Incidents, Home, NetSeer configuration.
+- **C2 — ACP & risk:** aggregation, correlation, hybrid risk model (CONCEPTS A5), Cases, Home, NetSeer configuration.
 - **C3 — Interpretation:** evidence package, RAG knowledge base, Prompt Maker, Ollama, verifier, AI page; optional TI (AbuseIPDB/VirusTotal) and cloud LLM.
 - **C4 — Real-time mode:** NIC detection and stall states, live Suricata unit, eve tailer, incremental ACP, live attribution, session records.
 
@@ -70,7 +70,7 @@ netseer/
                  systemd/{netseer.service, netseer-live@.service}, nginx/netseer.conf, sudoers.d/netseer   (new files)
   eval/          (new) unsw_validate.py, acp_metrics.py, ai_eval.py, sys_metrics.py
   src/
-    api/         main.py, deps.py, auth.py, routers/{setup,auth,home,network,alerts,incidents,devices,ai,settings,api}.py
+    api/         main.py, deps.py, auth.py, routers/{setup,auth,home,network,alerts,cases,devices,ai,settings,api}.py
     engine/      (new) ingest.py, live.py, logger.py, contextor.py, scorer.py, oui.py, alert_mix.py
     database/    schema.sql, db.py, pcaps/<analysis_id>/, eves/<analysis_id>/
   ai/            prompt_maker.py, rag.py, llm_caller.py, verifier.py, schemas.py, prompts/*.j2, kb/build_kb.py, kb/playbooks/*.md
@@ -101,10 +101,10 @@ devices(id PK, analysis_id, ip, mac, vendor, hostname, services_json, first_seen
         type DEFAULT 'unknown', criticality REAL DEFAULT 5, risk REAL DEFAULT 0, attributed INTEGER DEFAULT 0)
 alert_groups(id PK, analysis_id, src_ip, dest_ip, sid, signature, classtype, proto, dest_port,
              first_seen, last_seen, count, max_priority, rep_alert_id, alert_ids_json)
-incidents(id PK, analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, n_alerts,
+cases(id PK, analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, n_alerts,
           likelihood REAL, impact REAL, band, score REAL, factors_json, evidence_json)
-incident_groups(incident_id, group_id)
-interpretations(id PK, incident_id, intent, model, evidence_hash, output_json, verification_json, created_at, latency_s)
+case_groups(case_id, group_id)
+interpretations(id PK, case_id, intent, model, evidence_hash, output_json, verification_json, created_at, latency_s)
 packet_stats(analysis_id, minute, packets, bytes)            -- per minute; flows spread over their duration
 traffic_stats(analysis_id, second, ii_packets, ii_bytes, ie_packets, ie_bytes, ei_packets, ei_bytes)  -- per 5 s (UTC epoch); ii = INT>INT, ie = INT>EXT, ei = EXT>INT
 proto_stats(analysis_id, ip, kind, name, flows, packets, bytes, PK(analysis_id, ip, kind, name))  -- ip '' = whole network; kind 'proto' (TCP/UDP/ICMP…) or 'app' (app_proto, 'unknown' when missing/failed)
@@ -142,7 +142,7 @@ Index every `analysis_id` column. All pages read through `analysis_id`.
 3. After ACP, set `awaiting_attribution`. The UI shows the Device Attribution modal for unattributed devices; saving it (or "skip, keep Unknown") moves the analysis to `done`.
 
 ### 6b. ACP 3–6 (C2)
-- **contextor.py:** aggregation key and gap, rules R1–R4, union-find, `rule` stored per incident, incident enrichment and a plain title template (CONCEPTS A4). Windows come from `settings`.
+- **contextor.py:** aggregation key and gap, rules R1–R4, union-find, `rule` stored per case, case enrichment and a plain title template (CONCEPTS A4). Windows come from `settings`.
 - **scorer.py:** implement CONCEPTS A5 exactly. Constants live in one module:
 ```python
 L1_PRIORITY = {1: 9, 2: 6, 3: 3, 4: 1}
@@ -168,8 +168,7 @@ MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Mediu
           ("High","Low"): "Medium", ("High","Medium"): "High", ("High","High"): "Critical"}   # key = (L level, I level)
 # score R = 10*(L/9)*(I/9); sort by band then R
 # p_i = R_i/10 * 0.5**(age/half_life), Note excluded;  D(x sorted desc) = 1 - prod_k(1 - x_k / k**1.5)
-# P(d) = D(p_i of incidents involving d);  P(N) = D(w_d*P(d), w_d = I1/9; no-device incidents at Unknown weight)
-# health = round(100*(1-P(N)))   (CONCEPTS A5.4: rank-damped union)
+# P(d) = D(p_i of cases involving d)   (CONCEPTS A5.4: rank-damped union; no network health)
 ```
 - `factors_json` stores, per factor, `{value, evidence, why}`.
 - Re-score when a device type changes, when TI arrives, or when a window or half-life setting changes.
@@ -219,7 +218,7 @@ MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Mediu
   - Restate (don't re-score) the band.
   - About 250 words or fewer.
 - **verifier.py:** checks 1–5 inline (CONCEPTS A8) → `verification_json = {passed, flags[]}`.
-- Cache interpretations by `(incident, intent, evidence_hash)`. Generate in the background; `cli.py pregen <id> --top 5` pre-generates for demos.
+- Cache interpretations by `(case, intent, evidence_hash)`. Generate in the background; `cli.py pregen <id> --top 5` pre-generates for demos.
 
 ## 8. Auth, accounts & security (`src/api/auth.py`, C1)
 - **First launch:** middleware checks `SELECT 1 FROM users WHERE role='admin'`. If absent, redirect everything (except static) to `/setup`. `/setup` creates the admin, then returns 404 forever.
@@ -234,14 +233,14 @@ MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Mediu
 | Page | Must show | Cycle |
 |---|---|---|
 | Setup / Login | First launch: "Create administrator". Otherwise username + password, lockout message | C1 |
-| Network | **Traffic Source** card (Session: New session + Session Name / Add to / Network Adapter); one-file upload into a session + job progress; analyses list in the right half (Name, Mode, Status, Alerts, Created), row click opens a pop-up (open, rename, files, **Info** capture checks (A16), re-analyse or live Reprocess, admin note, delete as admin); live NIC picker, state badge and stall message, Start/Stop; Traffic Volume chart of the selected analysis below (shared with Home), then Protocol + App protocol pies (`GET /api/analyses/{id}/protocols?ip=`) | C1 / C4 |
-| Devices | Table (IP, MAC, vendor, hostname, services, Data volume, type, risk %), type dropdown (re-scores); row pop-up (details, data volume, type, risk, Protocol + App protocol pies, incidents of the device, alert/incident links); attribution modal after offline analysis and for new live devices; **External sources** table; **Networks** (probable subnets/VLANs) and a movable, zoomable tree **network map** (A17; outside sources hidden until Internet is clicked, curved links); long service lists fold behind "+N more" | C1–C2 |
+| Network | **Traffic Source** card (Session: New session + Session Name / Add to / Network Adapter); one-file upload into a session + job progress; analyses list in the right half (Name, Mode, Status, Alerts, Created), row click opens a pop-up (open, rename, files, **Info** capture checks (A16), re-analyse or live Reprocess, admin note, delete as admin); live NIC picker, state badge and stall message, Start/Stop; Protocol + App protocol pies of the selected analysis below (`GET /api/analyses/{id}/protocols?ip=`), then the Traffic Volume chart (shared with Home) | C1 / C4 |
+| Devices | Table (IP, MAC, vendor, hostname, services, Data volume, type, risk %), type dropdown (re-scores); row pop-up (details, data volume, type, risk, Protocol + App protocol pies, cases of the device, alert/case links); attribution modal after offline analysis and for new live devices; **External sources** table; **Networks** (probable subnets/VLANs) and a movable, zoomable tree **network map** (A17; outside sources hidden until Internet is clicked, curved links); long service lists fold behind "+N more" | C1–C2 |
 | Alerts | Packets and alerts per *x* minutes line charts (gear pop-up: 1–1000 s/min/h, whole minutes), **"Detected Alert Classes"** scrollable horizontal bar chart, filterable table (Alert ID, Time, Source:port, Destination:port, Proto, Class, Severity High…Info; filters: search, IP/prefix/CIDR, SID, port, UTC time range, severity, direction, proto and class ticks, removable chips), row click opens a pop-up with structured details and the raw eve.json + Copy | C1 |
-| Incidents | Table: Incident ID, band chip, score, title, rule, hosts, span, count. Detail: group timeline (Gantt of group spans, scrollable, steps of 1/5/10/20/40/60 min), **factor breakdown table** (factor, value, why, evidence), raw alerts, "Explain with AI" | C2 |
-| Home | Analysis status card (with total traffic) on top, then health gauge + top 3 contributing devices, Traffic Volume (stacked Total only; gear pop-up bin 1–1000 s/min/h, rounded up to 5 s, max 1000 h; also on Network), devices at risk, top 5 incidents | C2 |
+| Cases | Table: Case ID, band chip, score, title, rule, hosts, span, count. Detail: group timeline (Gantt of group spans, scrollable, steps of 1/5/10/20/40/60 min), **factor breakdown table** (factor, value, why, evidence), raw alerts, "Explain with AI" | C2 |
+| Home | Analysis status card (with total traffic) on top, then Traffic Volume (stacked Total only; gear pop-up bin 1–1000 s/min/h, rounded up to 5 s, max 1000 h; also on Network), devices at risk, top 5 cases | C2 |
 | AI | Sectioned explanation, Prompt Maker buttons, Prompt section (view + copy), verifier badge, flagged sentences highlighted, ref chips that expand to the evidence; **Saved explanations** list (every generated explanation stays re-openable) | C3 |
 | Information | Admin only: **NetSeer details** (default, first tab; memory and disk with %), Account activity (time, user, event, IP, MAC, vendor) and Process log (time, level, event, analysis, detail); **Clear log** per tab | C1 |
-| Settings | One tab per section: Theme (all); Accounts, Configuration, AI (backend + API keys), Knowledge base, MAC vendors (Wireshark list update), **Detonate** factory reset (admin) | C1–C3 |
+| Settings | One page of collapsible `<details>` sections, all open by default (header click closes); Configuration first (admin), then Theme (all); Accounts, AI (backend + API keys), Knowledge base, MAC vendors (Wireshark list update), **Detonate** factory reset (admin) | C1–C3 |
 
 ## 10. Build order & checkpoints (commit after each step)
 **C1 — Foundation & offline**
@@ -252,14 +251,14 @@ MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Mediu
 
 **C2 — ACP & risk**
 
-5. Contextor (R1–R4). **Check:** synthetic alerts produce the expected incident count per rule.
-6. Scorer + roll-up. **Check:** the CONCEPTS A5.6 worked example reproduces exactly (L, I, band, R, P(d), health 62).
-7. Incidents + Home + NetSeer configuration. **Check:** changing a device type or a window re-scores and updates Home.
+5. Contextor (R1–R4). **Check:** synthetic alerts produce the expected case count per rule.
+6. Scorer + roll-up. **Check:** the CONCEPTS A5.6 worked example reproduces exactly (L, I, band, R, P(d)).
+7. Cases + Home + NetSeer configuration. **Check:** changing a device type or a window re-scores and updates Home.
 
 **C3 — Interpretation**
 
 8. KB build + RAG. **Check:** for a known SID, retrieval returns the rule, its technique and a playbook.
-9. Evidence package + LLM + verifier + AI page + Prompt Maker. **Check:** one incident explained; a fake IP / wrong band / missing ref / overclaim in a crafted output is flagged.
+9. Evidence package + LLM + verifier + AI page + Prompt Maker. **Check:** one case explained; a fake IP / wrong band / missing ref / overclaim in a crafted output is flagged.
 10. Optional TI + cloud backend (feature-flagged). **Check:** with no keys the app works and L5 is omitted.
 
 **C4 — Real-time**
@@ -278,6 +277,6 @@ Run: `uvicorn netseer.src.api.main:app --host 0.0.0.0 --port 8000` (behind Nginx
 
 ## 12. Screenshots for the report (Chapter 4)
 Save to `docs/screenshots/` with exactly these names (the report builder embeds them):
-`01-login.png, 02-home.png, 03-network-upload.png, 04-alerts.png, 05-incidents.png, 06-incident-detail.png, 07-devices.png, 08-ai.png, 09-settings-users.png, 10-lockout.png, 11-tests.png`. Add later: `12-setup.png, 13-network-live.png`.
+`01-login.png, 02-home.png, 03-network-upload.png, 04-alerts.png, 05-cases.png, 06-case-detail.png, 07-devices.png, 08-ai.png, 09-settings-users.png, 10-lockout.png, 11-tests.png`. Add later: `12-setup.png, 13-network-live.png`.
 
-Also record: alerts → groups → incidents (reduction %), processing time per pcap, LLM latency per explanation, and the live alert delay.
+Also record: alerts → groups → cases (reduction %), processing time per pcap, LLM latency per explanation, and the live alert delay.

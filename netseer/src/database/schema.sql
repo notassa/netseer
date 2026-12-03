@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS alert_groups (
 );
 CREATE INDEX IF NOT EXISTS idx_alert_groups_analysis ON alert_groups(analysis_id);
 
-CREATE TABLE IF NOT EXISTS incidents (
+CREATE TABLE IF NOT EXISTS cases (
     id             INTEGER PRIMARY KEY,
     analysis_id    INTEGER NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,
     title          TEXT NOT NULL,
@@ -154,17 +154,17 @@ CREATE TABLE IF NOT EXISTS incidents (
     factors_json   TEXT,
     evidence_json  TEXT
 );
-CREATE INDEX IF NOT EXISTS idx_incidents_analysis ON incidents(analysis_id);
+CREATE INDEX IF NOT EXISTS idx_cases_analysis ON cases(analysis_id);
 
-CREATE TABLE IF NOT EXISTS incident_groups (
-    incident_id  INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+CREATE TABLE IF NOT EXISTS case_groups (
+    case_id      INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
     group_id     INTEGER NOT NULL REFERENCES alert_groups(id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS idx_incident_groups_incident ON incident_groups(incident_id);
+CREATE INDEX IF NOT EXISTS idx_case_groups_case ON case_groups(case_id);
 
 CREATE TABLE IF NOT EXISTS interpretations (
     id                 INTEGER PRIMARY KEY,
-    incident_id        INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+    case_id            INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
     intent             TEXT NOT NULL,
     model              TEXT NOT NULL,
     evidence_hash      TEXT NOT NULL,
@@ -173,7 +173,7 @@ CREATE TABLE IF NOT EXISTS interpretations (
     created_at         TEXT NOT NULL,
     latency_s          REAL
 );
-CREATE INDEX IF NOT EXISTS idx_interpretations_incident ON interpretations(incident_id, intent, evidence_hash);
+CREATE INDEX IF NOT EXISTS idx_interpretations_case ON interpretations(case_id, intent, evidence_hash);
 
 CREATE TABLE IF NOT EXISTS packet_stats (
     analysis_id  INTEGER NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,

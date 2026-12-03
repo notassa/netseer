@@ -1,6 +1,6 @@
 # NetSeer — Concepts (single source of truth)
 
-**Decisions:** FastAPI backend · Ollama local LLM (llama3.2:3b) · offline mode **and** real-time mode, with real-time built after offline · the code follows the existing `netseer/` skeleton · hybrid risk model (OWASP-style factors per incident, probabilistic roll-up for devices and the network).
+**Decisions:** FastAPI backend · Ollama local LLM (llama3.2:3b) · offline mode **and** real-time mode, with real-time built after offline · the code follows the existing `netseer/` skeleton · hybrid risk model (OWASP-style factors per case, probabilistic roll-up for devices and the network).
 
 Source of requirements: `dump.md`. When this file and other docs disagree, this file wins.
 
@@ -12,15 +12,14 @@ Source of requirements: `dump.md`. When this file and other docs disagree, this 
 | **Alert** | One Suricata alert event from eve.json. |
 | **Alert group** | Alerts with the same (src_ip, dest_ip, SID, proto, dest_port) and no silence longer than the aggregation gap. Reduces volume; removes nothing. |
 | **Aggregation gap** | The longest silence inside one alert group (default 300 s). |
-| **Possible incident** | Alert groups linked by R1–R4, or one unlinked group (rule "single"). "Possible" because NetSeer correlates; it does not confirm compromise. Recon is always its own incident. |
-| **Correlation window** | The longest quiet gap inside one possible incident (default 30 min). It does not cap an incident's length. |
+| **Case** | Alert groups linked by R1–R4, or one unlinked group (rule "single"). Called a **case** (renamed from "possible incident" on 2026-12-03, owner decision): NetSeer correlates alerts and never confirms an incident in the NIST SP 800-61 sense, so a set of linked alerts to review is a case, as in SOC case management. Recon is always its own case. |
+| **Correlation window** | The longest quiet gap inside one case (default 30 min). It does not cap a case's length. |
 | **Sweep (R2)** | One source hits ≥5 destinations with the same SID inside the window. |
 | **Fan-in (R3)** | ≥5 sources hit one destination with the same SID inside the window. |
 | **Tactic progression (R4)** | On one internal host, a later group shows an ATT&CK tactic further along the kill chain than an earlier group. |
 | **Band** | Note / Low / Medium / High / Critical, from the OWASP matrix of the likelihood and impact levels (A5.3). The main ranking. |
-| **Score R** | 10 · (L/9) · (I/9), 0–10. Sorts incidents inside a band and feeds the roll-up. |
-| **Device risk** | P(d), the rank-damped union of the decayed incident probabilities involving a device, as a %. Coloured by the device's worst band. |
-| **Network health** | 100 · (1 − P(N)), where P(N) is the rank-damped union of the criticality-weighted device risks (an incident with no device counts at Unknown weight). A triage index, not a probability of compromise. |
+| **Score R** | 10 · (L/9) · (I/9), 0–10. Sorts cases inside a band and feeds the roll-up. |
+| **Device risk** | P(d), the rank-damped union of the decayed case probabilities involving a device, as a %. Coloured by the device's worst band. |
 
 ### A1. What NetSeer is and is not (fixed)
 - **Is:** Suricata eve.json → **ACP** (deterministic, 7 stages) → evidence package → **RAG** → LLM explanation → **verifier** → web dashboard on a LAN-only mini PC.
@@ -34,8 +33,8 @@ All paths are relative to `netseer/`. Folders marked *new* are added to the exis
 | ingest | — | `src/engine/ingest.py` *(new folder)* | Validate one or more pcaps, merge them (mergecap), run Suricata offline, register the analysis |
 | live | — | `src/engine/live.py` | Real-time: NIC detection and stall states, start/stop the Suricata live unit, tail eve.json |
 | logger | 1 Normalise, 2 Preliminary enrich | `src/engine/logger.py`, `src/engine/oui.py` | eve.json → common schema (raw JSON kept); network, device, application and TI context; missing values stored as **unknown**, never guessed |
-| contextor | 3 Aggregate, 4 Correlate, 5 Incident enrich | `src/engine/contextor.py` | Alerts → alert groups → possible incidents; ATT&CK, device type and TI at incident level |
-| scorer | 6 Risk prioritisation | `src/engine/scorer.py` | Incident factors, band and score; device and network roll-up (A5) |
+| contextor | 3 Aggregate, 4 Correlate, 5 Case enrich | `src/engine/contextor.py` | Alerts → alert groups → cases; ATT&CK, device type and TI at case level |
+| scorer | 6 Risk prioritisation | `src/engine/scorer.py` | Case factors, band and score; device and network roll-up (A5) |
 | prompt maker + RAG | 7 Evidence package | `ai/prompt_maker.py`, `ai/rag.py`, `ai/kb/` | Evidence package with IDs, knowledge retrieval, prompt rendering |
 | LLM caller | — | `ai/llm_caller.py` | Ollama (local) or user-key cloud adapter; structured JSON output |
 | verifier | — | `ai/verifier.py`, `ai/schemas.py` | Hallucination and faithfulness checks before display |
@@ -59,15 +58,15 @@ Enable the eve.json types `alert, anomaly, flow, dns, http, tls, dhcp, smb, ssh,
 
 ### A4. Aggregation & correlation: deterministic rules, each one recorded
 - **Aggregate** on the key `(src_ip, dest_ip, signature_id, proto, dest_port)`. A gap longer than the aggregation window (default 300 s, configurable) starts a new group. A group stores first_seen, last_seen, count, a representative alert and every raw alert ID. Report this as *volume reduction*, never as *false-positive removal*.
-- **Correlate** groups into a *possible* incident when a rule fires within the correlation window (default 30 min, configurable). The window is the **longest quiet gap** allowed inside an incident: a group joins when it starts within the window of the latest end so far, so a slow scan that keeps going stays one incident however long it lasts.
+- **Correlate** groups into a *possible* case when a rule fires within the correlation window (default 30 min, configurable). The window is the **longest quiet gap** allowed inside a case: a group joins when it starts within the window of the latest end so far, so a slow scan that keeps going stays one case however long it lasts.
   - R1: same attacker → same victim, different SIDs
   - R2: one source → ≥5 destinations **with the same SID** (sweep/scan)
   - R3: ≥5 sources → one destination **with the same SID** (brute force / DoS)
   - R4: MITRE tactic progression on one internal host: a later group shows a tactic **further along the kill chain** (ATT&CK tactic order) than an earlier group (e.g. Initial Access → Execution → C2). Two tactics in reverse order do not fire it.
-  - **Recon stays its own incident:** groups of recon classtypes (attempted-recon, network-scan, successful-recon-*) link only with recon groups, and R4 leaves them out. An incident that follows a recon incident on the same hosts shows "Preceded by recon" with a link.
+  - **Recon stays its own case:** groups of recon classtypes (attempted-recon, network-scan, successful-recon-*) link only with recon groups, and R4 leaves them out. A case that follows a recon case on the same hosts shows "Preceded by recon" with a link.
   - The title uses the widest rule that fired (R4 > R3 > R2 > R1), so a scan reads "Sweep from X to N hosts".
-- Same SID for R2/R3: without it, unrelated signatures between busy hosts chained into one incident (on UNSW-NB15 the two largest incidents held 43% of the alerts). Forward order for R4: it gets the strongest L3 (9), so it must mean an actual progression.
-- Each incident stores *which rule linked it*. Windows are tuned on UNSW-NB15.
+- Same SID for R2/R3: without it, unrelated signatures between busy hosts chained into one case (on UNSW-NB15 the two largest cases held 43% of the alerts). Forward order for R4: it gets the strongest L3 (9), so it must mean an actual progression.
+- Each case stores *which rule linked it*. Windows are tuned on UNSW-NB15.
 
 ### A5. Risk scoring (hybrid model): fills dump.md's "based on ?"
 
@@ -82,24 +81,24 @@ The reference thesis (Munir, R., 2014, *A Quantitative Security Assessment of Mo
 
 **Citation note.** The thesis is from 2014, so it breaks the "latest 5 years" rule. Cite it as methodological precedent only. The primary sources are the **OWASP Risk Rating Methodology** (OWASP Foundation), **NIST SP 800-30 Rev.1** (risk = f(likelihood, impact)) and **CVSS v4.0** (FIRST, 2023; environmental requirement modifiers).
 
-#### A5.2 Incident factors (0–9 scale, computed automatically from evidence)
+#### A5.2 Case factors (0–9 scale, computed automatically from evidence)
 **Likelihood factors.** L = mean of the available factors.
 
 | ID | Factor | Values |
 |---|---|---|
-| L1 | Detection confidence | Suricata priority 1/2/3/4 → 9/6/3/1. If ET `signature_severity` is present it overrides: Critical 9, Major 7, Minor 4, Informational 1, except **Informational, which yields to the priority** (ET marks many real scans Informational). Take the max over the incident's groups |
+| L1 | Detection confidence | Suricata priority 1/2/3/4 → 9/6/3/1. If ET `signature_severity` is present it overrides: Critical 9, Major 7, Minor 4, Informational 1, except **Informational, which yields to the priority** (ET marks many real scans Informational). Take the max over the case's groups |
 | L2 | Activity volume | min(9, 3·log10(1 + n_alerts)) |
 | L3 | Correlation strength | single 2 · R1 6 · R2 5 · R3 7 · R4 9 |
-| L4 | Exposure | ext→int 9 · int→ext 7 · int→int 6 · ext→ext 1 (dominant direction of the incident) |
-| L5 | Threat reputation *(optional)* | max(AbuseIPDB confidence/100, min(1, VT malicious engines/5)) × 9. **Raise-only:** it enters the mean only when it is above the mean of L1–L4, because no reports is not evidence of safety (and TI runs only for the top incidents' IPs, so a two-sided L5 would lower exactly those). **Left out** when TI is off or the result is unknown (VT with no engine results); unknown never counts as safe. VT is scaled by engine count because a ratio over ~90 engines stays near 0 even for known-bad IPs |
+| L4 | Exposure | ext→int 9 · int→ext 7 · int→int 6 · ext→ext 1 (dominant direction of the case) |
+| L5 | Threat reputation *(optional)* | max(AbuseIPDB confidence/100, min(1, VT malicious engines/5)) × 9. **Raise-only:** it enters the mean only when it is above the mean of L1–L4, because no reports is not evidence of safety (and TI runs only for the top cases' IPs, so a two-sided L5 would lower exactly those). **Left out** when TI is off or the result is unknown (VT with no engine results); unknown never counts as safe. VT is scaled by engine count because a ratio over ~90 engines stays near 0 even for known-bad IPs |
 
 **Impact factors.**
 
 | ID | Factor | Values |
 |---|---|---|
-| I1 | Asset criticality | Highest value among the internal devices involved, from Device Attribution (A14). **Not part of I since model A5-1.2:** kept as evidence; each device's own I1 is its weight in P(N) (A5.4) |
+| I1 | Asset criticality | Highest value among the internal devices involved, from Device Attribution (A14). **Not part of I since model A5-1.2:** kept as evidence; not used in any score since network health was removed (2026-12-03) |
 | I2 | Service sensitivity | 9: ports 21, 22, 23, 139, 445, 1433, 3306, 3389, 5432, 5900 · 6: 80, 443, 8080, 8443 · 4: other |
-| I3 | Potential technical impact (by Suricata classtype; worst in the incident) | 9: trojan-activity, command-and-control, successful-admin, successful-user · 8: attempted-admin, shellcode-detect, exploit-kit · 7: attempted-user, web-application-attack · 6: attempted-dos, denial-of-service, default-login-attempt, credential-theft · 3: attempted-recon, network-scan, successful-recon-limited · 2: policy-violation, misc-activity · 1: not-suspicious · 4: other/unknown |
+| I3 | Potential technical impact (by Suricata classtype; worst in the case) | 9: trojan-activity, command-and-control, successful-admin, successful-user · 8: attempted-admin, shellcode-detect, exploit-kit · 7: attempted-user, web-application-attack · 6: attempted-dos, denial-of-service, default-login-attempt, credential-theft · 3: attempted-recon, network-scan, successful-recon-limited · 2: policy-violation, misc-activity · 1: not-suspicious · 4: other/unknown |
 
 **Impact combination.** The attack type sets the ceiling, and the service scales it:
 
@@ -117,47 +116,42 @@ Why not a plain mean: averaging let the service outvote the attack type. With a 
 | **Medium** | Low | Medium | High |
 | **High** | Medium | High | Critical |
 
-- **Score** R = 10 · (L/9) · (I/9), on a 0–10 scale (NIST likelihood × impact). Incidents sort by band first, then by R, then first_seen and id, so ties always come out in the same order.
-- **Breakdown** (stored as `factors_json`): every factor's value, the evidence it came from (alert IDs, device, port, classtype) and a one-line reason, e.g. `"L2": {"value": 6.0, "why": "100 alerts"}`. The UI and the LLM both read it, so "why is this High?" is always answerable from stored data. It also carries `_meta`: the model version (`A5-1.0`; bump it when A5 rules change) and data-quality flags (`unattributed_devices`, `no_internal_device`, `ti_checked`). The incident page shows them under the factor table, and an unconfirmed device type becomes an unknown in the LLM evidence.
+- **Score** R = 10 · (L/9) · (I/9), on a 0–10 scale (NIST likelihood × impact). Cases sort by band first, then by R, then first_seen and id, so ties always come out in the same order.
+- **Breakdown** (stored as `factors_json`): every factor's value, the evidence it came from (alert IDs, device, port, classtype) and a one-line reason, e.g. `"L2": {"value": 6.0, "why": "100 alerts"}`. The UI and the LLM both read it, so "why is this High?" is always answerable from stored data. It also carries `_meta`: the model version (`A5-1.0`; bump it when A5 rules change) and data-quality flags (`unattributed_devices`, `no_internal_device`, `ti_checked`). The case page shows them under the factor table, and an unconfirmed device type becomes an unknown in the LLM evidence.
 
-#### A5.4 Device risk and network health (probabilistic roll-up from Munir Ch.3, rank-damped)
-- **Per-incident probability proxy:** pᵢ = (Rᵢ / 10) · 0.5^(ageᵢ / half_life). Note-band incidents are excluded. Age runs from the incident's last_seen to the analysis end (offline) or to now (live). `half_life_days` is one configurable value: **0.125 days (3 h) by default for the demo**, so risk visibly fades, and 7 days for production. Elastic's 30-day entity-risk default is a lookback window, not a half-life.
-- **Rank-damped union.** Munir's union P = 1 − Π(1 − xᵢ) assumes independent events. Its result also grows with the *number* of incidents, and that number depends on how the contextor splits the same alerts. NetSeer therefore damps each term by its rank (p = 1.5). This exponent is a **NetSeer heuristic**: no published source states it. Elastic's docs give no formula, but their worked example (70, 45, 21, 21, 21 → 36.16) matches Σ score/k^1.5 ÷ 2.612, the same rank weight (our inference). It is justified by the split-stability measurement below:
+#### A5.4 Device risk (probabilistic roll-up from Munir Ch.3, rank-damped)
+- **Per-case probability proxy:** pᵢ = (Rᵢ / 10) · 0.5^(ageᵢ / half_life). Note-band cases are excluded. Age runs from the case's last_seen to the analysis end (offline) or to now (live). `half_life_days` is one configurable value: **0.125 days (3 h) by default for the demo**, so risk visibly fades, and 7 days for production. Elastic's 30-day entity-risk default is a lookback window, not a half-life.
+- **Rank-damped union.** Munir's union P = 1 − Π(1 − xᵢ) assumes independent events. Its result also grows with the *number* of cases, and that number depends on how the contextor splits the same alerts. NetSeer therefore damps each term by its rank (p = 1.5). This exponent is a **NetSeer heuristic**: no published source states it. Elastic's docs give no formula, but their worked example (70, 45, 21, 21, 21 → 36.16) matches Σ score/k^1.5 ÷ 2.612, the same rank weight (our inference). It is justified by the split-stability measurement below:
   `D(x₁ ≥ x₂ ≥ … ≥ xₙ) = 1 − Π_k (1 − x_k / k^1.5)`
   - One value: D = x, which is the plain union.
   - Adding values never lowers D.
   - D stays below 1 even for unlimited values, because Σ k^-1.5 converges, so it does not saturate.
-  - It hardly changes when one incident is split into two. On UNSW-NB15 the health was 56/55/55 at correlation windows of 60/30/5 minutes, against 7/2/0 for the plain union.
-- **Device risk:** P(d) = D over pᵢ of the incidents involving device d, shown as a percentage. The device's **colour and label are the worst band** among its non-Note incidents (Low when it has none), so a device in a High incident always shows High. The percentage cut-offs (<40 Low · 40–69 Medium · 70–89 High · ≥90 Critical) colour only the network health gauge: pᵢ = R/10, and R ≥ 9 needs L and I both ≥ 8.5, so %-based device colours disagreed with the bands. Home lists as "devices at risk" those whose worst band is Medium or above, by P(d).
-- **Network risk:** P(N) = D over one term per device, x_d = w_d · P(d) with w_d = I1/9 (Option B). Criticality is applied **once**, here: P(d) itself stays unweighted. An incident with no internal device adds its own term at the Unknown weight (5/9), so every scored incident still moves the health. Terms are computed from freshly decayed pᵢ on every read, so health fades after an attack stops even with no new alerts.
-- **Network health (Home gauge)** = round(100 · (1 − P(N))). It is a reproducible, decomposable **triage index**, not a calibrated probability of compromise (ISACA, Standardized Scoring for Security and Risk Metrics, 2017). The Home page lists the top 3 incidents with the points each one costs, and the top 3 devices by w_d·P(d). The drop (100 − health) is split across network terms in proportion to −ln(1 − x_(k)/k^1.5), then inside each device across its incidents the same way, so the points add up to the drop (within rounding). Limits: one worst-case incident on an Unknown device leaves health at 44 or more (Guest 67), because the weight caps its term.
-- **Saturation check:** `eval/acp_metrics.py` prints health as incidents are added worst first. Report the remaining independence assumption as a limitation.
-- **Model evaluation** (`eval/risk_eval.py`, report only): sensitivity (% of bands that change when one factor moves ±20%), ablation (band counts with each factor removed: L factors left out, I1/I2/I3 set to Unknown 5 / other 4 / other 4) and Spearman agreement with an expert's ranking (`--expert ranks.csv`). `eval/unsw_validate.py` also counts **suppressed** attacks: ground-truth attacks matched only by Low or Note incidents count as missed.
+  - It hardly changes when one case is split into two. On UNSW-NB15 the (since removed) network health was 56/55/55 at correlation windows of 60/30/5 minutes, against 7/2/0 for the plain union.
+- **Device risk:** P(d) = D over pᵢ of the cases involving device d, shown as a percentage. The device's **colour and label are the worst band** among its non-Note cases (Low when it has none), so a device in a High case always shows High. Percentage cut-offs (<40 Low · 40–69 Medium · 70–89 High · ≥90 Critical) are not used for device colours: pᵢ = R/10, and R ≥ 9 needs L and I both ≥ 8.5, so %-based device colours disagreed with the bands. Home lists as "devices at risk" those whose worst band is Medium or above, by P(d).
+- **Network health removed (2026-12-03, owner decision):** NetSeer no longer computes a network risk P(N), a 0–100 health score or the Home gauge. Risk is shown per case (band, R) and per device (P(d), worst band). Asset criticality (I1) stays as evidence only. The reviews below are kept as history.
+- **Model evaluation** (`eval/risk_eval.py`, report only): sensitivity (% of bands that change when one factor moves ±20%), ablation (band counts with each factor removed: L factors left out, I1/I2/I3 set to Unknown 5 / other 4 / other 4) and Spearman agreement with an expert's ranking (`--expert ranks.csv`). `eval/unsw_validate.py` also counts **suppressed** attacks: ground-truth attacks matched only by Low or Note cases count as missed.
 - **Weighted-sum alternative reviewed (2026-11-18):** an owner spec (since removed) proposed a 5-factor weighted sum. Not adopted: our R never collapses to zero (L is a mean, I scales attack impact by 0.5–1.0), the spec drops attack type, service and direction, and its "critical asset + severity ≥ 0.67 → High" floor would make scans of servers High (A5.2 keeps them at most Medium). Its audit fields, stable ordering and evaluation tasks were adopted above.
-- **Redesign review (2026-11-18, `docs/risk_scoring_redesign.md`):** adopted: I1 counted once (above), k^1.5 relabelled as a NetSeer heuristic, health framed as a triage index; model version A5-1.1. Not adopted: weighted-mean roll-up (it is not monotonic: one Critical incident at 0.9 plus ten Low at 0.1 averages 0.17, so more incidents would raise health), EMA alert intensity (source metrics inconsistent), a fixed lookback window instead of the half-life. Deferred: ATT&CK-breadth signal (≥3 distinct tactics on one host), a new feature needing its own spec.
-- **Aggregation review (2026-11-24, model A5-1.2, owner go-ahead):** adopted Option B and the short demo half-life; kept D. A clamped rank-sum saturates ([0.9, 0.9] → 1). Elastic-style normalisation caps one maximum incident at 38%, so health could not approach 0. No rank aggregation can keep "adding never lowers" and also guarantee "a split never raises" for identical incidents (only max() does), so the test bounds the rise of D to below 0.09.
+- **Redesign review (2026-11-18, `docs/risk_scoring_redesign.md`):** adopted: I1 counted once (above), k^1.5 relabelled as a NetSeer heuristic, health framed as a triage index; model version A5-1.1. Not adopted: weighted-mean roll-up (it is not monotonic: one Critical case at 0.9 plus ten Low at 0.1 averages 0.17, so more cases would raise health), EMA alert intensity (source metrics inconsistent), a fixed lookback window instead of the half-life. Deferred: ATT&CK-breadth signal (≥3 distinct tactics on one host), a new feature needing its own spec.
+- **Aggregation review (2026-11-24, model A5-1.2, owner go-ahead):** adopted Option B and the short demo half-life; kept D. A clamped rank-sum saturates ([0.9, 0.9] → 1). Elastic-style normalisation caps one maximum case at 38%, so health could not approach 0. No rank aggregation can keep "adding never lowers" and also guarantee "a split never raises" for identical cases (only max() does), so the test bounds the rise of D to below 0.09.
 
 #### A5.5 Alert mix (Munir Ch.5, descriptive only)
-On the Alerts page, show nᵢ / N by classtype and by severity (the Suricata priority shown as High, Medium, Low, Info) as a scrollable horizontal bar chart titled **"Detected Alert Classes"** (with the note that shares are not risk). It never feeds the health score.
+On the Alerts page, show nᵢ / N by classtype and by severity (the Suricata priority shown as High, Medium, Low, Info) as a scrollable horizontal bar chart titled **"Detected Alert Classes"** (with the note that shares are not risk). It never feeds any score.
 
 #### A5.6 Worked example (use as a unit-test fixture)
 LAN 10.0.0.0/24. Server 10.0.0.5 is typed **Server** (I1 9). Workstation 10.0.0.23 is typed **Workstation** (I1 6).
 
-**Incident (a): external sweep, 60 alerts, R2, ET Minor, attempted-recon, SSH on the server.**
+**Case (a): external sweep, 60 alerts, R2, ET Minor, attempted-recon, SSH on the server.**
 - L = (4 + 5.36 + 5 + 9) / 4 = **5.84** → Medium
 - I = 3 × (0.5 + 0.5 × 9/9) = **3.0** → Medium
 - Band **Medium**; R = 10 × 0.649 × 0.333 = **2.16**
 
-**Incident (b): workstation → external C2, 12 alerts, single, ET Critical, trojan-activity, port 443.**
+**Case (b): workstation → external C2, 12 alerts, single, ET Critical, trojan-activity, port 443.**
 - L = (9 + 3.34 + 2 + 7) / 4 = **5.34** → Medium
 - I = 9 × (0.5 + 0.5 × 6/9) = **7.5** → High
 - Band **High**; R = 10 × 0.593 × 0.833 = **4.94**
 
 **Roll-up (no decay):**
-- P(server) = 0.216; P(workstation) = 0.494 (one incident each, so D = p)
-- Network terms: x(workstation) = 0.494 × 6/9 = 0.329; x(server) = 0.216 × 9/9 = 0.216. Sorted worst first, the second term is damped by 2^1.5 = 2.828:
-- P(N) = 1 − (1 − 0.329)(1 − 0.216 / 2.828) = 1 − 0.671 × 0.924 = **0.381**
-- Health = **62**; the 38-point drop is 32 for (b) and 6 for (a)
+- P(server) = 0.216; P(workstation) = 0.494 (one case each, so D = p)
 
 ### A6. RAG: what is retrieved, and how
 The knowledge base lives in SQLite (`ai/kb/build_kb.py`), **built offline** once and rebuildable from Settings:
@@ -196,14 +190,14 @@ The UI shows "Verified" or "N flagged claims" and highlights flagged sentences.
 | Page | Content |
 |---|---|
 | Login | Username and password. On first launch (no admin yet) it shows **Create administrator** instead (A12) |
-| Home | Current analysis card (name, status, events, alerts, total traffic in the Data Representation unit, possible incidents, devices) on top, then the network health gauge (A5.4) with the top 3 contributing devices, **Traffic Volume** line chart (amount per bin in the Data Representation unit; time-axis bin set in a pop-up from a small gear button at the bottom left of the chart: whole number 1–1000 plus seconds/minutes/hours, Apply/Reset; y-axis fixed; traffic is stored in 5 s steps, so a bin is rounded up to a multiple of 5 s (up to 1000 h) and the pop-up says so; at most 2,500 points; x-axis time in UTC as HH:MM for whole-minute bins, else HH:MM:SS; one view, stacked lines: INT>INT purple, INT>EXT blue, EXT>INT orange; split by packet direction, flows spread evenly over their duration so small bins are estimates, link-local/multicast/broadcast counts as LAN, EXT>EXT not shown), devices at risk, top 5 incidents (band chip, title, time) |
-| Network | **Traffic Source** card: the Session list offers New session (required Session Name, field flashes red if empty), Add to: <session>, or Network Adapter (mirror + LAN NIC pickers); one-file-at-a-time upload into a **session**, live NIC status and stall messages, **analyses browser** in the right half beside Traffic Source: a compact list (Name, Mode, Status, Alerts, Created); clicking a row opens a pop-up with its details and actions (open, rename, files, Info, re-analyse or live **Reprocess**, admin **note**, delete as admin), **Stop** a queued/running analysis (admin; kills Suricata, clears its results, keeps the capture; status `stopped`, can be re-analysed); below them, the **Traffic Volume** chart of the selected analysis (same chart as Home), then a **Protocols** card under it: two pie charts side by side, **Protocol** (transport: TCP, UDP, ICMP…) and **App protocol** (Suricata app_proto; missing or failed = unknown), for the whole network (each flow with a LAN end counted once), in the Data Representation unit (bits/bytes/packets), 7 largest slices + Other, tooltip with share and flows |
+| Home | Current analysis card (name, status, events, alerts, total traffic in the Data Representation unit, cases, devices) on top, then **Traffic Volume** line chart (amount per bin in the Data Representation unit; time-axis bin set in a pop-up from a small gear button at the bottom left of the chart: whole number 1–1000 plus seconds/minutes/hours, Apply/Reset; y-axis fixed; traffic is stored in 5 s steps, so a bin is rounded up to a multiple of 5 s (up to 1000 h) and the pop-up says so; at most 2,500 points; x-axis time in UTC as HH:MM for whole-minute bins, else HH:MM:SS; one view, stacked lines: INT>INT purple, INT>EXT blue, EXT>INT orange; split by packet direction, flows spread evenly over their duration so small bins are estimates, link-local/multicast/broadcast counts as LAN, EXT>EXT not shown), devices at risk, top 5 cases (band chip, title, time) |
+| Network | **Traffic Source** card: the Session list offers New session (required Session Name, field flashes red if empty), Add to: <session>, or Network Adapter (mirror + LAN NIC pickers); one-file-at-a-time upload into a **session**, live NIC status and stall messages, **analyses browser** in the right half beside Traffic Source: a compact list (Name, Mode, Status, Alerts, Created); clicking a row opens a pop-up with its details and actions (open, rename, files, Info, re-analyse or live **Reprocess**, admin **note**, delete as admin), **Stop** a queued/running analysis (admin; kills Suricata, clears its results, keeps the capture; status `stopped`, can be re-analysed); below them, a **Protocols** card for the selected analysis, then the **Traffic Volume** chart under it (same chart as Home); the Protocols card holds two pie charts side by side, **Protocol** (transport: TCP, UDP, ICMP…) and **App protocol** (Suricata app_proto; missing or failed = unknown), for the whole network (each flow with a LAN end counted once), in the Data Representation unit (bits/bytes/packets), 7 largest slices + Other, tooltip with share and flows |
 | Alerts | **Packets per *x* minutes** and **alerts per *x* minutes** charts side by side, each with its own gear pop-up for the time-axis bin (1–1000 s/min/h, rounded up to whole minutes because both are stored per minute; up to 1000 h), **top 5 devices by alerts** (sent, received, total), **alert mix** chart (A5.5), alert table with the columns Alert ID, Time (UTC), Source (:port), Destination (:port), Proto, Class, Severity (**Severity** = Suricata priority as a colored chip High, Medium, Low, Info, which is not a risk band; ET `signature_severity` is kept for scoring and the raw JSON, not shown as a column) and a collapsible **Filters** frame (search, source and destination as exact IP, prefix or CIDR, SID, port on either side, UTC time range, and tick boxes for severity, direction, proto and class; ticked values in one group are OR-ed, groups are AND-ed; active filters show as removable chips and invalid typed values are ignored with a note); clicking a row opens a **pop-up** with structured alert details (signature, SID, direction, connection, MITRE when present) and the raw eve.json record with a Copy button |
-| Incidents | Table (Incident ID, band, score, title, rule, hosts, span) → detail: **Attack → Victim** pairs (source → destination IPs as Suricata saw them, with device name/type or "outside the LAN", alerts, main signature; top 10), timeline, alert groups, factor breakdown (A5.2), linked raw alerts |
-| Devices | Inventory (IP, MAC/vendor, hostname, services, **Data** (the device's traffic volume in the Data Representation unit, sortable), type, risk %), device-type editor; clicking a device row opens a pop-up (details, data volume, type change for the Admin, risk, first/last seen, Protocol and App protocol pies for that device (same as Network), the incidents that involve it, links to its alerts from/to and incidents); the attribution prompt appears after each offline analysis and for new devices in live mode. **External sources** table: every IP outside the LAN CIDRs seen in the analysis (hostname from DNS/TLS SNI/HTTP host, direction, first/last seen, flows, bytes, alerts, ports, internal peers) |
-| AI | Per-incident interpretation, Prompt Maker buttons, toggleable **Prompt** section (exact prompt for the selected button, read-only text box, Copy button; does not run the LLM), verifier badge, regenerate, **progress %** while generating (an estimate from the last 10 timed runs, held at 95% until done), **Stop** (the stream to Ollama is closed, nothing is saved), **Clear saved explanations** of the analysis (admin, confirm, audited) |
+| Cases | Table (Case ID, band, score, title, rule, hosts, span) → detail: **Attack → Victim** pairs (source → destination IPs as Suricata saw them, with device name/type or "outside the LAN", alerts, main signature; top 10), timeline, alert groups, factor breakdown (A5.2), linked raw alerts |
+| Devices | Inventory (IP, MAC/vendor, hostname, services, **Data** (the device's traffic volume in the Data Representation unit, sortable), type, risk %), device-type editor; clicking a device row opens a pop-up (details, data volume, type change for the Admin, risk, first/last seen, Protocol and App protocol pies for that device (same as Network), the cases that involve it, links to its alerts from/to and cases); the attribution prompt appears after each offline analysis and for new devices in live mode. **External sources** table: every IP outside the LAN CIDRs seen in the analysis (hostname from DNS/TLS SNI/HTTP host, direction, first/last seen, flows, bytes, alerts, ports, internal peers) |
+| AI | Per-case interpretation, Prompt Maker buttons, toggleable **Prompt** section (exact prompt for the selected button, read-only text box, Copy button; does not run the LLM), verifier badge, regenerate, **progress %** while generating (an estimate from the last 10 timed runs, held at 95% until done), **Stop** (the stream to Ollama is closed, nothing is saved), **Clear saved explanations** of the analysis (admin, confirm, audited) |
 | Information | **Admin only.** Opens on the **NetSeer details** tab (first button; hostname, OS, CPU, up since, Suricata/Ollama versions, database size, CPU %, load, memory and disk as used of total with %, temperatures from hwmon refreshed every 5 s, and the network cards with link state, MAC and addresses) and system logs in two tabs: **Account activity** (login, logout, failed login, lockout, session expiry, account changes, with time, IP and MAC) and **Process log** (upload, analysis succeeded/failed with reason, attribution, rename, delete). Each tab has a **Clear log** button (confirm); one entry recording who cleared how many is kept. Not scoped to the selected analysis |
-| Settings | Theme (**White** default / **Black**); API keys (admin); accounts (admin: create/reset/delete the one User); **NetSeer configuration** (admin, A15); **Detonate** (admin, A12) |
+| Settings | One page of collapsible sections, all open by default; clicking a section header closes or reopens it. Order: **NetSeer configuration** first (admin), then Theme, Accounts, AI, Rules & knowledge base, MAC vendors, Detonate. Theme (**White** default / **Black**); API keys (admin); accounts (admin: create/reset/delete the one User); **NetSeer configuration** (admin, A15); **Detonate** (admin, A12) |
 
 Every table column head shows what it holds as a tooltip. The account name and **Log out** are in the top bar. The left panel is fixed to the screen height (only its links scroll on short screens) and can collapse to a narrow icon rail (remembered per browser). Every page except Login, Information and Settings is scoped to the **selected analysis** (selector in the header). Frontend: Jinja2 + vanilla JS + Chart.js (+ Cytoscape.js for the network map), served locally. No build step. Every table shows 20 rows with **Show all / Hide**, sorts by clicking a column head and has a **Reset** button; every search box is a type-or-pick list of values from the data.
 
@@ -240,9 +234,9 @@ Still open: fill Table 4.12 statuses and the Table 4.13 numbers after building; 
 - **Real-time flow:**
   1. The user picks the **mirror NIC** (connected to the switch's SPAN port, no IP, promiscuous) and the **LAN NIC** (dashboard access). Interfaces are listed from `/sys/class/net` with their carrier state.
   2. The session **stalls** through states `waiting_interfaces` (both links must be up) → `waiting_traffic` (the mirror's rx packet counter must increase) → `ready` (user confirms) → `running` → `stopped`.
-  3. In `running`: the systemd unit `netseer-live@<mirror>` runs Suricata in af-packet mode, writing to `src/database/eves/<id>/`. A tailer reads eve.json from a checkpointed byte offset (half-written lines wait; a new inode or shorter file restarts at 0). Every *live processing interval* the new lines go through ACP 1–2 and ACP 3–6 is rebuilt for the session; an incident keeps its id while its first alert stays the same, so its saved explanations survive. Newly seen devices raise the attribution banner and modal. If links drop while running and come back, capture carries on without a new confirm.
+  3. In `running`: the systemd unit `netseer-live@<mirror>` runs Suricata in af-packet mode, writing to `src/database/eves/<id>/`. A tailer reads eve.json from a checkpointed byte offset (half-written lines wait; a new inode or shorter file restarts at 0). Every *live processing interval* the new lines go through ACP 1–2 and ACP 3–6 is rebuilt for the session; a case keeps its id while its first alert stays the same, so its saved explanations survive. Newly seen devices raise the attribution banner and modal. If links drop while running and come back, capture carries on without a new confirm.
   4. **Every live session (start → stop) is its own analysis record**, even on the same network.
-  5. **Reprocess** (admin, stopped or failed session): rebuilds alerts, devices, groups, incidents and scores from the stored eve.json and keeps device types. Suricata does not run, so no new detections appear; saved AI explanations are replaced. It cannot be stopped; a failed or interrupted run can be retried.
+  5. **Reprocess** (admin, stopped or failed session): rebuilds alerts, devices, groups, cases and scores from the stored eve.json and keeps device types. Suricata does not run, so no new detections appear; saved AI explanations are replaced. It cannot be stopped; a failed or interrupted run can be retried.
 - If a link drops while running, the session returns to `waiting_interfaces` and shows a banner. Data collected so far is kept.
 
 ### A14. Device attribution
@@ -258,7 +252,7 @@ Seven types, used as I1 (0–9):
 | Guest device | 3 |
 | Unknown (default) | 5 |
 
-Attribution is asked after each offline analysis and for each new device in live mode. It can be changed any time on the Devices page. A change **re-scores** the affected incidents and the roll-up immediately.
+Attribution is asked after each offline analysis and for each new device in live mode. It can be changed any time on the Devices page. A change **re-scores** the affected cases and the roll-up immediately.
 
 ### A15. NetSeer configuration (Settings, admin only)
 Stored in the `settings` table, with defaults from `config/netseer.toml`:
@@ -307,7 +301,7 @@ The captures are checked so that gaps in the evidence are visible next to the re
    **Auto-adopt:** when the networks outside the LAN CIDRs whose hosts talk among outside networks (looks local, even if DHCP or VLAN evidence also marks them) hold more hosts than the analysis's internal devices (a testbed on public addresses such as UNSW-NB15), NetSeer adopts them as that analysis's LAN (stored per analysis, key `lan_cidrs:<id>`), logs `lan_adopted` and runs the analysis once more with the wider HOME_NET. Adoption happens at most once per analysis; the global LAN CIDRs do not change.
 
 **Network map.** A movable and zoomable graph built with Cytoscape.js (vendored):
-- **Nodes:** networks as groups, internal devices coloured by their worst incident band (A5.4), the top 40 external sources by alerts then bytes (the rest collapsed into one node), and an Internet node. Broadcast (directed or 255.255.255.255), multicast and unspecified addresses are not hosts and are left out unless they are devices.
+- **Nodes:** networks as groups, internal devices coloured by the worst band among their cases (A5.4), the top 40 external sources by alerts then bytes (the rest collapsed into one node), and an Internet node. Broadcast (directed or 255.255.255.255), multicast and unspecified addresses are not hosts and are left out unless they are devices.
 - **Gateway order** when signals disagree: DHCP router, gateway MAC, router advertisement, ARP.
 - **Edges:** observed communication from `host_links` (flows, bytes, alerts; red when alerts > 0), drawn curved. Outside sources are **hidden by default**; clicking the Internet node shows or hides them. While hidden, a host's links to outside sources merge into one link to the Internet node.
 - Layout: **Tree** only (Internet → network → **gateway → its clients**; hosts go straight under the network when no gateway is known; outside sources under Internet). Traffic links are hidden; clicking a host shows its links that carried alerts, clicking empty space hides them. **Hold the right button and drag to pan**; left click selects and shows details; left-dragging a node moves everything under it.

@@ -1,10 +1,10 @@
 {% extends "layout.html" %}
 {% from "macros.html" import band_chip, severity_chip %}
-{% block title %}Incident {{ inc.id }}{% endblock %}
+{% block title %}Case {{ inc.id }}{% endblock %}
 {% macro unk(v) %}{% if v is none or v == "" %}<span class="unknown">unknown</span>{% else %}{{ v }}{% endif %}{% endmacro %}
 {% macro num(v) %}{% if v is none %}<span class="unknown">left out</span>{% elif v is number and v != v | int %}{{ '%.2f' | format(v) }}{% else %}{{ v }}{% endif %}{% endmacro %}
 {% block content %}
-<p><a href="/incidents">← All incidents</a></p>
+<p><a href="/cases">← All cases</a></p>
 <h1>{{ band_chip(inc.band) }} {{ inc.title }}</h1>
 
 <div class="card">
@@ -22,8 +22,8 @@
     {% if evidence.techniques %}· techniques: {{ evidence.techniques | join(', ') }}{% endif %}
   </p>
   {% if recon_before %}<p style="margin-bottom:0">Preceded by recon:
-    {% for r in recon_before %}<a href="/incidents/{{ r.id }}">{{ band_chip(r.band) }} {{ r.title }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
-  <p style="margin-bottom:0"><a class="btn primary" href="/ai?incident={{ inc.id }}">Explain with AI</a></p>
+    {% for r in recon_before %}<a href="/cases/{{ r.id }}">{{ band_chip(r.band) }} {{ r.title }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  <p style="margin-bottom:0"><a class="btn primary" href="/ai?case={{ inc.id }}">Explain with AI</a></p>
 </div>
 
 <h2>Attack → Victim</h2>
@@ -70,7 +70,7 @@
     {% if timeline | length > timeline_groups %}<button class="btn small" type="button" id="gantt-all">Show all {{ timeline | length }} groups</button>{% endif %}
   </div>
   <div class="gantt" id="gantt"></div>
-  <div class="field-hint">One bar per alert group, from its first to its last alert, rounded out to the step. Scroll sideways for long incidents; hover a bar for exact times.</div>
+  <div class="field-hint">One bar per alert group, from its first to its last alert, rounded out to the step. Scroll sideways for long cases; hover a bar for exact times.</div>
 </div>
 
 <h2>Alert groups</h2>

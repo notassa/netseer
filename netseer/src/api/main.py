@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from netseer.src.api import auth as auth_core
 from netseer.src.api.client import client_ip
 from netseer.src.api.deps import FLASH_COOKIE, SESSION_COOKIE, LoginRequired, render
-from netseer.src.api.routers import (ai, alerts, auth, devices, home, incidents, information, network, settings,
+from netseer.src.api.routers import (ai, alerts, auth, devices, home, cases, information, network, settings,
                                      setup)
 from netseer.src.config import DATABASE_DIR, DEFAULT_DB_PATH, WEB_DIR
 from netseer.src.database import db
@@ -37,7 +37,7 @@ def create_app(db_path: str | Path | None = None, data_dir: str | Path | None = 
     # Real-time sessions advance in one monitor thread; started with the server, not by test clients.
     app.router.on_startup.append(lambda: live.start_monitor(app.state.db_path, app.state.data_dir))
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
-    for module in (setup, auth, settings, network, alerts, devices, incidents, home, information, ai):
+    for module in (setup, auth, settings, network, alerts, devices, cases, home, information, ai):
         app.include_router(module.router)
 
     @app.middleware("http")

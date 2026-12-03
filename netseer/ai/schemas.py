@@ -21,7 +21,7 @@ class Action(BaseModel):
 
 
 class ExplainOutput(BaseModel):
-    """One plain-language explanation of a possible incident."""
+    """One plain-language explanation of a case."""
 
     summary: str
     what_happened: str

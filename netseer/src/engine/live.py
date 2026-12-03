@@ -3,7 +3,7 @@
 A live session is one `analyses` row (mode 'live') that moves through
 waiting_interfaces → waiting_traffic → ready → running → stopped. A monitor thread in the app advances every open
 session every POLL_S seconds and, while it runs, tails its eve.json every live processing interval: new lines go
-through the logger (ACP 1–2), then ACP 3–6 is rebuilt for the session (incident ids are kept, A4).
+through the logger (ACP 1–2), then ACP 3–6 is rebuilt for the session (case ids are kept, A4).
 """
 
 from __future__ import annotations
@@ -327,7 +327,7 @@ def run_reprocess(db_path: Path, data_dir: Path, analysis_id: int) -> None:
             db.audit(conn, None, "analysis_reprocessed",
                      f"analysis {analysis_id}: {log.n_events} events, {log.n_alerts} alerts, "
                      f"{log.n_ignored} own alerts ignored, "
-                     f"{acp['groups']} alert groups, {acp['incidents']} possible incidents")
+                     f"{acp['groups']} alert groups, {acp['cases']} cases")
         oui.online_vendors(conn, analysis_id)
         enrich_session(conn, analysis_id)
     except Exception as exc:  # noqa: BLE001 - any failure is recorded on the analysis and shown in the UI

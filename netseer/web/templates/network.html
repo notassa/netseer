@@ -146,7 +146,7 @@
       </form>
       {% endif %}
       {% if a.mode == "live" and a.status in ("stopped", "failed") %}
-      <form method="post" action="/network/analyses/{{ a.id }}/reprocess" onsubmit="return confirm('Rebuild this session from its stored eve.json? Suricata does not run again, so no new detections appear. Alerts, incidents and saved AI explanations are replaced. Device types are kept.')">
+      <form method="post" action="/network/analyses/{{ a.id }}/reprocess" onsubmit="return confirm('Rebuild this session from its stored eve.json? Suricata does not run again, so no new detections appear. Alerts, cases and saved AI explanations are replaced. Device types are kept.')">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="btn small" type="submit">Reprocess</button>
       </form>

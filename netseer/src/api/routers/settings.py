@@ -117,7 +117,7 @@ async def save_config(request: Request, admin=Depends(require_admin), conn: sqli
     if selected is not None and selected["status"] not in ingest.ACTIVE_STATUSES:
         if any(k in WINDOW_KEYS for k in changed):
             stats = run_acp(conn, selected["id"])
-            note = f" Analysis re-run: {stats['groups']} alert groups, {stats['incidents']} possible incidents."
+            note = f" Analysis re-run: {stats['groups']} alert groups, {stats['cases']} cases."
         elif "half_life_days" in changed:
             roll_up(conn, selected["id"])
             note = " Device risk re-scored."

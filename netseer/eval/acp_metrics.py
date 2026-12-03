@@ -22,12 +22,12 @@ def metrics(conn: sqlite3.Connection, analysis_id: int) -> dict:
     one = lambda sql: conn.execute(sql, (analysis_id,)).fetchone()[0]  # noqa: E731
     n_alerts = one("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?")
     n_groups = one("SELECT COUNT(*) FROM alert_groups WHERE analysis_id = ?")
-    n_incidents = one("SELECT COUNT(*) FROM incidents WHERE analysis_id = ?")
-    bands = dict(conn.execute("SELECT band, COUNT(*) FROM incidents WHERE analysis_id = ? GROUP BY band", (analysis_id,)))
+    n_cases = one("SELECT COUNT(*) FROM cases WHERE analysis_id = ?")
+    bands = dict(conn.execute("SELECT band, COUNT(*) FROM cases WHERE analysis_id = ? GROUP BY band", (analysis_id,)))
     return {
-        "alerts": n_alerts, "groups": n_groups, "incidents": n_incidents,
+        "alerts": n_alerts, "groups": n_groups, "cases": n_cases,
         "group_reduction_pct": 100 * (1 - n_groups / n_alerts) if n_alerts else 0.0,
-        "incident_reduction_pct": 100 * (1 - n_incidents / n_alerts) if n_alerts else 0.0,
+        "case_reduction_pct": 100 * (1 - n_cases / n_alerts) if n_alerts else 0.0,
         "bands": {b: bands.get(b, 0) for b in BANDS},
     }
 
@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
         m = metrics(conn, args.analysis_id)
         print(f"Raw alerts: {m['alerts']}")
         print(f"Alert groups: {m['groups']} ({m['group_reduction_pct']:.1f}% fewer than alerts)")
-        print(f"Possible incidents: {m['incidents']} ({m['incident_reduction_pct']:.1f}% fewer than alerts)")
+        print(f"Cases: {m['cases']} ({m['case_reduction_pct']:.1f}% fewer than alerts)")
         print("Bands: " + ", ".join(f"{b} {n}" for b, n in m["bands"].items()))
     finally:
         conn.close()

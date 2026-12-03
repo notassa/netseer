@@ -1,15 +1,15 @@
 {% extends "layout.html" %}
 {% from "macros.html" import search_input, reset_sort, band_chip %}
-{% block title %}Incidents{% endblock %}
+{% block title %}Cases{% endblock %}
 {% block content %}
-<h1>Incidents</h1>
+<h1>Cases</h1>
 {% if not selected %}
 <div class="card">Choose an analysis in the header, or upload a capture on the <a href="/network">Network</a> page.</div>
 {% else %}
-<p class="muted">Possible incidents: alert groups that NetSeer linked with a correlation rule, scored by likelihood × impact.
-  {{ n_alerts }} alerts → {{ n_groups }} alert groups → {{ total }} possible incidents. Fewer rows means less to read, not fewer threats.</p>
-<h2>Possible incidents <span class="muted" style="font-weight:normal">({{ rows | length }} matching)</span></h2>
-<form method="get" action="/incidents" class="filters">
+<p class="muted">Cases: alert groups that NetSeer linked with a correlation rule, scored by likelihood × impact.
+  {{ n_alerts }} alerts → {{ n_groups }} alert groups → {{ total }} cases. Fewer rows means less to read, not fewer threats.</p>
+<h2>Cases <span class="muted" style="font-weight:normal">({{ rows | length }} matching)</span></h2>
+<form method="get" action="/cases" class="filters">
   <div><label for="f-q">Search</label>{{ search_input("f-q", "q", params.q, options, "title or IP") }}</div>
   <div><label for="f-band">Band</label>
     <select id="f-band" name="band"><option value="">any</option>
@@ -19,18 +19,18 @@
     <select id="f-rule" name="rule"><option value="">any</option>
       {% for r in rules %}<option {{ 'selected' if params.rule == r }}>{{ r }}</option>{% endfor %}
     </select></div>
-  <div><button class="btn primary" type="submit">Filter</button> <a class="btn" href="/incidents">Clear</a> {{ reset_sort("incidents-table") }}</div>
+  <div><button class="btn primary" type="submit">Filter</button> <a class="btn" href="/cases">Clear</a> {{ reset_sort("cases-table") }}</div>
 </form>
 <div class="table-wrap">
-<table class="data sortable" id="incidents-table">
-  <thead><tr><th data-key="id">Incident ID</th><th data-key="band">Band</th><th data-key="score">Score</th><th data-key="title">Title</th><th data-key="rule">Rule</th><th data-key="hosts">Hosts</th><th data-key="span">Span (UTC)</th><th data-key="alerts">Alerts</th></tr></thead>
+<table class="data sortable" id="cases-table">
+  <thead><tr><th data-key="id">Case ID</th><th data-key="band">Band</th><th data-key="score">Score</th><th data-key="title">Title</th><th data-key="rule">Rule</th><th data-key="hosts">Hosts</th><th data-key="span">Span (UTC)</th><th data-key="alerts">Alerts</th></tr></thead>
   <tbody>
   {% for i in rows %}
-  <tr class="clickable" data-href="/incidents/{{ i.id }}">
+  <tr class="clickable" data-href="/cases/{{ i.id }}">
     <td>{{ i.id }}</td>
     <td data-sort="{{ i.band_rank }}">{{ band_chip(i.band) }}</td>
     <td data-sort="{{ '%.3f' | format(i.score or 0) }}">{{ '%.2f' | format(i.score or 0) }}</td>
-    <td><a href="/incidents/{{ i.id }}">{{ i.title }}</a></td>
+    <td><a href="/cases/{{ i.id }}">{{ i.title }}</a></td>
     <td>{{ i.rule | replace(',', ', ') }}</td>
     <td>{{ i.src_ips[:3] | join(', ') }}{% if i.src_ips | length > 3 %} +{{ i.src_ips | length - 3 }}{% endif %}
         → {{ i.dest_ips[:3] | join(', ') }}{% if i.dest_ips | length > 3 %} +{{ i.dest_ips | length - 3 }}{% endif %}</td>
@@ -38,7 +38,7 @@
     <td>{{ i.n_alerts }}</td>
   </tr>
   {% else %}
-  <tr><td colspan="8" class="muted">{% if total %}No incidents match.{% else %}No possible incidents in this analysis.{% endif %}</td></tr>
+  <tr><td colspan="8" class="muted">{% if total %}No cases match.{% else %}No cases in this analysis.{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>

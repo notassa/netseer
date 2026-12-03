@@ -18,7 +18,7 @@ def seed(conn) -> None:  # noqa: F811
         add_alert(conn, i * 0.1, f"198.{i}.0.1", "10.0.0.5", sid=1)
     add_alert(conn, 1, "198.0.0.1", "10.0.0.5", sid=2)       # the busiest source gets a second alert
     run_discovery(conn, 1)
-    conn.execute("INSERT INTO incidents(analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, "
+    conn.execute("INSERT INTO cases(analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, "
                  "n_alerts, band) VALUES (1, 't', 'single', '[]', '[\"10.0.0.5\"]', '', '', 1, 'Medium')")
 
 
@@ -30,7 +30,7 @@ def test_map_caps_outside_sources_and_links(conn):  # noqa: F811
     other = next(n["data"] for n in m["nodes"] if n["data"]["id"] == OTHER)
     assert other["label"] == "+5 other outside hosts" and other["alerts"] == 5
     server = next(n["data"] for n in m["nodes"] if n["data"]["id"] == "10.0.0.5")
-    assert server["kind"] == "device" and server["risk"] == 50 and server["band"] == "medium"   # worst incident band
+    assert server["kind"] == "device" and server["risk"] == 50 and server["band"] == "medium"   # worst case band
     assert server["network"] == "10.0.0.0/24"
     links = [e["data"] for e in m["edges"] if "link" in e.get("classes", "")]
     assert len(links) == MAX_EXTERNALS + 1                    # one per shown source + one merged "other" link
@@ -39,9 +39,9 @@ def test_map_caps_outside_sources_and_links(conn):  # noqa: F811
     assert m["summary"]["folded"] == 5 and m["summary"]["partial"]       # links from alerts only (no flows)
 
 
-def test_device_colour_is_its_worst_incident_band(conn):  # noqa: F811
+def test_device_colour_is_its_worst_case_band(conn):  # noqa: F811
     seed(conn)
-    conn.execute("INSERT INTO incidents(analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, "
+    conn.execute("INSERT INTO cases(analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, "
                  "n_alerts, band) VALUES (1, 't', 'single', '[\"10.0.0.5\"]', '[]', '', '', 1, 'High')")
     server = next(n["data"] for n in build_map(conn, 1)["nodes"] if n["data"]["id"] == "10.0.0.5")
     assert server["band"] == "high" and server["risk"] == 50             # the % stays P(d)

@@ -1,6 +1,6 @@
 # NetSeer — instructions for Claude Code
 
-NetSeer is an AI-assisted alert interpretation layer for small flat networks (FYP2, UniKL). Suricata detects; NetSeer's deterministic Alert-Context Processing (ACP) turns alerts into scored possible incidents; a local LLM (Ollama) explains them; a verifier checks the explanation. No machine learning.
+NetSeer is an AI-assisted alert interpretation layer for small flat networks (FYP2, UniKL). Suricata detects; NetSeer's deterministic Alert-Context Processing (ACP) turns alerts into scored cases; a local LLM (Ollama) explains them; a verifier checks the explanation. No machine learning.
 
 ## Read these first, in this order
 1. `docs/CONCEPTS.md`: **what** to build. Source of truth for features, risk model (A5), accounts (A12), modes (A13), device types (A14) and settings (A15).
@@ -74,8 +74,8 @@ For anything that needs root (apt installs, `suricata-update`, files under `/etc
 ## Code conventions
 - Package root `netseer/`: `src/api`, `src/engine`, `src/database` (+ `pcaps/`, `eves/`), `ai`, `web/templates`, `web/static`, `config`, `tests`, `eval`, `cli.py`.
 - SQLite via the stdlib `sqlite3` (WAL mode). FastAPI + Jinja2 + vanilla JS + Chart.js (vendored, offline). No frontend build step.
-- Tests: `pytest netseer/tests`. The scorer must reproduce the CONCEPTS A5.6 worked example exactly (health = 62).
+- Tests: `pytest netseer/tests`. The scorer must reproduce the CONCEPTS A5.6 worked example exactly (P(d) 0.216 / 0.494).
 
 ## Hand-back for the report (written on the Windows machine)
 - Screenshots go to `docs/screenshots/` with the names in brief §12 (`01-login.png` … `13-network-live.png`).
-- Record in `docs/WRITEUP.md` §8: per-cycle status (Completed / In progress / Planned) for report Table 4.12, and demo numbers for Table 4.13 (capture size, raw alerts, groups, incidents, reduction %, processing time, LLM seconds per explanation, verified explanations, tests passed).
+- Record in `docs/WRITEUP.md` §8: per-cycle status (Completed / In progress / Planned) for report Table 4.12, and demo numbers for Table 4.13 (capture size, raw alerts, groups, cases, reduction %, processing time, LLM seconds per explanation, verified explanations, tests passed).

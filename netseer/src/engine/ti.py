@@ -19,7 +19,7 @@ from netseer.src.engine.constants import VT_MALICIOUS_FULL
 from netseer.src.keystore import get_key
 
 SOURCES = ("abuseipdb", "virustotal")
-MAX_IPS = 20                   # per enrichment run, busiest incidents first
+MAX_IPS = 20                   # per enrichment run, busiest cases first
 VT_GAP_S = 15                  # VirusTotal free tier: 4 lookups a minute
 TIMEOUT_S = 20
 
@@ -68,19 +68,19 @@ def cached(conn: sqlite3.Connection, ips: list[str]) -> dict[str, dict[str, dict
 
 
 def l5(results: dict[str, dict[str, dict]]) -> tuple[float, str, str] | None:
-    """L5 = max(AbuseIPDB/100, VT malicious/5) × 9 over the incident's IPs, with the IP and source; None if unknown."""
+    """L5 = max(AbuseIPDB/100, VT malicious/5) × 9 over the case's IPs, with the IP and source; None if unknown."""
     best = max(((res["score"], ip, src) for ip, by in results.items() for src, res in by.items()
                 if res.get("score") is not None), default=None)
     return (best[0] * 9, best[1], best[2]) if best else None
 
 
 def enrich(conn: sqlite3.Connection, analysis_id: int, sleep=time.sleep) -> int:
-    """Look up the external IPs of the analysis's top incidents that are not cached; returns lookups."""
+    """Look up the external IPs of the analysis's top cases that are not cached; returns lookups."""
     keys = {s: get_key(conn, s) for s in SOURCES}
     if not any(keys.values()):
         return 0
     ips: list[str] = []
-    for r in conn.execute("SELECT src_ips_json, dest_ips_json FROM incidents WHERE analysis_id = ? ORDER BY score DESC, id",
+    for r in conn.execute("SELECT src_ips_json, dest_ips_json FROM cases WHERE analysis_id = ? ORDER BY score DESC, id",
                           (analysis_id,)):
         for ip in json.loads(r["src_ips_json"]) + json.loads(r["dest_ips_json"]):
             if ip not in ips and _public(ip) and not conn.execute(

@@ -20,7 +20,7 @@ def test_metrics(conn):  # noqa: F811
     worked_example(conn)
     run_acp(conn, 1)
     m = metrics(conn, 1)
-    assert (m["alerts"], m["groups"], m["incidents"]) == (72, 6, 2) and "health" not in m
+    assert (m["alerts"], m["groups"], m["cases"]) == (72, 6, 2) and "health" not in m
     assert m["bands"]["High"] == 1 and m["bands"]["Medium"] == 1
 
 
@@ -35,7 +35,7 @@ def test_unsw_matching(conn):  # noqa: F811
     assert (r["in_range"], r["covered"]) == (2, 1)
     assert r["categories"] == {"Backdoor": (1, 1), "Fuzzers": (0, 1)}
     assert r["bands"]["High"] == [1, 0] and r["bands"]["Medium"] == [0, 1]
-    assert r["suppressed"] == 0     # the covered Backdoor attack is matched by the High incident
+    assert r["suppressed"] == 0     # the covered Backdoor attack is matched by the High case
 
 
 def test_spearman():
@@ -47,14 +47,14 @@ def test_spearman():
 def test_recompute_matches_stored_band(conn):  # noqa: F811
     worked_example(conn)
     run_acp(conn, 1)
-    for row in conn.execute("SELECT * FROM incidents WHERE analysis_id = 1"):
+    for row in conn.execute("SELECT * FROM cases WHERE analysis_id = 1"):
         assert recompute(json.loads(row["factors_json"])) == row["band"]
 
 
 def test_sensitivity_and_ablation(conn):  # noqa: F811
     worked_example(conn)
     run_acp(conn, 1)
-    rows = conn.execute("SELECT * FROM incidents WHERE analysis_id = 1").fetchall()
+    rows = conn.execute("SELECT * FROM cases WHERE analysis_id = 1").fetchall()
     s = sensitivity(rows)
     assert set(s) == {"L1", "L2", "L3", "L4", "L5", "I2", "I3"}
     a = ablation(rows)

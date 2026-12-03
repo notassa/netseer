@@ -79,7 +79,7 @@
       {% else %}{{ types[d.type] }}{% endif %}
       {% if not d.attributed %}<span class="badge warn">not attributed</span>{% endif %}
     </td>
-    <td data-sort="{{ '%.4f' | format(d.risk) }}"><span class="band {{ d.risk_label | lower }}" title="Combined risk from the scored incidents that involve this device">{{ '%.0f' | format(100 * d.risk) }}%</span></td>
+    <td data-sort="{{ '%.4f' | format(d.risk) }}"><span class="band {{ d.risk_label | lower }}" title="Combined risk from the scored cases that involve this device">{{ '%.0f' | format(100 * d.risk) }}%</span></td>
     <td data-sort="{{ d.first_seen or '' }}">{{ (d.first_seen or '')[:19] | replace('T', ' ') }}<br><span class="muted">to {{ (d.last_seen or '')[:19] | replace('T', ' ') }}</span></td>
   </tr>
   {% else %}
@@ -197,12 +197,12 @@
   </table>
   <h3>Protocols</h3>
   <div class="device-protos" data-ip="{{ d.ip }}"></div>
-  <h3>Incidents</h3>
-  <div class="device-incidents"></div>
+  <h3>Cases</h3>
+  <div class="device-cases"></div>
   <p>
     <a href="/alerts?src_ip={{ d.ip | urlencode }}">Alerts from this device</a><br>
     <a href="/alerts?dest_ip={{ d.ip | urlencode }}">Alerts to this device</a><br>
-    <a href="/incidents?q={{ d.ip | urlencode }}">Incidents</a>
+    <a href="/cases?q={{ d.ip | urlencode }}">Cases</a>
   </p>
 </div>
 {% endfor %}
@@ -446,18 +446,18 @@
     return s;
   }
 
-  function fillIncidents(container, id) {
+  function fillCases(container, id) {
     const mine = ++reqId;
     const p = document.createElement("p");
     p.className = "muted";
     p.textContent = "Loading…";
     container.replaceChildren(p);
-    getJSON(`/api/devices/${id}/incidents`).then(incs => {
+    getJSON(`/api/devices/${id}/cases`).then(incs => {
       if (mine !== reqId) return;
       if (!incs.length) {
         const m = document.createElement("p");
         m.className = "muted";
-        m.textContent = "No incidents involve this device.";
+        m.textContent = "No cases involve this device.";
         container.replaceChildren(m);
         return;
       }
@@ -465,7 +465,7 @@
       for (const i of incs) {
         const li = document.createElement("li");
         const a = document.createElement("a");
-        a.href = `/incidents/${i.id}`;
+        a.href = `/cases/${i.id}`;
         a.appendChild(bandChip(i.band));
         a.appendChild(document.createTextNode(" " + i.title));
         li.appendChild(a);
@@ -474,7 +474,7 @@
       container.replaceChildren(ul);
     }).catch(e => {
       if (mine !== reqId) return;
-      container.textContent = `Could not load incidents: ${e.message}`;
+      container.textContent = `Could not load cases: ${e.message}`;
     });
   }
 
@@ -484,8 +484,8 @@
     const content = document.getElementById("device-popup-" + row.dataset.device);
     title.textContent = "Device " + row.cells[0].textContent.trim();
     body.innerHTML = content ? content.innerHTML : "";
-    const incs = body.querySelector(".device-incidents");
-    if (incs) fillIncidents(incs, row.dataset.device);
+    const incs = body.querySelector(".device-cases");
+    if (incs) fillCases(incs, row.dataset.device);
     const protos = body.querySelector(".device-protos");
     if (protos) pies = protoPies(protos, {{ selected.id }}, protos.dataset.ip, "{{ data_unit }}");
     backdrop.classList.add("open");

@@ -58,7 +58,7 @@ def cmd_run_offline(args: argparse.Namespace) -> int:
 
 
 def cmd_acp(args: argparse.Namespace) -> int:
-    """Rebuild alert groups and possible incidents (ACP 3–6) for one analysis or all of them."""
+    """Rebuild alert groups and cases (ACP 3–6) for one analysis or all of them."""
     conn = db.connect(args.db)
     try:
         ids = ([r[0] for r in conn.execute("SELECT id FROM analyses ORDER BY id")] if args.analysis == "all"
@@ -66,9 +66,9 @@ def cmd_acp(args: argparse.Namespace) -> int:
         for analysis_id in ids:
             n_alerts = conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (analysis_id,)).fetchone()[0]
             stats = run_acp(conn, analysis_id)
-            reduction = 100 * (1 - stats["incidents"] / n_alerts) if n_alerts else 0.0
-            print(f"Analysis {analysis_id}: {n_alerts} alerts → {stats['groups']} groups → {stats['incidents']} "
-                  f"possible incidents ({reduction:.1f}% reduction) in {stats['seconds']:.2f} s")
+            reduction = 100 * (1 - stats["cases"] / n_alerts) if n_alerts else 0.0
+            print(f"Analysis {analysis_id}: {n_alerts} alerts → {stats['groups']} groups → {stats['cases']} "
+                  f"cases ({reduction:.1f}% reduction) in {stats['seconds']:.2f} s")
     finally:
         conn.close()
     return 0
@@ -87,23 +87,23 @@ def cmd_build_kb(args: argparse.Namespace) -> int:
 
 
 def cmd_pregen(args: argparse.Namespace) -> int:
-    """Pre-generate explanations for an analysis's top incidents (demo preparation)."""
+    """Pre-generate explanations for an analysis's top cases (demo preparation)."""
     from netseer.ai import explain
     from netseer.ai.llm_caller import LLMError
 
     conn = db.connect(args.db)
     try:
-        ids = [r[0] for r in conn.execute("SELECT id FROM incidents WHERE analysis_id = ? ORDER BY score DESC LIMIT ?",
+        ids = [r[0] for r in conn.execute("SELECT id FROM cases WHERE analysis_id = ? ORDER BY score DESC LIMIT ?",
                                           (args.analysis, args.top))]
-        for incident_id in ids:
+        for case_id in ids:
             try:
                 row = conn.execute("SELECT * FROM interpretations WHERE id = ?",
-                                   (explain.generate(conn, incident_id, args.intent),)).fetchone()
+                                   (explain.generate(conn, case_id, args.intent),)).fetchone()
             except LLMError as exc:
-                print(f"Incident {incident_id}: {exc}", file=sys.stderr)
+                print(f"Case {case_id}: {exc}", file=sys.stderr)
                 return 1
             flags = json.loads(row["verification_json"])["flags"]
-            print(f"Incident {incident_id}: {row['latency_s']:.0f} s, "
+            print(f"Case {case_id}: {row['latency_s']:.0f} s, "
                   + ("verified" if not flags else f"{len(flags)} flagged ({', '.join(f['check'] for f in flags)})"))
     finally:
         conn.close()
@@ -120,11 +120,11 @@ def main(argv: list[str] | None = None) -> int:
     run = sub.add_parser("run-offline", help="analyse one or more captures as one offline analysis")
     run.add_argument("pcaps", nargs="+", type=Path)
     run.set_defaults(func=cmd_run_offline)
-    acp = sub.add_parser("acp", help="rebuild incidents and scores for an analysis (or 'all')")
+    acp = sub.add_parser("acp", help="rebuild cases and scores for an analysis (or 'all')")
     acp.add_argument("analysis")
     acp.set_defaults(func=cmd_acp)
     sub.add_parser("build-kb", help="build the RAG knowledge base").set_defaults(func=cmd_build_kb)
-    pregen = sub.add_parser("pregen", help="pre-generate AI explanations for the top incidents")
+    pregen = sub.add_parser("pregen", help="pre-generate AI explanations for the top cases")
     pregen.add_argument("analysis", type=int)
     pregen.add_argument("--top", type=int, default=5)
     pregen.add_argument("--intent", default="explain_simple")

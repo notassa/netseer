@@ -19,7 +19,7 @@ PORT = re.compile(r"\bports?\s+(\d{1,5})\b", re.I)
 SID = re.compile(r"\bSID\s*:?\s*(\d{4,10})\b", re.I)
 CVE = re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.I)
 ATTACK_ID = re.compile(r"\b(?:T\d{4}(?:\.\d{3})?|TA\d{4}|M\d{4})\b")
-COUNT = re.compile(r"\b(\d[\d,]*)\s+(?:alerts?|hosts?|devices?|signatures?|groups?|attempts?|incidents?|events?)\b", re.I)
+COUNT = re.compile(r"\b(\d[\d,]*)\s+(?:alerts?|hosts?|devices?|signatures?|groups?|attempts?|cases?|events?)\b", re.I)
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 TIME = re.compile(r"\b\d{2}:\d{2}(?::\d{2})?\b")
 REF = re.compile(r"\b[EK]\d+\b")
@@ -91,8 +91,8 @@ def verify(out: ExplainOutput, evidence: dict) -> dict:
             if not evidence.get("success_signal") and OVERCLAIM.search(sentence) and not HEDGE.search(sentence):
                 flag("overclaim", sentence, "asserts compromise or success that the evidence does not show")
 
-    # 5 risk consistency (incidents only: an analysis summary has no single band)
-    if evidence.get("scope") == "incident":
+    # 5 risk consistency (cases only: an analysis summary has no single band)
+    if evidence.get("scope") == "case":
         band = evidence["band"].lower()
         prose = [getattr(out, f) for f in TEXT_FIELDS] + [c.text for c in out.claims]   # not actions: "low-risk step"
         said = {(m.group(1) or m.group(2)).lower() for t in prose for m in BAND_SAID.finditer(t)}

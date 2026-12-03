@@ -6,7 +6,7 @@ Read-only on the database; no scorer changes. Reuses the pure model from `netsee
 Usage:
   python -m netseer.eval.risk_eval <analysis_id> [--db path] [--expert ranks.csv]
 
-`--expert` CSV has columns incident_id,expert_rank (1 = most urgent); the rank is compared with NetSeer's order
+`--expert` CSV has columns case_id,expert_rank (1 = most urgent); the rank is compared with NetSeer's order
 (band in `BANDS` order, Critical first, then score descending) by Spearman rho with average ranks for ties.
 """
 
@@ -41,7 +41,7 @@ def recompute(factors: dict) -> str:
 
 
 def sensitivity(rows: list[sqlite3.Row], delta: float = 0.2) -> dict[str, float]:
-    """% of incidents whose band changes when each factor moves ±delta (clipped to [0, 9]); None is skipped."""
+    """% of cases whose band changes when each factor moves ±delta (clipped to [0, 9]); None is skipped."""
     counts = {k: 0 for k in FACTORS}
     n = 0
     for row in rows:
@@ -112,7 +112,7 @@ def spearman(a: list[float], b: list[float]) -> float:
 
 
 def _netseer_ranks(rows: list[sqlite3.Row]) -> dict[int, float]:
-    """NetSeer rank per incident id (1 = most urgent): band in BANDS order, then score descending."""
+    """NetSeer rank per case id (1 = most urgent): band in BANDS order, then score descending."""
     scored = sorted((r for r in rows if r["band"] in BANDS and r["score"] is not None),
                     key=lambda r: (BANDS.index(r["band"]), -r["score"]))
     ranks: dict[int, float] = {}
@@ -134,15 +134,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="risk_eval")
     parser.add_argument("analysis_id", type=int)
     parser.add_argument("--db", type=Path, default=DEFAULT_DB_PATH)
-    parser.add_argument("--expert", type=Path, help="expert ranks CSV (incident_id, expert_rank)")
+    parser.add_argument("--expert", type=Path, help="expert ranks CSV (case_id, expert_rank)")
     args = parser.parse_args(argv)
     conn = db.connect(args.db)
     try:
-        rows = conn.execute("SELECT * FROM incidents WHERE analysis_id = ?", (args.analysis_id,)).fetchall()
+        rows = conn.execute("SELECT * FROM cases WHERE analysis_id = ?", (args.analysis_id,)).fetchall()
     finally:
         conn.close()
 
-    print("Sensitivity (% of incidents whose band changes when the factor moves ±20%):")
+    print("Sensitivity (% of cases whose band changes when the factor moves ±20%):")
     for k, pct in sensitivity(rows).items():
         print(f"  {k:<3} {pct:5.1f}%")
 
@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.expert:
         with open(args.expert, newline="", encoding="utf-8", errors="replace") as fh:
-            expert = {int(r["incident_id"]): float(r["expert_rank"]) for r in csv.DictReader(fh)}
+            expert = {int(r["case_id"]): float(r["expert_rank"]) for r in csv.DictReader(fh)}
         ranks = _netseer_ranks(rows)
         netseer_order, expert_order = [], []
         for iid, erank in expert.items():

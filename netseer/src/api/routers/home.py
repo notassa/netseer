@@ -1,4 +1,4 @@
-"""Home page (CONCEPTS A10): top incidents, devices at risk, traffic volume, analysis status."""
+"""Home page (CONCEPTS A10): top cases, devices at risk, traffic volume, analysis status."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Request
 
 from netseer.src.api.deps import get_db, layout_context, render, require_user
 from netseer.src.api.routers.alerts import traffic_series
-from netseer.src.api.routers.incidents import incident_rows
+from netseer.src.api.routers.cases import case_rows
 from netseer.src.config import get_setting
 from netseer.src.engine.acp import ensure_acp
 from netseer.src.engine.constants import BANDS, DEVICE_TYPE_LABEL
@@ -44,13 +44,13 @@ def home(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     counts = {
         "alerts": conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (aid,)).fetchone()[0],
         "groups": conn.execute("SELECT COUNT(*) FROM alert_groups WHERE analysis_id = ?", (aid,)).fetchone()[0],
-        "incidents": conn.execute("SELECT COUNT(*) FROM incidents WHERE analysis_id = ?", (aid,)).fetchone()[0],
+        "cases": conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ?", (aid,)).fetchone()[0],
         "devices": conn.execute("SELECT COUNT(*) FROM devices WHERE analysis_id = ?", (aid,)).fetchone()[0],
     }
-    bands = dict(conn.execute("SELECT band, COUNT(*) FROM incidents WHERE analysis_id = ? GROUP BY band",
+    bands = dict(conn.execute("SELECT band, COUNT(*) FROM cases WHERE analysis_id = ? GROUP BY band",
                               (aid,)).fetchall())
     device_band = device_bands(conn, aid)
-    at_risk = [dict(d) | {"label": device_band[d["ip"]]}           # worst incident band Medium or above (A5.4)
+    at_risk = [dict(d) | {"label": device_band[d["ip"]]}           # worst case band Medium or above (A5.4)
                for d in conn.execute("SELECT ip, hostname, type, risk FROM devices WHERE analysis_id = ? "
                                      "ORDER BY risk DESC", (aid,))
                if device_band.get(d["ip"]) in ("Critical", "High", "Medium")]
@@ -60,7 +60,7 @@ def home(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         (aid,)).fetchone()
     return render(request, "home.html", {
         **ctx,
-        "top_incidents": incident_rows(conn, aid, limit=5),
+        "top_cases": case_rows(conn, aid, limit=5),
         "at_risk": at_risk,
         "traffic": traffic_series(conn, aid),
         "data_unit": get_setting(conn, "data_unit"),

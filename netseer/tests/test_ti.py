@@ -14,7 +14,7 @@ from netseer.src.engine import ti
 from netseer.src.engine.acp import rescore, run_acp
 from netseer.tests.test_auth import admin_client, csrf  # noqa: F401 - fixture
 from netseer.tests.test_contextor import conn  # noqa: F401 - fixture
-from netseer.tests.test_incidents import scored  # noqa: F401 - fixture
+from netseer.tests.test_cases import scored  # noqa: F401 - fixture
 
 EXT = "198.51.100.66"          # the A5.6 C2 server (a documentation address, so _public is patched)
 
@@ -28,7 +28,7 @@ def test_no_keys_means_no_ti_and_l5_left_out(scored):  # noqa: F811
     client, conn = scored
     run_acp(conn, 1)
     assert not ti.enabled(conn) and ti.enrich(conn, 1) == 0
-    factors = [json.loads(r[0]) for r in conn.execute("SELECT factors_json FROM incidents WHERE analysis_id = 1")]
+    factors = [json.loads(r[0]) for r in conn.execute("SELECT factors_json FROM cases WHERE analysis_id = 1")]
     assert all(f["L5"]["value"] is None for f in factors)
     assert client.get("/settings").status_code == 200 and client.get("/ai").status_code == 200
     assert isinstance(llm_caller.backend_for(conn), llm_caller.OllamaBackend)
@@ -44,7 +44,7 @@ def test_ti_result_sets_l5_and_reaches_the_evidence(scored, monkeypatch):  # noq
     assert ti.enrich(conn, 1) == 1 and calls == [("abuseipdb", EXT, "secret-abuse-key")]
     assert ti.enrich(conn, 1) == 0                                    # cached for a day
     rescore(conn, 1)
-    inc = conn.execute("SELECT * FROM incidents WHERE dest_ips_json LIKE ?", (f"%{EXT}%",)).fetchone()
+    inc = conn.execute("SELECT * FROM cases WHERE dest_ips_json LIKE ?", (f"%{EXT}%",)).fetchone()
     l5 = json.loads(inc["factors_json"])["L5"]
     assert l5["value"] == pytest.approx(8.1) and l5["evidence"] == {"ip": EXT, "source": "abuseipdb"}
     ev = prompt_maker.build_evidence(conn, inc["id"])
@@ -54,13 +54,13 @@ def test_ti_result_sets_l5_and_reaches_the_evidence(scored, monkeypatch):  # noq
 def test_clean_reputation_never_lowers_likelihood(scored, monkeypatch):  # noqa: F811
     _, conn = scored
     run_acp(conn, 1)
-    before = conn.execute("SELECT likelihood FROM incidents WHERE dest_ips_json LIKE ?", (f"%{EXT}%",)).fetchone()[0]
+    before = conn.execute("SELECT likelihood FROM cases WHERE dest_ips_json LIKE ?", (f"%{EXT}%",)).fetchone()[0]
     keystore.set_key(conn, "abuseipdb", "k")
     monkeypatch.setattr(ti, "_public", lambda ip: ip == EXT)
     monkeypatch.setattr(ti, "fetch", lambda source, ip, key: {"score": 0.0})
     ti.enrich(conn, 1)
     rescore(conn, 1)
-    inc = conn.execute("SELECT * FROM incidents WHERE dest_ips_json LIKE ?", (f"%{EXT}%",)).fetchone()
+    inc = conn.execute("SELECT * FROM cases WHERE dest_ips_json LIKE ?", (f"%{EXT}%",)).fetchone()
     l5 = json.loads(inc["factors_json"])["L5"]
     assert inc["likelihood"] == pytest.approx(before)
     assert l5["value"] is None and l5["evidence"]["reputation"] == 0.0 and "left out" in l5["why"]
@@ -227,7 +227,7 @@ def test_cached_ips_do_not_use_the_20_ip_cap(conn, monkeypatch):  # noqa: F811
     keystore.set_key(conn, "abuseipdb", "k")
     monkeypatch.setattr(ti, "_public", lambda ip: True)
     ips = [f"203.0.113.{i}" for i in range(21)]
-    conn.execute("INSERT INTO incidents(analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts, score) "
+    conn.execute("INSERT INTO cases(analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts, score) "
                  "VALUES (1, 't', 'r', '[]', ?, 1, 0)", (json.dumps(ips),))
     for ip in ips[:20]:                                    # the first 20 are already cached
         conn.execute("INSERT INTO ti_cache(indicator, source, result_json, fetched_at) "
@@ -241,7 +241,7 @@ def test_virustotal_rate_limit_waits_between_calls_even_on_failure(conn, monkeyp
     keystore.set_key(conn, "virustotal", "k")
     monkeypatch.setattr(ti, "_public", lambda ip: True)
     ips = ["203.0.113.1", "203.0.113.2"]
-    conn.execute("INSERT INTO incidents(analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts, score) "
+    conn.execute("INSERT INTO cases(analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts, score) "
                  "VALUES (1, 't', 'r', '[]', ?, 1, 0)", (json.dumps(ips),))
     calls, sleeps = [], []
     def fetch(source, ip, key):

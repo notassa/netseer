@@ -83,7 +83,7 @@
     "steps": [
       "Detect: note the devices involved and what made the traffic stand out.",
       "Analyse: many of these alerts are harmless. Look for repeats over time or other alerts on the same device before acting.",
-      "Respond: if the device or outside address also appears in more serious incidents, follow that incident's guidance.",
+      "Respond: if the device or outside address also appears in more serious cases, follow that case's guidance.",
       "Recover: if it keeps happening and is harmless, note it so it is easier to recognise next time."
     ]
   },

@@ -29,19 +29,19 @@ and isolated ("ET SCAN Possible Nmap User-Agent Observed", priority 1). A small 
 analyst cannot tell which alerts belong together, which matter and what to do about them.
 
 **What NetSeer does.** It sits *after* Suricata and turns its alerts into a short list of ranked **possible
-incidents**, each with:
+cases**, each with:
 - a **band** (Note, Low, Medium, High, Critical) and a breakdown of *why* it got that band;
 - the hosts involved (attacker → victim), a timeline and every raw alert behind it;
 - an optional plain-language **explanation** from a local language model, checked by a **verifier** before it is shown.
 
-It also gives a **network health** score (0–100) and a risk percentage per device.
+It also gives a risk percentage per device.
 
 **What NetSeer is not** (CONCEPTS A1). It is not a detector, an IPS, a SIEM or a machine-learning model.
 Suricata does the detection, with one small exception: NetSeer's port-scan check (§3.4). Correlation and scoring
 are fixed, recorded rules. The language model never detects, scores or confirms anything; it only explains
 evidence that has already been prepared.
 
-**Why "possible" incident.** NetSeer links alerts by rules. It cannot prove a compromise happened, so it never
+**Why "possible" case.** NetSeer links alerts by rules. It cannot prove a compromise happened, so it never
 says one did. The verifier enforces that wording in the AI output (§5.3).
 
 **Setting.** One small LAN, one mini PC (Intel i5, 16 GB RAM, no GPU) running Ubuntu Server. The dashboard is
@@ -57,9 +57,9 @@ reachable only on the LAN. Two modes:
 pcap(s) ──► mergecap ──► Suricata 8 (ET Open + abuse.ch rules) ──► eve.json
                                                                      │
         ┌──────────────────────── ACP (Alert-Context Processing) ────┘
-        │  1 Normalise    2 Enrich      3 Aggregate    4 Correlate    5 Incident enrich   6 Score
+        │  1 Normalise    2 Enrich      3 Aggregate    4 Correlate    5 Case enrich   6 Score
         │  (logger)       (devices,     (alert         (R1–R4 →       (ATT&CK, ports,      (L, I, band, R;
-        │                 MACs, flows)  groups)        incidents)     hosts, title)        device + health)
+        │                 MACs, flows)  groups)        cases)     hosts, title)        device risk)    
         └────────────────────────────────────────────────────────────────────────┬────────
                                                                                   │
                       7 Evidence package (facts E#, knowledge K#, unknowns) ◄─────┘
@@ -75,8 +75,8 @@ pcap(s) ──► mergecap ──► Suricata 8 (ET Open + abuse.ch rules) ─�
 |---|---|---|
 | Ingest | `src/engine/ingest.py` | Validated, merged capture; runs Suricata with the analysis's LAN as `HOME_NET` |
 | ACP 1–2 | `src/engine/logger.py`, `oui.py` | Alerts in one schema (raw JSON kept), devices (MAC, vendor, hostname, services), packet statistics, NetSeer scan alerts |
-| ACP 3–5 | `src/engine/contextor.py` | Alert groups, possible incidents, titles, ATT&CK tactics |
-| ACP 6 | `src/engine/scorer.py`, `constants.py` | Factors, band, score, device risk, network health |
+| ACP 3–5 | `src/engine/contextor.py` | Alert groups, cases, titles, ATT&CK tactics |
+| ACP 6 | `src/engine/scorer.py`, `constants.py` | Factors, band, score, device risk |
 | ACP 7 + AI | `ai/prompt_maker.py`, `rag.py`, `llm_caller.py`, `verifier.py`, `explain.py` | Evidence package, explanation, verification |
 | Web | `src/api/`, `web/templates/` | FastAPI + Jinja2 + vanilla JS + Chart.js, no build step |
 | Storage | `src/database/schema.sql` | One SQLite file (WAL); pcaps and eve.json per analysis on disk |
@@ -85,12 +85,12 @@ pcap(s) ──► mergecap ──► Suricata 8 (ET Open + abuse.ch rules) ─�
 - **Suricata's own logs instead of a custom packet parser** (A3). eve.json already has flows, DNS, TLS, HTTP, DHCP and
   MACs, so NetSeer reads metadata without a second parser.
 - **Missing values stay "unknown"** and are never guessed (A2). An unknown factor is left out of a mean, not counted as safe.
-- **Deterministic and traceable.** Every incident records which rule linked it, and every alert ID is kept, so any
+- **Deterministic and traceable.** Every case records which rule linked it, and every alert ID is kept, so any
   number on screen can be traced back to raw alerts.
 
 ---
 
-## 3. ACP: from alerts to possible incidents (A4)
+## 3. ACP: from alerts to cases (A4)
 
 ### 3.1 Aggregation (ACP 3)
 Alerts with the same **(source IP, destination IP, signature ID, protocol, destination port)** form one **alert group**.
@@ -98,8 +98,8 @@ If that key is silent for more than the **aggregation gap** (default 300 s), the
 This is *volume reduction*, not false-positive removal: no alert is thrown away.
 
 ### 3.2 Correlation (ACP 4)
-Groups are linked into **possible incidents** by four rules, each applied only to groups that fall inside the
-correlation window (below). Linking is transitive (union-find), and each incident stores every rule that fired.
+Groups are linked into **cases** by four rules, each applied only to groups that fall inside the
+correlation window (below). Linking is transitive (union-find), and each case stores every rule that fired.
 
 | Rule | Fires when | Typical attack |
 |---|---|---|
@@ -109,24 +109,24 @@ correlation window (below). Linking is transitive (union-find), and each inciden
 | R4 | On one internal host, a later group shows an ATT&CK tactic **further along the kill chain** than an earlier one | Attack progressing (e.g. Initial Access → Execution → C2) |
 | single | No rule fired | One stand-alone group |
 
-**Recon is always its own incident.** Groups whose class is reconnaissance (attempted-recon, network-scan,
+**Recon is always its own case.** Groups whose class is reconnaissance (attempted-recon, network-scan,
 successful-recon-*) link only with other recon groups, and R4 leaves them out. So a scan never hides inside an
-exploit incident. When an incident follows a recon incident on the same hosts, its page says "Preceded by recon"
+exploit case. When a case follows a recon case on the same hosts, its page says "Preceded by recon"
 and links to it.
 
-**Correlation window** (default 30 min) = the longest quiet gap allowed inside one incident. A slow scan that keeps
-going stays one incident however long it lasts.
+**Correlation window** (default 30 min) = the longest quiet gap allowed inside one case. A slow scan that keeps
+going stays one case however long it lasts.
 
 **Why "same signature" for R2/R3, and "forward order" for R4.** An algorithm review (October 2026) found that,
-without them, unrelated alerts between busy hosts chained into huge incidents: on UNSW-NB15 the two largest
-incidents held 43% of all alerts before the fix (the largest holds 17% after it, see §9). R4 also fired on tactics in reverse order, although it carries the strongest
-correlation weight. After the change, "big" went from 45 to about 200 incidents. The reduction figure fell from
+without them, unrelated alerts between busy hosts chained into huge cases: on UNSW-NB15 the two largest
+cases held 43% of all alerts before the fix (the largest holds 17% after it, see §9). R4 also fired on tactics in reverse order, although it carries the strongest
+correlation weight. After the change, "big" went from 45 to about 200 cases. The reduction figure fell from
 96.7% to about 85%, which is the honest one.
 
-### 3.3 Incident enrichment (ACP 5)
-Each incident gets a template title from the widest rule that fired (R4 > R3 > R2 > R1), e.g. "Sweep from
+### 3.3 Case enrichment (ACP 5)
+Each case gets a template title from the widest rule that fired (R4 > R3 > R2 > R1), e.g. "Sweep from
 175.45.176.1 to 7 hosts (…)", plus its signatures, classtypes, ATT&CK
-tactics and techniques, directions, ports and internal hosts. The Incident page shows the **Attack → Victim** pairs
+tactics and techniques, directions, ports and internal hosts. The Case page shows the **Attack → Victim** pairs
 with device names.
 
 ### 3.4 Attacks from inside the LAN (A3)
@@ -147,7 +147,7 @@ rules also only match `$EXTERNAL_NET → $HOME_NET`, so a scan from *inside* the
 
 ### 4.1 Basis
 The model is a **hybrid**:
-- **Per incident:** the OWASP Risk Rating structure (0–9 factors, Low/Medium/High levels, 3×3 matrix), with factors
+- **Per case:** the OWASP Risk Rating structure (0–9 factors, Low/Medium/High levels, 3×3 matrix), with factors
   computed from evidence instead of chosen by hand.
 - **Device and network roll-up:** the probabilistic union used by Munir (2014, Ch.3).
 - NIST SP 800-30 (risk = likelihood × impact) and CVSS v4.0 (environmental modifiers) are the primary sources.
@@ -161,7 +161,7 @@ Bradford. It is from 2014, so it is cited as a methodological precedent only. Wh
 | Ch.4 OWASP rating | Structure yes, hand-picked factors no | Business factors (financial, reputation) can't be read from traffic |
 | Ch.5 "share of alerts = % secure" | No (only a descriptive chart) | Shares dilute: adding harmless alerts makes everything else look safer |
 
-### 4.2 Incident factors (0–9)
+### 4.2 Case factors (0–9)
 
 **Likelihood L** = mean of the factors that are present:
 
@@ -176,7 +176,7 @@ Bradford. It is from 2014, so it is cited as a methodological precedent only. Wh
 **Impact I:** I1 asset criticality (device type, A14: Server 9 … Guest 3, Unknown 5), I2 service sensitivity
 (SSH/SMB/RDP/databases 9, web 6, other 4), I3 technical impact by classtype (trojan/C2 9 … recon 3).
 
-`I = I3 × (0.5 + 0.5 × I2/9)`. I1 is not part of I since model A5-1.2: it weights the device in network health.
+`I = I3 × (0.5 + 0.5 × I2/9)`. I1 is not part of I since model A5-1.2; it is kept as evidence only (network health was removed on 2026-12-03).
 
 The attack type sets the ceiling and the asset scales it. With a plain mean, a scan against an SSH server came out
 Critical. With this formula, a scan (recon classtypes have I3 = 3) stays at most Medium impact.
@@ -190,21 +190,19 @@ Levels for L and I: Low [0,3) · Medium [3,6) · High [6,9]. The band comes from
 | **Medium** | Low | Medium | High |
 | **High** | Medium | High | Critical |
 
-Score `R = 10 · (L/9) · (I/9)` (0–10) sorts incidents inside a band and feeds the roll-up. Every factor is stored
+Score `R = 10 · (L/9) · (I/9)` (0–10) sorts cases inside a band and feeds the roll-up. Every factor is stored
 with its value, evidence and a one-line reason, so "why is this High?" is always answerable.
 
-### 4.4 Device risk and network health
-- Per incident: `pᵢ = R/10 · 0.5^(age / half-life)` (half-life 3 h for the demo, 7 days for production; Note incidents left out).
+### 4.4 Device risk
+- Per case: `pᵢ = R/10 · 0.5^(age / half-life)` (half-life 3 h for the demo, 7 days for production; Note cases left out).
 - **Rank-damped union** of values x sorted worst first: `D = 1 − Π (1 − x_k / k^1.5)`, where k is the rank. One
-  incident gives exactly its own value. More incidents never lower it. It stays below 1 unless an incident has
-  R = 10 and age 0. If one attack is split into two similar incidents, the second counts at 1/2.83 of its value, so
+  case gives exactly its own value. More cases never lower it. It stays below 1 unless a case has
+  R = 10 and age 0. If one attack is split into two similar cases, the second counts at 1/2.83 of its value, so
   D rises far less than the plain union, which nearly doubles it. On UNSW-NB15 (measured before the October rule
-  fixes) the plain union gave health 7/2/0 at windows of 60/30/5 min; the damped one gave 56/55/55.
-- **Device risk** P(d) = D over its incidents, shown as a %. Its **colour is the worst band** among its incidents.
-- **Network health** = 100 · (1 − P(N)), where P(N) = D over one term per device, `w_d · P(d)`, with w_d = I1/9. Asset value
-  is counted once, at this step; incidents with no device use the Unknown weight. Health is a triage index, not a probability of compromise; Home
-  lists the incidents that cost the most points. The k^1.5 damping is a NetSeer heuristic, backed by the
-  split-stability measurement above, not by a published source.
+  fixes) the plain union gave the (since removed) network health 7/2/0 at windows of 60/30/5 min; the damped one gave 56/55/55.
+- **Device risk** P(d) = D over its cases, shown as a %. Its **colour is the worst band** among its cases.
+- The k^1.5 damping is a NetSeer heuristic, backed by the split-stability measurement above, not by a published source.
+- **No network health** (removed 2026-12-03, owner decision): there is no network-wide score or Home gauge; risk is per case and per device.
 
 ### 4.5 Worked example (A5.6, a unit test)
 LAN 10.0.0.0/24; server 10.0.0.5 (Server, I1 9), workstation 10.0.0.23 (Workstation, I1 6).
@@ -216,10 +214,11 @@ LAN 10.0.0.0/24; server 10.0.0.5 (Server, I1 9), workstation 10.0.0.23 (Workstat
 | I | 3 × 1.0 = **3.0** Medium | 9 × 0.833 = **7.5** High |
 | Band, R | **Medium**, 2.16 | **High**, 4.94 |
 
-Roll-up (age 0, so no decay): x(workstation) = 0.494 × 6/9 = 0.329; x(server) = 0.216, damped by 2^1.5 →
-P(N) = 1 − 0.671 × 0.924 = 0.381 → **health 62**.
+Roll-up (age 0, so no decay): one case per device, so P(server) = **0.216** and P(workstation) = **0.494**.
 
-> **Report action:** report Table 4.7 still shows health = 53. Update it to 62 (model A5-1.2, 2026-11-24). Also update the §2 text that says criticality is counted inside incident impact: it is now the device weight in network health.
+> **Report action:** "possible incident" is now **case** (2026-12-03): rename it throughout the report text, tables and screenshots (the Incidents page is now Cases).
+
+> **Report action:** network health was removed (2026-12-03). Drop the health row from report Table 4.7 and every health/P(N) mention (Home gauge, §2 criticality text: I1 is now evidence only, not a weight).
 
 ---
 
@@ -245,7 +244,7 @@ deterministic.
   evidence confirms it, while hedged wording ("may have") is not; (5) the stated band equals ACP's band.
   The checks do not block the output: the UI shows "Verified" or "N flagged claims" and highlights the flagged
   sentences, so the reader sees exactly which statements are not supported.
-- Explanations are cached per incident, question and evidence hash. A progress % (an estimate from past runs) shows
+- Explanations are cached per case, question and evidence hash. A progress % (an estimate from past runs) shows
   while one is generating, with a **Stop** button that closes the stream to Ollama (nothing is saved). The admin can
   clear an analysis's saved explanations.
 
@@ -257,9 +256,9 @@ deterministic.
 |---|---|
 | Setup / Login | First launch creates the admin; then `/setup` is gone. Lockout after 5 failures |
 | Network | Traffic Source: upload into a named session or pick network adapters; upload into a session (files merged; a file already uploaded or with a broken header is refused), delete single files, progress per stage, **Stop**, Re-analyse, capture checks (gaps, loss, truncation), notes |
-| Home | Health gauge and what costs it points, Traffic Volume (ingress/egress and stacked total), devices at risk, top incidents |
+| Home | Traffic Volume (stacked total), devices at risk, top cases |
 | Alerts | Packets and alerts per *x* minutes (each its own bin size), top 5 devices by alerts, "Detected Alert Classes" bar chart (shares, not risk), filter frame with tick boxes, alert detail pop-up with copyable raw eve.json. Hover a column head to see what it holds |
-| Incidents | Ranked by band then score → detail: Attack → Victim, timeline, groups, factor table, raw alerts |
+| Cases | Ranked by band then score → detail: Attack → Victim, timeline, groups, factor table, raw alerts |
 | Devices | Inventory (MAC, vendor, hostname, services, type, risk), attribution prompt, external sources, network map |
 | AI | Explanation with the verifier badge, viewable and copyable prompt, ref chips, progress % and Stop, saved explanations (admin can clear) |
 | Information | Admin audit log (account activity and process log, with IP and MAC) and NetSeer details (the box's CPU, memory, temperatures, network cards) |
@@ -300,10 +299,10 @@ Updated after every change that moves a number. How each step was checked: `docs
 | Capture size | 7,629 MB ("big": UNSW-NB15 14/16/17/18.pcap, 13.7 M packets); earlier 568 MB (`27.pcap`) |
 | Raw alerts | 1,349 ("big", with its LAN adoption and "Detect attacks from inside the LAN" off; 1,630 before adoption); 233 (`27.pcap`) |
 | Alert groups | 1,004 ("big": 25.6% fewer than alerts) |
-| Possible incidents | 209 (Critical 6, High 19, Medium 84, Low 93, Note 7); network health 41 (I1-weighted roll-up before 2026-11-18; analysis no longer in the DB, re-measure); largest incident 17% of alerts ("big", rules of change request 4) |
-| Reduction % | 84.5% (alerts → possible incidents, "big"; 96.7% before the stricter R2/R3/R4, which had merged unrelated alerts) |
+| Cases | 209 (Critical 6, High 19, Medium 84, Low 93, Note 7); largest case 17% of alerts ("big", rules of change request 4) |
+| Reduction % | 84.5% (alerts → cases, "big"; 96.7% before the stricter R2/R3/R4, which had merged unrelated alerts) |
 | Processing time | ACP 3–6: 0.15 s for 1,349 alerts; whole analysis 137 s for 7,629 MB (55.8 MB/s) ("big") |
-| LLM seconds per explanation | 91 s mean (46–117 s, 5 incidents, `llama3.2:3b`, CPU, 4 threads, ~2,300-token prompt) |
+| LLM seconds per explanation | 91 s mean (46–117 s, 5 cases, `llama3.2:3b`, CPU, 4 threads, ~2,300-token prompt) |
 | Verified explanations | 4 / 5 (the fifth flagged correctly: band mismatch; measured before C3 change request 2) |
 | Tests passed | 213 / 213 (2026-11-18) |
 
@@ -316,15 +315,15 @@ Updated after every change that moves a number. How each step was checked: `docs
    192.168.100.142 never reached the capture point (zero packets to .142), so nothing could detect it. On a
    switch, capture from the mirror port.
 2. **Detection quality is Suricata's.** NetSeer ranks and explains; it adds only the port-scan check.
-3. **Independence assumption** in the roll-up. Incidents are not truly independent; damping only limits how much
-   many incidents can add, it does not model dependence.
+3. **Independence assumption** in the roll-up. Cases are not truly independent; damping only limits how much
+   many cases can add, it does not model dependence.
 4. **Factor values are expert choices**, tuned on UNSW-NB15 and the lab captures, not learned. Because the same data
    was used for tuning and for the reported numbers, they show behaviour, not proof of accuracy on new networks.
 5. **Small CPU model:** about 1.5 minutes per explanation, and it can still word things wrongly. The verifier
    catches entity, citation, band and overclaim errors, not every subtle error. "4 of 5 verified" is a small sample;
-   the planned evaluation uses about 30 incidents.
+   the planned evaluation uses about 30 cases.
 6. **Correlation can still group too much or too little**, for example Suricata decoder events (packet-level anomalies, not attacks) between many hosts on one
-   signature (17% of "big"'s alerts in one incident).
+   signature (17% of "big"'s alerts in one case).
 7. **Inside-LAN rules trade noise for coverage.** With them on, LAN policy traffic (file sharing, chat) raises
    many alerts; with them off, an attacker inside the LAN is seen only through the port-scan check and the rules
    that do not depend on direction.
@@ -334,12 +333,12 @@ Updated after every change that moves a number. How each step was checked: `docs
 
 | Question | Short answer |
 |---|---|
-| Why not machine learning? | Small sites have no labelled data, and every result must be explainable and traceable. Rules are recorded per incident |
+| Why not machine learning? | Small sites have no labelled data, and every result must be explainable and traceable. Rules are recorded per case |
 | Why trust a 3B model? | It never decides anything. It explains prepared facts, must cite them, and the verifier checks every entity and the band |
 | Why OWASP + Munir and not CVSS alone? | CVSS scores vulnerabilities, not alerts. OWASP gives a transparent likelihood × impact structure; Munir gives the roll-up |
-| Why damp the union? | The plain union depends on how many pieces one attack is split into and saturates to 0 health. Damping fixes both (§4.4) |
+| Why damp the union? | The plain union depends on how many pieces one attack is split into and saturates to 1 (device risk 100%). Damping fixes both (§4.4) |
 | What if threat intelligence is off? | L5 is left out of the mean and the other factors decide; this is the default |
-| How is an incident traced back? | Incident → alert groups → raw alert IDs → original eve.json record (drawer) |
+| How is a case traced back? | Case → alert groups → raw alert IDs → original eve.json record (drawer) |
 | Why did the reduction % fall? | The earlier figure came partly from merging unrelated alerts. 85% is after fixing that |
 | Privacy? | Everything stays on the LAN box unless the admin adds an external key |
 
@@ -350,19 +349,19 @@ Updated after every change that moves a number. How each step was checked: `docs
 1. **Login** as admin. Point out the session countdown and Extend button.
 2. **Network:** show the analyses list. Open "big" (UNSW-NB15). Show the capture checks: the 25-minute gap where a
    file is missing. Optionally start a small upload and press **Stop** to show the clean-up.
-3. **Home:** health 41 and the incidents that cost the most points; devices at risk.
+3. **Home:** Traffic Volume, devices at risk, top cases.
 4. **Alerts:** packets chart, alert mix ("not risk"), tick-box filters (e.g. severity High + Medium), one raw JSON record.
-5. **Incidents:** sort by band. Open a Critical one: Attack → Victim, timeline, factor table. Explain one factor
+5. **Cases:** sort by band. Open a Critical one: Attack → Victim, timeline, factor table. Explain one factor
    end to end, e.g. L3 = 5 because R2 fired.
-6. **Devices:** change a device's type (e.g. Server → Guest) and show the score and health change at once.
+6. **Devices:** change a device's type (e.g. Server → Guest) and show I1 change in the case's factor table at once.
 7. **AI:** open a pre-generated explanation (`cli pregen`), show the Verified badge and ref chips, then one that was
    flagged and why.
-8. **realnetwork:** show the inside scan as its own recon incident, "Sweep from 192.168.100.139 to 7 hosts"
+8. **realnetwork:** show the inside scan as its own recon case, "Sweep from 192.168.100.139 to 7 hosts"
    (NETSEER Port scan + ET SCAN alerts), then explain why the .142 vulnerability scan is missing (capture
    placement, limit 1). On Devices, show the map: right-drag to pan, clients under their gateway.
 9. **Settings:** configuration (windows, half-life) and the security controls; Information page audit log.
 
-**Before the demo:** pre-generate explanations for the top incidents (`python -m netseer.cli pregen <id> --top 5`;
+**Before the demo:** pre-generate explanations for the top cases (`python -m netseer.cli pregen <id> --top 5`;
 about 1.5 min each); re-analyse older analyses so
 they use the current rules; check the screenshots in `docs/screenshots/`.
 
@@ -372,9 +371,9 @@ cd ~/FYP2_netseer && . .venv/bin/activate
 uvicorn netseer.src.api.main:app --host 0.0.0.0 --port 8000     # then open http://192.168.100.24:8000
 pytest netseer/tests                                            # integration tests need the 'suricata' group (log in again after usermod)
 python -m netseer.cli run-offline a.pcap b.pcap                 # CLI alternative to the upload page
-python -m netseer.cli acp all                                   # build incidents for analyses made before C2
+python -m netseer.cli acp all                                   # build cases for analyses made before C2
 curl -sSLo netseer/ai/kb/enterprise-attack.json https://raw.githubusercontent.com/mitre/cti/master/enterprise-attack/enterprise-attack.json
 python -m netseer.cli build-kb                                   # AI knowledge base (rules + ATT&CK + playbooks)
 python -m netseer.cli pregen <id> --top 5                       # pre-generate AI explanations for a demo
-python -m netseer.eval.acp_metrics <id> --rerun                 # Table 4.13 numbers + saturation check
+python -m netseer.eval.acp_metrics <id> --rerun                 # Table 4.13 numbers
 ```

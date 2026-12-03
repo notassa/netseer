@@ -125,12 +125,12 @@ def test_tailer_reads_new_lines_keeps_offset_and_follows_rotation(conn, tmp_path
     assert live.tick(conn, tmp_path, 5) == 2
     offset = conn.execute("SELECT eve_offset FROM analyses WHERE id = 5").fetchone()[0]
     assert offset == len(eve_line(1) + eve_line(2))
-    first = conn.execute("SELECT id FROM incidents WHERE analysis_id = 5").fetchone()[0]
+    first = conn.execute("SELECT id FROM cases WHERE analysis_id = 5").fetchone()[0]
     with open(eve, "a") as fh:
         fh.write('"line"}\n' + eve_line(3))
     assert live.tick(conn, tmp_path, 5) == 2                   # completed half line + one new
     assert conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = 5").fetchone()[0] == 3
-    assert conn.execute("SELECT id FROM incidents WHERE analysis_id = 5").fetchone()[0] == first   # id kept
+    assert conn.execute("SELECT id FROM cases WHERE analysis_id = 5").fetchone()[0] == first   # id kept
     rotated = eve.with_name("eve.new")
     rotated.write_text(eve_line(4))
     os.replace(rotated, eve)                                   # new inode, shorter file: start at 0
@@ -143,12 +143,12 @@ def test_explanations_survive_an_acp_rebuild(conn):  # noqa: F811
     from netseer.tests.test_contextor import add_alert
     add_alert(conn, 0, "203.0.113.9", "10.0.0.5", sid=1)
     run_acp(conn, 1)
-    inc = conn.execute("SELECT id FROM incidents").fetchone()[0]
-    conn.execute("INSERT INTO interpretations(incident_id, intent, model, evidence_hash, created_at) "
+    inc = conn.execute("SELECT id FROM cases").fetchone()[0]
+    conn.execute("INSERT INTO interpretations(case_id, intent, model, evidence_hash, created_at) "
                  "VALUES (?, 'explain_simple', 'm', 'h', 'x')", (inc,))
     add_alert(conn, 1, "203.0.113.9", "10.0.0.5", sid=1)
     run_acp(conn, 1)
-    assert conn.execute("SELECT id FROM incidents").fetchone()[0] == inc
+    assert conn.execute("SELECT id FROM cases").fetchone()[0] == inc
     assert conn.execute("SELECT COUNT(*) FROM interpretations").fetchone()[0] == 1
 
 

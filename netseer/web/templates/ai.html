@@ -7,21 +7,21 @@
 {% block content %}
 <h1>AI explanation</h1>
 {% if not inc %}
-<div class="card"><p>No possible incidents yet. {% if selected %}This analysis has none.{% else %}Pick an analysis in the header first.{% endif %}</p></div>
+<div class="card"><p>No cases yet. {% if selected %}This analysis has none.{% else %}Pick an analysis in the header first.{% endif %}</p></div>
 {% else %}
 <div class="card">
   <form method="get" action="/ai" class="row-actions" style="align-items:center">
-    <label for="ai-incident" class="muted">Incident</label>
-    <select id="ai-incident" name="incident" onchange="this.form.submit()" style="max-width:100%">
+    <label for="ai-case" class="muted">Case</label>
+    <select id="ai-case" name="case" onchange="this.form.submit()" style="max-width:100%">
       {% for c in choices %}<option value="{{ c.id }}" {{ 'selected' if c.id == inc.id }}>{{ c.band }} · {{ '%.1f' | format(c.score or 0) }} · {{ c.title }}</option>{% endfor %}
     </select>
     <input type="hidden" name="intent" value="{{ intent }}">
     <noscript><button class="btn small" type="submit">Open</button></noscript>
   </form>
-  <p style="margin:.6rem 0">{{ band_chip(inc.band) }} <a href="/incidents/{{ inc.id }}">{{ inc.title }}</a></p>
+  <p style="margin:.6rem 0">{{ band_chip(inc.band) }} <a href="/cases/{{ inc.id }}">{{ inc.title }}</a></p>
   <div class="row-actions" aria-label="Prompt Maker">
     {% for key, (label, _) in intents.items() %}
-    <a class="btn small {{ 'primary' if key == intent }}" href="/ai?incident={{ inc.id }}&intent={{ key }}">{{ label }}</a>
+    <a class="btn small {{ 'primary' if key == intent }}" href="/ai?case={{ inc.id }}&intent={{ key }}">{{ label }}</a>
     {% endfor %}
   </div>
   <details id="prompt-section" style="margin-top:.75rem">
@@ -96,7 +96,7 @@
   </details>
 </div>
 {% else %}
-<div class="card" id="ai-job" data-incident="{{ inc.id }}" data-intent="{{ intent }}" data-state="{{ state.state }}">
+<div class="card" id="ai-job" data-case="{{ inc.id }}" data-intent="{{ intent }}" data-state="{{ state.state }}">
   <p id="ai-status">
     {% if state.state == 'running' %}Generating… on this CPU it takes about a minute or two.
     {% elif state.state == 'failed' %}The explanation failed: {{ state.error }}
@@ -116,7 +116,7 @@
   const status = document.getElementById("ai-status");
   const btn = document.getElementById("ai-start");
   const progress = document.getElementById("ai-progress");
-  const url = `/api/incidents/${box.dataset.incident}/explain`;
+  const url = `/api/cases/${box.dataset.case}/explain`;
   let running = box.dataset.state === "running";
   const show = pct => { progress.hidden = false; document.getElementById("ai-pct").textContent = `${pct}%`;
                         document.getElementById("ai-bar").style.width = `${pct}%`; };
@@ -172,7 +172,7 @@
 <p class="muted">Every explanation generated for this analysis is kept until cleared. Open one to read it again.</p>
 <div class="table-wrap">
 <table class="data">
-  <thead><tr><th>Time (UTC)</th><th>Incident</th><th>Question</th><th>Model</th><th>Seconds</th><th>Check</th><th></th></tr></thead>
+  <thead><tr><th>Time (UTC)</th><th>Case</th><th>Question</th><th>Model</th><th>Seconds</th><th>Check</th><th></th></tr></thead>
   <tbody>
   {% for h in history %}
   <tr>

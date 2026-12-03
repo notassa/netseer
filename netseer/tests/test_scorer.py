@@ -51,8 +51,8 @@ def test_damped_union_properties():
 
 
 def test_decay_halves_at_one_half_life():
-    assert scorer.incident_probability(5.0, 0, 7) == 0.5
-    assert scorer.incident_probability(5.0, 7 * 86400, 7) == pytest.approx(0.25)
+    assert scorer.case_probability(5.0, 0, 7) == 0.5
+    assert scorer.case_probability(5.0, 7 * 86400, 7) == pytest.approx(0.25)
 
 
 def test_factor_tables():
@@ -66,7 +66,7 @@ def test_factor_tables():
 # --- end to end through the contextor and the database -------------------------------------------------------------
 
 def worked_example(conn) -> None:  # noqa: F811
-    """A5.6: server 10.0.0.5 (Server), workstation 10.0.0.23 (Workstation); both incidents end at minute 20."""
+    """A5.6: server 10.0.0.5 (Server), workstation 10.0.0.23 (Workstation); both cases end at minute 20."""
     for ip, dtype, crit in ((SERVER, "server", 9), (WORKSTATION, "workstation", 6)):
         conn.execute("INSERT INTO devices(analysis_id, ip, type, criticality, attributed) VALUES (1, ?, ?, ?, 1)",
                      (ip, dtype, crit))
@@ -82,8 +82,8 @@ def worked_example(conn) -> None:  # noqa: F811
 def test_worked_example_end_to_end(conn):  # noqa: F811
     worked_example(conn)
     stats = run_acp(conn, 1)
-    assert stats["incidents"] == 2
-    a, b = (conn.execute("SELECT * FROM incidents WHERE rule = ?", (r,)).fetchone() for r in ("R2", "single"))
+    assert stats["cases"] == 2
+    a, b = (conn.execute("SELECT * FROM cases WHERE rule = ?", (r,)).fetchone() for r in ("R2", "single"))
     assert (round(a["likelihood"], 2), round(a["impact"], 2), a["band"], round(a["score"], 2)) == (5.84, 3.0, "Medium", 2.16)
     assert (round(b["likelihood"], 2), round(b["impact"], 2), b["band"], round(b["score"], 2)) == (5.34, 7.5, "High", 4.94)
     fa = json.loads(a["factors_json"])
@@ -99,21 +99,21 @@ def test_factor_meta_model_version_data_quality(conn):  # noqa: F811
     worked_example(conn)
     conn.execute("UPDATE devices SET attributed = 0 WHERE ip = ?", (WORKSTATION,))
     run_acp(conn, 1)
-    rows = conn.execute("SELECT * FROM incidents").fetchall()
+    rows = conn.execute("SELECT * FROM cases").fetchall()
     for r in rows:
         meta = json.loads(r["factors_json"])["_meta"]
         assert meta["model_version"] == "A5-1.2"
         assert set(meta["data_quality"]) == {"unattributed_devices", "no_internal_device", "ti_checked"}
-    b = conn.execute("SELECT * FROM incidents WHERE rule = 'single'").fetchone()
+    b = conn.execute("SELECT * FROM cases WHERE rule = 'single'").fetchone()
     assert WORKSTATION in json.loads(b["factors_json"])["_meta"]["data_quality"]["unattributed_devices"]
 
 
-def test_incidents_without_devices_get_unknown_criticality(conn):  # noqa: F811
+def test_cases_without_devices_get_unknown_criticality(conn):  # noqa: F811
     for i in range(5):                                  # ext→ext sweep: no LAN device involved
         add_alert(conn, i, "198.51.100.7", f"203.0.113.{10 + i}", sid=4001, dest_port=445, priority=1,
                   classtype="attempted-admin")
     run_acp(conn, 1)
-    inc = conn.execute("SELECT * FROM incidents").fetchone()
+    inc = conn.execute("SELECT * FROM cases").fetchone()
     assert json.loads(inc["factors_json"])["I1"]["value"] == 5
 
 
@@ -122,11 +122,11 @@ def test_note_band_excluded_from_roll_up(conn):  # noqa: F811
     add_alert(conn, 0, "10.0.0.7", "198.51.100.1", sid=3001, dest_port=12345, priority=4,
               classtype="not-suspicious")            # L ≈ 2.4, I ≈ 0.7 → Note
     run_acp(conn, 1)
-    assert conn.execute("SELECT band FROM incidents").fetchone()[0] == "Note"
+    assert conn.execute("SELECT band FROM cases").fetchone()[0] == "Note"
     assert conn.execute("SELECT risk FROM devices").fetchone()[0] == 0
 
 
-def test_older_incidents_decay(conn):  # noqa: F811
+def test_older_cases_decay(conn):  # noqa: F811
     conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('half_life_days', '7')")
     conn.execute("INSERT INTO devices(analysis_id, ip, type, criticality, attributed) VALUES (1, ?, 'server', 9, 1)",
                  (SERVER,))
