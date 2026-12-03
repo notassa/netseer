@@ -12,7 +12,6 @@ from netseer.src import keystore
 from netseer.src.database import db
 from netseer.src.engine import ti
 from netseer.src.engine.acp import rescore, run_acp
-from netseer.src.engine.scorer import network_health
 from netseer.tests.test_auth import admin_client, csrf  # noqa: F401 - fixture
 from netseer.tests.test_contextor import conn  # noqa: F401 - fixture
 from netseer.tests.test_incidents import scored  # noqa: F401 - fixture
@@ -38,7 +37,6 @@ def test_no_keys_means_no_ti_and_l5_left_out(scored):  # noqa: F811
 def test_ti_result_sets_l5_and_reaches_the_evidence(scored, monkeypatch):  # noqa: F811
     _, conn = scored
     run_acp(conn, 1)
-    health_before = network_health(conn, 1)["health"]
     keystore.set_key(conn, "abuseipdb", "secret-abuse-key")
     calls = []
     monkeypatch.setattr(ti, "_public", lambda ip: ip == EXT)
@@ -49,7 +47,6 @@ def test_ti_result_sets_l5_and_reaches_the_evidence(scored, monkeypatch):  # noq
     inc = conn.execute("SELECT * FROM incidents WHERE dest_ips_json LIKE ?", (f"%{EXT}%",)).fetchone()
     l5 = json.loads(inc["factors_json"])["L5"]
     assert l5["value"] == pytest.approx(8.1) and l5["evidence"] == {"ip": EXT, "source": "abuseipdb"}
-    assert network_health(conn, 1)["health"] <= health_before
     ev = prompt_maker.build_evidence(conn, inc["id"])
     assert any(f["kind"] == "ti" and EXT in f["text"] for f in ev["facts"])
 
@@ -110,11 +107,12 @@ def test_cloud_backend_posts_openai_style(scored, monkeypatch):  # noqa: F811
     assert sent["body"]["response_format"]["type"] == "json_schema"
 
 
-def test_settings_sections_are_tabs_and_saves_return_to_their_tab(scored):  # noqa: F811
+def test_settings_sections_are_open_details_and_saves_return_to_their_section(scored):  # noqa: F811
     client, _ = scored
     page = client.get("/settings").text
     for tab in ("theme", "accounts", "config", "ai", "kb", "oui", "detonate"):
-        assert f'id="tab-{tab}"' in page and f'href="#tab-{tab}"' in page
+        assert f'<details class="card section" id="tab-{tab}" open' in page
+    assert 'id="settings-tabs"' not in page and page.index('id="tab-config"') < page.index('id="tab-theme"')
     r = client.post("/settings/ai", data={"csrf_token": csrf(client, "/settings"), "llm_backend": "ollama",
                                           "llm_model": "llama3.2:3b", "cloud_provider": "openai", "cloud_model": ""})
     assert r.headers["location"] == "/settings#tab-ai"

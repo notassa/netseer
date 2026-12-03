@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import pytest
 
-from netseer.eval.acp_metrics import metrics, saturation
+from netseer.eval.acp_metrics import metrics
 from netseer.eval.risk_eval import ablation, recompute, sensitivity, spearman
 from netseer.eval.unsw_validate import validate
 from netseer.src.engine.acp import run_acp
@@ -16,13 +16,12 @@ from netseer.tests.test_contextor import T0, conn  # noqa: F401 - fixture
 from netseer.tests.test_scorer import WORKSTATION, worked_example
 
 
-def test_metrics_and_saturation(conn):  # noqa: F811
+def test_metrics(conn):  # noqa: F811
     worked_example(conn)
     run_acp(conn, 1)
     m = metrics(conn, 1)
-    assert (m["alerts"], m["groups"], m["incidents"], m["health"]) == (72, 6, 2, 62)
+    assert (m["alerts"], m["groups"], m["incidents"]) == (72, 6, 2) and "health" not in m
     assert m["bands"]["High"] == 1 and m["bands"]["Medium"] == 1
-    assert saturation(conn, 1) == [(1, 67), (2, 62)]
 
 
 def test_unsw_matching(conn):  # noqa: F811

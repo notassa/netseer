@@ -91,7 +91,7 @@ def verify(out: ExplainOutput, evidence: dict) -> dict:
             if not evidence.get("success_signal") and OVERCLAIM.search(sentence) and not HEDGE.search(sentence):
                 flag("overclaim", sentence, "asserts compromise or success that the evidence does not show")
 
-    # 5 risk consistency (incidents only: an analysis summary has a health number, checked as an entity)
+    # 5 risk consistency (incidents only: an analysis summary has no single band)
     if evidence.get("scope") == "incident":
         band = evidence["band"].lower()
         prose = [getattr(out, f) for f in TEXT_FIELDS] + [c.text for c in out.claims]   # not actions: "low-risk step"

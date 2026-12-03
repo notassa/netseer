@@ -197,9 +197,6 @@ th.sort-head[data-dir="desc"]::after { content: " ▼"; }
 .stat { background: var(--surface-2); border-radius: 6px; padding: .6rem .8rem; }
 .stat .value { font-size: 1.35rem; font-weight: 600; }
 .stat .label { font-size: 12px; color: var(--muted); }
-.gauge { position: relative; height: 170px; max-width: 320px; margin: 0 auto; }
-.gauge .reading { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; }
-.gauge .reading strong { display: block; font-size: 2.2rem; line-height: 1; }
 .list-plain { list-style: none; padding: 0; margin: 0; }
 .list-plain li { padding: .4rem 0; border-bottom: 1px solid var(--border); }
 .list-plain li:last-child { border-bottom: none; }
@@ -237,6 +234,14 @@ details.ref > summary::-webkit-details-marker { display: none; }
 details.ref[open] { display: block; margin: .25rem 0; }
 details.ref > span { display: block; font-size: 13px; padding: .3rem .5rem; border-left: 2px solid var(--accent); background: var(--surface-2); }
 pre.raw { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20rem; overflow: auto; }
+
+/* Collapsible settings sections */
+details.section > summary { cursor: pointer; list-style: none; }
+details.section > summary h2 { display: inline; margin: 0; }
+details.section > summary::before { content: "▾ "; }
+details.section:not([open]) > summary::before { content: "▸ "; }
+details.section[open] > summary { margin-bottom: .75rem; }
+details.section > summary::-webkit-details-marker { display: none; }
 
 /* Long cell lists (device services): first items shown, the rest behind "+N more" */
 details.more { display: inline; }

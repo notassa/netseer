@@ -3,26 +3,60 @@
 {% block title %}Settings{% endblock %}
 {% block content %}
 <h1>Settings</h1>
-<nav class="row-actions" id="settings-tabs" style="margin-bottom:1rem" aria-label="Settings sections">
-  {% for id, label in [("theme", "Theme")] + ([("accounts", "Accounts"), ("config", "Configuration"), ("ai", "AI"),
-       ("kb", "Rules & knowledge base"), ("oui", "MAC vendors"), ("detonate", "Detonate")] if user.role == "admin" else []) %}
-  <a class="btn" href="#tab-{{ id }}" data-tab-link="tab-{{ id }}">{{ label }}</a>
-  {% endfor %}
-</nav>
+{% if user.role == "admin" %}
+<details class="card section" id="tab-config" open>
+  <summary><h2>NetSeer configuration</h2></summary>
+  <p class="muted">Saving a new aggregation gap or correlation window re-runs incident building for the selected analysis{% if selected %} (<strong>{{ selected.name }}</strong>){% endif %}; a new half-life re-scores its device risk. LAN CIDRs apply to the next analysis or a re-analyse.</p>
+  <form method="post" action="/settings/config" style="max-width:520px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% for key, (label, kind, low, high, unit) in config_fields.items() %}
+    <label for="cfg-{{ key }}">{{ label }} ({{ unit }})</label>
+    <input id="cfg-{{ key }}" name="{{ key }}" type="number" min="{{ low }}" max="{{ high }}" step="{{ 'any' if key == 'half_life_days' else 1 }}"
+           value="{{ config[key] }}" required style="width:10rem">
+    {% endfor %}
+    <label for="cfg-lan">LAN CIDRs (one per line)</label>
+    <textarea id="cfg-lan" name="lan_cidrs" rows="3" style="width:100%">{{ config.lan_cidrs | join('\n') }}</textarea>
+    <div class="field-hint">Live sessions use the LAN adapter's subnet automatically{% if lan_detected %} (detected: {{ lan_detected | join(', ', attribute='subnet') }} on {{ lan_detected | join(', ', attribute='name') }}){% endif %}. Offline captures use this list. Change this list to override both.</div>
+    <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="inside_rules" {{ 'checked' if config.inside_rules }}>
+      Detect attacks from inside the LAN</label>
+    <div class="field-hint">Lets rules written for outside attackers fire for LAN hosts too (Suricata EXTERNAL_NET = any).
+      Turn it off for testbed captures such as UNSW-NB15, where it floods the analysis with LAN policy alerts.
+      Applies to the next analysis or Re-analyse.</div>
+    <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="mac_lookup_online" {{ 'checked' if config.mac_lookup_online }}>
+      Look up unknown MAC vendors online</label>
+    <div class="field-hint">When the local vendor lists have no entry, ask maclookup.app. Only the first 6 hex digits
+      (the vendor part) are sent; answers are cached until Detonate. Randomised MACs are never sent.</div>
+    <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="ignore_own_traffic" {{ 'checked' if config.ignore_own_traffic }}>
+      Ignore NetSeer and Tailscale alerts (development)</label>
+    <div class="field-hint">Live sessions skip alerts from connections this machine started and Tailscale traffic to or from it.
+      Attacks from other hosts toward NetSeer still alert. Traffic and eve.json are kept: use Reprocess to apply a change to a stopped session.
+      Keep this off for evaluation results.</div>
+    <h3>Data Representation</h3>
+    <label for="cfg-data-unit">Traffic Volume unit</label>
+    <select id="cfg-data-unit" name="data_unit" style="width:10rem">
+      {% for key, label in data_units.items() %}<option value="{{ key }}" {{ 'selected' if config.data_unit == key }}>{{ label }}</option>{% endfor %}
+    </select>
+    <div class="field-hint">Applies to the Traffic Volume chart on Home.</div>
+    <p><button class="btn primary" type="submit">Save configuration</button></p>
+  </form>
+  <p class="muted" style="margin-bottom:0">Still to come: data retention (cutover). Rules update is under Rules &amp; knowledge base.</p>
+</details>
+{% endif %}
 
-<div class="card" id="tab-theme" data-tab>
-  <h2 style="margin-top:0">Theme</h2>
+<details class="card section" id="tab-theme" open>
+  <summary><h2>Theme</h2></summary>
   <form method="post" action="/settings/theme" class="row-actions">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% for t in ["white", "black"] %}
     <button class="btn {{ 'primary' if user.theme == t }}" name="theme" value="{{ t }}" type="submit">{{ t | capitalize }}</button>
     {% endfor %}
   </form>
-</div>
+</details>
 
 {% if user.role == "admin" %}
-<div class="card" id="tab-accounts" data-tab>
-  <div class="table-tools" style="margin-top:0"><h2>Accounts</h2>{{ reset_sort("accounts-table") }}</div>
+<details class="card section" id="tab-accounts" open>
+  <summary><h2>Accounts</h2></summary>
+  <div class="table-tools" style="margin-top:0">{{ reset_sort("accounts-table") }}</div>
   <p class="muted">NetSeer has one administrator (view and manage) and at most one user (view only).</p>
   <form method="post" action="/settings/auto-logout" class="row-actions" style="align-items:center;margin-bottom:.75rem">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -76,48 +110,10 @@
     <p><button class="btn primary" type="submit">Create user</button></p>
   </form>
   {% endif %}
-</div>
+</details>
 
-<div class="card" id="tab-config" data-tab>
-  <h2 style="margin-top:0">NetSeer configuration</h2>
-  <p class="muted">Saving a new aggregation gap or correlation window re-runs incident building for the selected analysis{% if selected %} (<strong>{{ selected.name }}</strong>){% endif %}; a new half-life re-scores its device risk. LAN CIDRs apply to the next analysis or a re-analyse.</p>
-  <form method="post" action="/settings/config" style="max-width:520px">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    {% for key, (label, kind, low, high, unit) in config_fields.items() %}
-    <label for="cfg-{{ key }}">{{ label }} ({{ unit }})</label>
-    <input id="cfg-{{ key }}" name="{{ key }}" type="number" min="{{ low }}" max="{{ high }}" step="{{ 'any' if key == 'half_life_days' else 1 }}"
-           value="{{ config[key] }}" required style="width:10rem">
-    {% endfor %}
-    <label for="cfg-lan">LAN CIDRs (one per line)</label>
-    <textarea id="cfg-lan" name="lan_cidrs" rows="3" style="width:100%">{{ config.lan_cidrs | join('\n') }}</textarea>
-    <div class="field-hint">Live sessions use the LAN adapter's subnet automatically{% if lan_detected %} (detected: {{ lan_detected | join(', ', attribute='subnet') }} on {{ lan_detected | join(', ', attribute='name') }}){% endif %}. Offline captures use this list. Change this list to override both.</div>
-    <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="inside_rules" {{ 'checked' if config.inside_rules }}>
-      Detect attacks from inside the LAN</label>
-    <div class="field-hint">Lets rules written for outside attackers fire for LAN hosts too (Suricata EXTERNAL_NET = any).
-      Turn it off for testbed captures such as UNSW-NB15, where it floods the analysis with LAN policy alerts.
-      Applies to the next analysis or Re-analyse.</div>
-    <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="mac_lookup_online" {{ 'checked' if config.mac_lookup_online }}>
-      Look up unknown MAC vendors online</label>
-    <div class="field-hint">When the local vendor lists have no entry, ask maclookup.app. Only the first 6 hex digits
-      (the vendor part) are sent; answers are cached until Detonate. Randomised MACs are never sent.</div>
-    <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="ignore_own_traffic" {{ 'checked' if config.ignore_own_traffic }}>
-      Ignore NetSeer and Tailscale alerts (development)</label>
-    <div class="field-hint">Live sessions skip alerts from connections this machine started and Tailscale traffic to or from it.
-      Attacks from other hosts toward NetSeer still alert. Traffic and eve.json are kept: use Reprocess to apply a change to a stopped session.
-      Keep this off for evaluation results.</div>
-    <h3>Data Representation</h3>
-    <label for="cfg-data-unit">Traffic Volume unit</label>
-    <select id="cfg-data-unit" name="data_unit" style="width:10rem">
-      {% for key, label in data_units.items() %}<option value="{{ key }}" {{ 'selected' if config.data_unit == key }}>{{ label }}</option>{% endfor %}
-    </select>
-    <div class="field-hint">Applies to the Traffic Volume chart on Home.</div>
-    <p><button class="btn primary" type="submit">Save configuration</button></p>
-  </form>
-  <p class="muted" style="margin-bottom:0">Still to come: data retention (cutover). Rules update is under Rules &amp; knowledge base.</p>
-</div>
-
-<div class="card" id="tab-ai" data-tab>
-  <h2 style="margin-top:0">AI backend and API keys</h2>
+<details class="card section" id="tab-ai" open>
+  <summary><h2>AI backend and API keys</h2></summary>
   <p class="muted">The local model runs on this machine. The cloud LLM, AbuseIPDB and VirusTotal are optional and use your own keys: with the cloud LLM the evidence package is sent to that service, and threat intelligence sends the outside IP addresses of incidents. Keys are stored encrypted and never shown again.</p>
   <form method="post" action="/settings/ai" style="max-width:520px">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -192,10 +188,10 @@
     load();
   })();
   </script>
-</div>
+</details>
 
-<div class="card" id="tab-kb" data-tab>
-  <h2 style="margin-top:0">Suricata rules and AI knowledge base</h2>
+<details class="card section" id="tab-kb" open>
+  <summary><h2>Suricata rules and AI knowledge base</h2></summary>
   <p class="muted">Rules, MITRE ATT&amp;CK, classtypes and playbooks the AI explanations draw on (built offline).
     {% if kb.building %}<strong>Rebuilding now…</strong>{% elif kb.built %}Built {{ kb.built }}.{% else %}<strong>Not built yet.</strong>{% endif %}</p>
   <form method="post" action="/settings/kb-rebuild" class="row-actions">
@@ -204,10 +200,10 @@
     <button class="btn" type="submit" formaction="/settings/rules-update" {% if kb.building %}disabled{% endif %}
             title="Runs suricata-update (ET Open + abuse.ch), then rebuilds the knowledge base">Update Suricata rules</button>
   </form>
-</div>
+</details>
 
-<div class="card" id="tab-oui" data-tab>
-  <h2 style="margin-top:0">MAC vendor list</h2>
+<details class="card section" id="tab-oui" open>
+  <summary><h2>MAC vendor list</h2></summary>
   <p class="muted">Device vendors come from Wireshark's MAC vendor list (it also knows the smaller 28 and 36-bit blocks); until it is downloaded, the IEEE list installed on this machine is used. Wireshark refreshes the list about once a week.</p>
   <table class="kv">
     <tr><th>Source</th><td>{% if oui.entries %}Wireshark manuf ({{ '{:,}'.format(oui.entries) }} entries){% else %}IEEE list (ieee-data package){% endif %}</td></tr>
@@ -217,10 +213,10 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button class="btn" type="submit" {% if oui.updating %}disabled{% endif %}>{{ 'Updating…' if oui.updating else 'Update to the latest version' }}</button>
   </form>
-</div>
+</details>
 
-<div class="card" id="tab-detonate" data-tab style="border-color:var(--danger)">
-  <h2 style="margin-top:0;color:var(--danger)">Danger zone — Detonate</h2>
+<details class="card section" id="tab-detonate" open style="border-color:var(--danger)">
+  <summary><h2 style="color:var(--danger)">Danger zone — Detonate</h2></summary>
   <p>Returns NetSeer to its clean, first-launch state. This permanently deletes <strong>every analysis and its stored pcap and eve files, both accounts, all settings, API keys and logs</strong>. It cannot be undone. Afterwards NetSeer asks you to create a new administrator.</p>
   <form method="post" action="/settings/detonate" style="max-width:420px"
         onsubmit="return confirm('Detonate NetSeer? Everything will be deleted permanently.')">
@@ -231,23 +227,16 @@
     <input id="det-confirm" name="confirm" type="text" required pattern="DETONATE" autocomplete="off" style="width:100%">
     <p><button class="btn danger" type="submit">Detonate</button></p>
   </form>
-</div>
+</details>
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script>
-// One section at a time; the open tab lives in the URL hash so redirects after a save come back to it.
+// Open the section a redirect names, then format epoch timestamps.
 (function () {
-  const cards = [...document.querySelectorAll("[data-tab]")];
-  const links = [...document.querySelectorAll("[data-tab-link]")];
-  function open(id) {
-    if (!cards.some(c => c.id === id)) id = cards[0].id;
-    cards.forEach(c => { c.hidden = c.id !== id; });
-    links.forEach(a => a.classList.toggle("primary", a.dataset.tabLink === id));
-  }
-  links.forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.replaceState(null, "", a.hash); open(a.dataset.tabLink); }));
-  open(location.hash.slice(1));
+  const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+  if (target) { target.open = true; target.scrollIntoView(); }
   document.querySelectorAll("time[data-epoch]").forEach(t => { t.textContent = new Date(t.dataset.epoch * 1000).toLocaleString(); });
 })();
 </script>

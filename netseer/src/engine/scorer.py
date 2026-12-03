@@ -1,4 +1,4 @@
-"""Scorer (ACP 6, CONCEPTS A5): incident factors, band and score; device risk and network health.
+"""Scorer (ACP 6, CONCEPTS A5): incident factors, band and score; device risk.
 
 Every constant comes from `constants.py`. The pure functions below are the model; `score_incidents` and
 `roll_up` apply them to an analysis and store the results (`incidents.*`, `devices.risk`).
@@ -106,25 +106,8 @@ def damped_union(xs: Iterable[float]) -> float:
     return union(x / k ** DAMPING_P for k, x in enumerate(sorted(xs, reverse=True), 1))
 
 
-def _log_shares(xs_desc: list[float]) -> list[float]:
-    """Share of each term in the union's log-additive split: −ln(1 − x/k^1.5) over the total; inf terms split evenly."""
-    lgs = [-math.log(1 - x / k ** DAMPING_P) if x / k ** DAMPING_P < 1 else math.inf
-           for k, x in enumerate(xs_desc, 1)]
-    infs = [i for i, lg in enumerate(lgs) if math.isinf(lg)]
-    if infs:
-        return [1 / len(infs) if i in infs else 0.0 for i in range(len(lgs))]
-    total = sum(lgs)
-    return [lg / total if total else 0.0 for lg in lgs]
-
-
-def health(xs: Iterable[float]) -> tuple[float, int]:
-    """(P(N), health) from the network terms xᵢ = w_d·P(d): P(N) = D(xᵢ); health = round(100·(1 − P(N)))."""
-    p_n = damped_union(xs)
-    return p_n, round(100 * (1 - p_n))
-
-
 def risk_label(percent: float) -> str:
-    """Risk colour of a percentage (network health gauge): <40 Low · 40–69 Medium · 70–89 High · ≥90 Critical."""
+    """Risk colour of a percentage (device risk): <40 Low · 40–69 Medium · 70–89 High · ≥90 Critical."""
     return next(label for cut, label in RISK_CUTS if percent >= cut)
 
 
@@ -270,53 +253,3 @@ def device_bands(conn: sqlite3.Connection, analysis_id: int) -> dict[str, str]:
             if ip not in out or BANDS.index(inc["band"]) < BANDS.index(out[ip]):
                 out[ip] = inc["band"]
     return out
-
-
-def network_health(conn: sqlite3.Connection, analysis_id: int) -> dict:
-    """Home gauge (A5.4): P(N) and health over every non-Note incident, plus what explains the number.
-
-    Each device contributes one term x = w_d·P(d) with w_d = I1/9; an incident with no internal device is an
-    Unknown-weight term. P(N) = D over those terms. It is a triage index, not a probability of compromise.
-
-    `top_incidents` are the 3 incidents that cost the most health `points`. The drop (100 − health) is shared out
-    in proportion to −ln(1 − x_(k)/k^1.5), the log-additive split of the product, so the points add up to the drop.
-    `top_devices` are the 3 devices with the largest w_d·P(d).
-    """
-    scored = sorted(_scored_incidents(conn, analysis_id), key=lambda t: -t[1])   # decayed FRESH on every call
-    rows = conn.execute("SELECT ip, hostname, type, criticality, risk FROM devices WHERE analysis_id = ?",
-                        (analysis_id,)).fetchall()
-    by_ip = {r["ip"]: r for r in rows}
-    members: dict[str, list[tuple[int, float]]] = defaultdict(list)
-    terms: list[tuple[float, list[tuple[int, float]]]] = []
-    for j, (inc, p) in enumerate(scored):
-        ips = (set(json.loads(inc["src_ips_json"])) | set(json.loads(inc["dest_ips_json"]))) & by_ip.keys()
-        if ips:
-            for ip in ips:
-                members[ip].append((j, p))
-        else:
-            terms.append((DEVICE_TYPE["unknown"] / 9 * p, [(j, 1.0)]))
-    for ip in sorted(members):
-        ps = [p for _, p in members[ip]]              # scored is descending, so ps is too
-        risk = damped_union(ps)
-        weight = by_ip[ip]["criticality"] / 9
-        terms.append((weight * risk, list(zip([j for j, _ in members[ip]], _log_shares(ps)))))
-    terms.sort(key=lambda t: -t[0])
-    xs = [x for x, _ in terms]
-    p_n, value = health(xs)
-    term_shares = _log_shares(xs)
-    points: dict[int, float] = defaultdict(float)
-    for (x, parts), term_share in zip(terms, term_shares):
-        for j, part_share in parts:
-            points[j] += (100 - value) * term_share * part_share
-    ranked = sorted(range(len(scored)), key=lambda j: -points[j])
-    top_incidents = [{"id": scored[j][0]["id"], "title": scored[j][0]["title"], "band": scored[j][0]["band"],
-                      "x": scored[j][1], "points": round(points[j])} for j in ranked[:3]]
-    devices = []
-    for r in rows:
-        risk = damped_union([p for _, p in members.get(r["ip"], [])])
-        weight = r["criticality"] / 9
-        devices.append({"ip": r["ip"], "hostname": r["hostname"], "type": r["type"],
-                        "risk": risk, "weight": weight, "contribution": weight * risk})
-    devices.sort(key=lambda d: -d["contribution"])
-    return {"p_network": p_n, "health": value, "n_scored": len(scored), "top_incidents": top_incidents,
-            "top_devices": [d for d in devices[:3] if d["contribution"] > 0], "xs": xs}

@@ -13,8 +13,7 @@ import sqlite3
 from netseer.ai import rag
 from netseer.ai.schemas import ExplainOutput
 from netseer.src.engine import ti
-from netseer.src.engine.constants import FACTOR_NAMES
-from netseer.src.engine.scorer import network_health
+from netseer.src.engine.constants import BANDS, FACTOR_NAMES
 
 MAX_HOSTS = 5
 MAX_GROUPS = 5
@@ -31,7 +30,7 @@ INTENTS = {
     "technical": ("Explain technically",
                   "Explain for an IT technician: signatures, ports, ATT&CK techniques and the scoring factors."),
     "summarise_analysis": ("Summarise this analysis",
-                           "Summarise the whole analysis: network health, the most important possible incidents, "
+                           "Summarise the whole analysis: the most important possible incidents, "
                            "and what to look at first."),
 }
 
@@ -149,11 +148,10 @@ def build_evidence(conn: sqlite3.Connection, incident_id: int) -> dict:
 
 
 def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int) -> dict:
-    """The evidence package of a whole analysis ("Summarise this analysis"): health and the top incidents."""
+    """The evidence package of a whole analysis ("Summarise this analysis"): band counts and the top incidents."""
     a = conn.execute("SELECT * FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
     if a is None:
         raise KeyError(analysis_id)
-    net = network_health(conn, analysis_id)
     incs = conn.execute("SELECT * FROM incidents WHERE analysis_id = ? AND band != 'Note' ORDER BY score DESC, first_seen, id "
                         "LIMIT ?", (analysis_id, MAX_INCIDENTS)).fetchall()
     total = conn.execute("SELECT COUNT(*) FROM incidents WHERE analysis_id = ?", (analysis_id,)).fetchone()[0]
@@ -161,7 +159,11 @@ def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int) -> dict:
     p = _Package()
     p.fact(f"Analysis \"{a['name']}\": {a['n_alerts']} alerts, {total} possible incidents, {n_dev} internal devices.",
            "overview")
-    p.fact(f"Network health is {net['health']:.0f} of 100 (100 means no risk found).", "band")
+    band_rows = dict(conn.execute("SELECT band, COUNT(*) FROM incidents WHERE analysis_id = ? GROUP BY band",
+                                  (analysis_id,)).fetchall())
+    counts = [(b, band_rows[b]) for b in BANDS if band_rows.get(b, 0)]
+    p.fact("Bands of the possible incidents: " + (", ".join(f"{b} {n}" for b, n in counts) if counts else "none."),
+           "band")
     classes: dict[str, int] = {}
     sids: list[int] = []
     for inc in incs:
@@ -190,7 +192,7 @@ def messages(evidence: dict, intent: str) -> tuple[str, str]:
     instruction = INTENTS[intent][1]
     package = {"facts": evidence["facts"], "unknowns": evidence["unknowns"],
                "knowledge": [{k: v for k, v in item.items() if k != "url"} for item in evidence["knowledge"]]}
-    band = "network health, not a band" if evidence["scope"] == "analysis" else evidence["band"]
+    band = f"{evidence['band']} (the worst possible incident band)" if evidence["scope"] == "analysis" else evidence["band"]
     return (SYSTEM_PROMPT.format(band=band),
             f"{instruction}\n\nEvidence package:\n{json.dumps(package, ensure_ascii=False)}")
 

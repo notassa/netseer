@@ -92,8 +92,8 @@
   </div>
 </div>
 {% if selected and traffic %}
-{{ traffic_card(traffic, subtitle=selected.name) }}
 <div class="card"><h2 style="margin-top:0">Protocols</h2><div id="network-protos"></div></div>
+{{ traffic_card(traffic, subtitle=selected.name) }}
 {% endif %}
 {% endblock %}
 

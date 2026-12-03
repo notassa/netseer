@@ -129,7 +129,7 @@ def test_generate_retries_once_verifies_and_caches(incident):
 def test_analysis_summary_evidence(incident):
     _, conn, inc = incident
     ev = explain.evidence_for(conn, inc["id"], "summarise_analysis")
-    assert ev["scope"] == "analysis" and ev["facts"][1]["text"].startswith("Network health is")
+    assert ev["scope"] == "analysis" and ev["facts"][1]["text"].startswith("Bands of the possible incidents")
     assert sum(f["kind"] == "incident" for f in ev["facts"]) >= 1
 
 

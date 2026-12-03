@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import json
-import re
 
 import pytest
 
 from netseer.src.database import db
-from netseer.src.engine import scorer
 from netseer.src.engine.acp import needs_acp
 from netseer.tests.test_auth import USER_PW, admin_client, csrf, login  # noqa: F401 - fixture
 from netseer.tests.test_contextor import add_alert
@@ -28,12 +26,6 @@ def scored(admin_client):  # noqa: F811
     conn.close()
 
 
-def health(client) -> int:
-    match = re.search(r'<div class="reading"><strong>(\d+)</strong>', client.get("/").text)
-    assert match, "no health reading on Home"
-    return int(match.group(1))
-
-
 def test_pages_build_incidents_for_analyses_from_before_c2(scored):
     client, conn = scored
     assert needs_acp(conn, 1)
@@ -45,13 +37,13 @@ def test_pages_build_incidents_for_analyses_from_before_c2(scored):
     assert client.get("/incidents?rule=R2").text.count('data-href="/incidents/') == 1
 
 
-def test_home_shows_health_and_top_incidents(scored):
+def test_home_shows_top_incidents(scored):
     client, conn = scored
     conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('half_life_days', '7')")
     page = client.get("/")
     assert page.status_code == 200
     assert "Top incidents" in page.text and "Devices at risk" in page.text
-    assert 0 < health(client) <= 63      # A5.6 gives 62; the 40-minute-old incidents decay slightly at a 7-day half-life
+    assert "Network health" not in page.text
 
 
 def test_incident_detail_and_missing_incident(scored):
@@ -66,22 +58,21 @@ def test_incident_detail_and_missing_incident(scored):
     assert client.get("/incidents/9999").status_code == 404
 
 
-def test_changing_a_device_type_rescores_and_updates_home(scored):
+def test_changing_a_device_type_rescores(scored):
     client, conn = scored
-    health(client)                       # first view runs ACP
-    before = scorer.network_health(conn, 1)["p_network"]
+    client.get("/")                      # first view runs ACP
     server = conn.execute("SELECT id FROM devices WHERE ip = ?", (SERVER,)).fetchone()["id"]
     score_before = conn.execute("SELECT score FROM incidents WHERE rule = 'R2'").fetchone()["score"]
     r = client.post(f"/devices/{server}/type", data={"csrf_token": csrf(client, "/devices"), "type": "guest"})
     assert r.status_code == 303
     after = conn.execute("SELECT score, factors_json FROM incidents WHERE rule = 'R2'").fetchone()
     assert json.loads(after["factors_json"])["I1"]["value"] == 3 and after["score"] == score_before
-    assert scorer.network_health(conn, 1)["p_network"] < before   # lower I1 → lower device weight → less network risk
 
 
 def test_changing_the_correlation_window_rebuilds_incidents_and_updates_home(scored):
     client, conn = scored
-    before = health(client)
+    client.get("/")                      # first view runs ACP
+    before = [tuple(r) for r in conn.execute("SELECT ip, risk FROM devices WHERE analysis_id = 1 ORDER BY ip")]
     assert conn.execute("SELECT COUNT(*) FROM incidents").fetchone()[0] == 3
     form = {"csrf_token": csrf(client, "/settings"), "aggregation_gap_s": "300", "correlation_window_min": "60",
             "half_life_days": "7", "max_upload_mb": "2048", "live_interval_s": "30", "inside_rules": "on",
@@ -91,7 +82,8 @@ def test_changing_the_correlation_window_rebuilds_incidents_and_updates_home(sco
     # The probe 40 minutes after the sweep now joins it (R1 with the server), leaving 2 incidents.
     assert conn.execute("SELECT COUNT(*) FROM incidents").fetchone()[0] == 2
     assert conn.execute("SELECT value FROM settings WHERE key = 'correlation_window_min'").fetchone()[0] == "60"
-    assert health(client) != before
+    after = [tuple(r) for r in conn.execute("SELECT ip, risk FROM devices WHERE analysis_id = 1 ORDER BY ip")]
+    assert after != before
     assert conn.execute("SELECT 1 FROM audit_log WHERE action = 'config_changed'").fetchone()
 
 

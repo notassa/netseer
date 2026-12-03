@@ -19,33 +19,7 @@
   {% if analysis.error %}<p class="muted" style="margin-bottom:0">{{ analysis.error }}</p>{% endif %}
 </div>
 
-<div class="grid">
-  <div class="card">
-    <h2 style="margin-top:0">Network health</h2>
-    <div class="gauge"><canvas id="health-gauge"></canvas>
-      <div class="reading"><strong>{{ net.health }}</strong><span class="band {{ health_label | lower }}">{{ 100 - net.health }}% risk · {{ health_label }}</span></div>
-    </div>
-    <div class="field-hint">100 = no scored incident. Every incident above Note lowers it, weighted by its score, its age and the device it involves; the worst counts fully and each further one less (A5.4). A triage index, not a probability of compromise. {{ net.n_scored }} scored incident{{ 's' if net.n_scored != 1 }}.</div>
-    <h3>What lowers it most</h3>
-    <ul class="list-plain">
-    {% for i in net.top_incidents %}
-      <li>{{ band_chip(i.band) }} <a href="/incidents/{{ i.id }}">{{ i.title }}</a> <span class="muted">−{{ i.points }} point{{ 's' if i.points != 1 }}</span></li>
-    {% else %}
-      <li class="muted">No scored incident.</li>
-    {% endfor %}
-    </ul>
-    <h3>Top contributing devices</h3>
-    <ul class="list-plain">
-    {% for d in net.top_devices %}
-      <li><a href="/devices">{{ d.ip }}</a>{% if d.hostname %} <span class="muted">{{ d.hostname }}</span>{% endif %} ·
-          {{ types[d.type] }} · risk {{ '%.0f' | format(100 * d.risk) }}%</li>
-    {% else %}
-      <li class="muted">No device is involved in a scored incident.</li>
-    {% endfor %}
-    </ul>
-  </div>
-  {{ traffic_card(traffic) }}
-</div>
+{{ traffic_card(traffic) }}
 
 <div class="grid">
   <div class="card">
@@ -88,14 +62,6 @@
   const css = getComputedStyle(document.documentElement);
   const v = n => css.getPropertyValue(n).trim();
   Chart.defaults.color = v("--muted"); Chart.defaults.borderColor = v("--border");
-  const health = {{ net.health }};
-  new Chart(document.getElementById("health-gauge"), {
-    type: "doughnut",
-    data: { datasets: [{ data: [health, 100 - health], borderWidth: 0,
-                         backgroundColor: [v("--band-{{ health_label | lower }}"), v("--surface-2")] }] },
-    options: { rotation: -90, circumference: 180, cutout: "72%", maintainAspectRatio: false,
-               plugins: { legend: { display: false }, tooltip: { enabled: false } } }
-  });
   trafficChart({{ traffic | tojson }}, "{{ data_unit }}", {{ selected.id }});
 })();
 </script>

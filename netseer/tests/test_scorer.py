@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import json
-from datetime import timedelta
 
 import pytest
 
-from netseer.src.config import get_setting
 from netseer.src.engine import scorer
 from netseer.src.engine.acp import run_acp
 from netseer.tests.test_contextor import add_alert, conn  # noqa: F401 - fixture
@@ -26,8 +24,6 @@ def test_worked_example_pure():
     assert (round(Lb, 2), round(Ib, 2), scorer.band(Lb, Ib), round(scorer.score(Lb, Ib), 2)) == (5.34, 7.5, "High", 4.94)
     p_server, p_ws = scorer.damped_union([scorer.score(La, Ia) / 10]), scorer.damped_union([scorer.score(Lb, Ib) / 10])
     assert (round(p_server, 3), round(p_ws, 3)) == (0.216, 0.494)
-    p_n, health = scorer.health([p_server, p_ws * 6 / 9])
-    assert (round(p_n, 3), health) == (0.381, 62)
 
 
 @pytest.mark.parametrize("x, expected", [(0, "Low"), (2.999, "Low"), (3.0, "Medium"), (5.999, "Medium"),
@@ -51,13 +47,7 @@ def test_l5_missing_is_left_out_of_the_mean():
 def test_damped_union_properties():
     assert scorer.damped_union([]) == 0 and scorer.damped_union([0.4]) == pytest.approx(0.4)
     assert scorer.damped_union([0.2, 0.4]) == pytest.approx(1 - 0.6 * (1 - 0.2 / 2 ** 1.5))   # order does not matter
-    xs = [0.5, 0.3]
-    for extra in (0.01, 0.2, 0.5):                       # adding an incident never raises health
-        assert scorer.health(xs + [extra])[1] <= scorer.health(xs)[1]
-    assert scorer.health([0.5] * 1000)[1] > 0            # bounded: does not saturate
     assert scorer.union([0.5] * 1000) == pytest.approx(1)
-    one, split = scorer.health([0.4, 0.2])[1], scorer.health([0.4, 0.1, 0.1])[1]   # split an incident in two
-    assert abs(one - split) < 5
 
 
 def test_decay_halves_at_one_half_life():
@@ -103,14 +93,9 @@ def test_worked_example_end_to_end(conn):  # noqa: F811
     assert fa["I1"]["evidence"]["device"] == SERVER and fa["L2"]["why"] == "60 alerts"
     risk = dict(conn.execute("SELECT ip, risk FROM devices").fetchall())
     assert (round(risk[SERVER], 3), round(risk[WORKSTATION], 3)) == (0.216, 0.494)
-    net = scorer.network_health(conn, 1)
-    assert (round(net["p_network"], 3), net["health"]) == (0.381, 62)
-    assert [d["ip"] for d in net["top_devices"]] == [WORKSTATION, SERVER]
-    assert [i["id"] for i in net["top_incidents"]] == [b["id"], a["id"]]
-    assert [i["points"] for i in net["top_incidents"]] == [32, 6]       # shares of the 38-point drop
 
 
-def test_factor_meta_model_version_data_quality_and_health(conn):  # noqa: F811
+def test_factor_meta_model_version_data_quality(conn):  # noqa: F811
     worked_example(conn)
     conn.execute("UPDATE devices SET attributed = 0 WHERE ip = ?", (WORKSTATION,))
     run_acp(conn, 1)
@@ -121,18 +106,15 @@ def test_factor_meta_model_version_data_quality_and_health(conn):  # noqa: F811
         assert set(meta["data_quality"]) == {"unattributed_devices", "no_internal_device", "ti_checked"}
     b = conn.execute("SELECT * FROM incidents WHERE rule = 'single'").fetchone()
     assert WORKSTATION in json.loads(b["factors_json"])["_meta"]["data_quality"]["unattributed_devices"]
-    net = scorer.network_health(conn, 1)
-    assert (round(net["p_network"], 3), net["health"]) == (0.381, 62)
 
 
-def test_incidents_without_devices_still_lower_health(conn):  # noqa: F811
+def test_incidents_without_devices_get_unknown_criticality(conn):  # noqa: F811
     for i in range(5):                                  # ext→ext sweep: no LAN device involved
         add_alert(conn, i, "198.51.100.7", f"203.0.113.{10 + i}", sid=4001, dest_port=445, priority=1,
                   classtype="attempted-admin")
     run_acp(conn, 1)
     inc = conn.execute("SELECT * FROM incidents").fetchone()
     assert json.loads(inc["factors_json"])["I1"]["value"] == 5
-    assert scorer.network_health(conn, 1)["health"] == round(100 * (1 - 5 / 9 * inc["score"] / 10))   # Unknown weight (A5.4)
 
 
 def test_note_band_excluded_from_roll_up(conn):  # noqa: F811
@@ -142,7 +124,6 @@ def test_note_band_excluded_from_roll_up(conn):  # noqa: F811
     run_acp(conn, 1)
     assert conn.execute("SELECT band FROM incidents").fetchone()[0] == "Note"
     assert conn.execute("SELECT risk FROM devices").fetchone()[0] == 0
-    assert scorer.network_health(conn, 1)["health"] == 100
 
 
 def test_older_incidents_decay(conn):  # noqa: F811
@@ -157,45 +138,7 @@ def test_older_incidents_decay(conn):  # noqa: F811
     assert conn.execute("SELECT risk FROM devices").fetchone()[0] == pytest.approx(fresh / 2)
 
 
-def test_split_barely_moves_device_or_network():
+def test_split_barely_moves_device_risk():
     for x in (0.2, 0.5, 0.8, 0.95):
         assert 0 <= scorer.damped_union([x, x]) - x < 0.09
         assert scorer.damped_union([x, 0.05]) >= x
-
-
-def test_single_max_incident_on_critical_host_drives_health_to_zero(conn):  # noqa: F811
-    conn.execute("INSERT INTO devices(analysis_id, ip, type, criticality, attributed) VALUES (1, ?, 'server', 9, 1)",
-                 (SERVER,))
-    add_alert(conn, 0, "203.0.113.9", SERVER, sid=1, priority=1, classtype="attempted-admin")
-    run_acp(conn, 1)
-    conn.execute("UPDATE incidents SET score = 9.8, band = 'Critical'")
-    assert scorer.network_health(conn, 1)["health"] == 2
-
-
-def test_criticality_weights_network_once(conn):  # noqa: F811
-    conn.execute("INSERT INTO devices(analysis_id, ip, type, criticality, attributed) VALUES (1, ?, 'server', 9, 1)",
-                 (SERVER,))
-    add_alert(conn, 0, "203.0.113.9", SERVER, sid=1, priority=1, classtype="attempted-admin")
-    run_acp(conn, 1)
-    p_server = scorer.network_health(conn, 1)["p_network"]
-    risk_server = conn.execute("SELECT risk FROM devices").fetchone()[0]
-    conn.execute("UPDATE devices SET criticality = 3, type = 'guest' WHERE ip = ?", (SERVER,))
-    scorer.roll_up(conn, 1)
-    p_guest = scorer.network_health(conn, 1)["p_network"]
-    risk_guest = conn.execute("SELECT risk FROM devices").fetchone()[0]
-    assert p_guest == pytest.approx(p_server / 3)
-    assert risk_guest == pytest.approx(risk_server)
-
-
-def test_health_fades_without_new_alerts(conn, monkeypatch):  # noqa: F811
-    conn.execute("INSERT INTO devices(analysis_id, ip, type, criticality, attributed) VALUES (1, ?, 'server', 9, 1)",
-                 (SERVER,))
-    add_alert(conn, 0, "203.0.113.9", SERVER, sid=1, priority=1, classtype="attempted-admin")
-    run_acp(conn, 1)
-    old = scorer.network_health(conn, 1)["p_network"]
-    stored = conn.execute("SELECT risk FROM devices").fetchone()[0]
-    half_life = float(get_setting(conn, "half_life_days"))
-    end = scorer.analysis_end(conn, 1)
-    monkeypatch.setattr(scorer, "analysis_end", lambda c, aid: end + timedelta(days=half_life))
-    assert scorer.network_health(conn, 1)["p_network"] == pytest.approx(old / 2)
-    assert conn.execute("SELECT risk FROM devices").fetchone()[0] == pytest.approx(stored)

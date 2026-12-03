@@ -1,4 +1,4 @@
-"""Home page (CONCEPTS A10): network health gauge, top incidents, devices at risk, traffic volume, analysis status."""
+"""Home page (CONCEPTS A10): top incidents, devices at risk, traffic volume, analysis status."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from netseer.src.api.routers.incidents import incident_rows
 from netseer.src.config import get_setting
 from netseer.src.engine.acp import ensure_acp
 from netseer.src.engine.constants import BANDS, DEVICE_TYPE_LABEL
-from netseer.src.engine.scorer import device_bands, network_health, risk_label
+from netseer.src.engine.scorer import device_bands
 
 router = APIRouter(dependencies=[Depends(require_user)])
 
@@ -41,7 +41,6 @@ def home(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         return render(request, "home.html", ctx)
     ensure_acp(conn, selected)
     aid = selected["id"]
-    net = network_health(conn, aid)
     counts = {
         "alerts": conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (aid,)).fetchone()[0],
         "groups": conn.execute("SELECT COUNT(*) FROM alert_groups WHERE analysis_id = ?", (aid,)).fetchone()[0],
@@ -61,8 +60,6 @@ def home(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         (aid,)).fetchone()
     return render(request, "home.html", {
         **ctx,
-        "net": net,
-        "health_label": risk_label(100 - net["health"]),
         "top_incidents": incident_rows(conn, aid, limit=5),
         "at_risk": at_risk,
         "traffic": traffic_series(conn, aid),
@@ -72,5 +69,4 @@ def home(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         "bands": [(b, bands.get(b, 0)) for b in BANDS],
         "analysis": analysis,
         "types": DEVICE_TYPE_LABEL,
-        "risk_label": risk_label,
     })

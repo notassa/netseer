@@ -1,4 +1,4 @@
-"""ACP metrics for the report (Table 4.13) and the union saturation check (CONCEPTS A5.4).
+"""ACP metrics for the report (Table 4.13).
 
 Usage:
   python -m netseer.eval.acp_metrics <analysis_id> [--db path] [--rerun]
@@ -15,11 +15,10 @@ from netseer.src.config import DEFAULT_DB_PATH
 from netseer.src.database import db
 from netseer.src.engine.acp import run_acp
 from netseer.src.engine.constants import BANDS
-from netseer.src.engine.scorer import health, network_health
 
 
 def metrics(conn: sqlite3.Connection, analysis_id: int) -> dict:
-    """Counts, reduction percentages, band histogram and health for one analysis."""
+    """Counts, reduction percentages and band histogram for one analysis."""
     one = lambda sql: conn.execute(sql, (analysis_id,)).fetchone()[0]  # noqa: E731
     n_alerts = one("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?")
     n_groups = one("SELECT COUNT(*) FROM alert_groups WHERE analysis_id = ?")
@@ -30,14 +29,7 @@ def metrics(conn: sqlite3.Connection, analysis_id: int) -> dict:
         "group_reduction_pct": 100 * (1 - n_groups / n_alerts) if n_alerts else 0.0,
         "incident_reduction_pct": 100 * (1 - n_incidents / n_alerts) if n_alerts else 0.0,
         "bands": {b: bands.get(b, 0) for b in BANDS},
-        "health": network_health(conn, analysis_id)["health"],
     }
-
-
-def saturation(conn: sqlite3.Connection, analysis_id: int) -> list[tuple[int, int]]:
-    """Health as network terms are added worst first: shows how the rank-damped union levels off."""
-    xs = network_health(conn, analysis_id)["xs"]
-    return [(k, health(xs[:k])[1]) for k in range(1, len(xs) + 1)]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -56,11 +48,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Alert groups: {m['groups']} ({m['group_reduction_pct']:.1f}% fewer than alerts)")
         print(f"Possible incidents: {m['incidents']} ({m['incident_reduction_pct']:.1f}% fewer than alerts)")
         print("Bands: " + ", ".join(f"{b} {n}" for b, n in m["bands"].items()))
-        print(f"Network health: {m['health']}")
-        curve = saturation(conn, args.analysis_id)
-        if curve:
-            print("Saturation (scored incidents added worst first → health): "
-                  + ", ".join(f"{k}→{h}" for k, h in curve))
     finally:
         conn.close()
     return 0
