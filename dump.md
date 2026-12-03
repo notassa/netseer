@@ -9,6 +9,10 @@ How it works (see CLAUDE.md "dump.md: idea inbox"):
 ## Inbox
 
 ## Reviewed
+- [2026-12-03] Remove Network Health → conflicted with CONCEPTS A5.4/A5.6/A10; owner chose full removal; done (no P(N), health, gauge or saturation check; I1 now evidence only) → CONCEPTS glossary/A5.4/A5.6/A10, brief §6/§9/§10, WRITEUP §4, CLAUDE.md → 4e2ae92, 9d14e5f
+- [2026-12-03] "Incident" → "Case" → conflicted with CONCEPTS glossary ("possible incident"); owner chose a full rename; done in UI, URLs (/cases, old /incidents 404), schema (cases, case_groups, case_id, in-place migration), tests and docs; real DB migrated, data kept → CONCEPTS, brief, WRITEUP, RAD-PLAN → 9d14e5f
+- [2026-12-03] Settings tabs → one page of collapsible sections, Configuration first, all open → conflicted with brief §9 ("one tab per section"); done → CONCEPTS A10, brief §9 → 4e2ae92
+- [2026-12-03] Protocol above Traffic Volume (meant the Network page) → conflicted with CONCEPTS A10/brief §9; done → CONCEPTS A10, brief §9 → 4e2ae92
 - [2026-11-24] Device hostname/services missing → new (code missed Suricata 8 `mdns` events; CONCEPTS A3 already lists mDNS); done, small gain (live 7: names 1 → 2, services 3 → 4) → CONCEPTS A3, brief §6 → 8423f71
 - [2026-11-24] Remove Ingress-Egress from Traffic Volume → conflicts with CONCEPTS A10 Home; owner approved, done → CONCEPTS A10, brief §9 → 8423f71
 - [2026-11-24] Devices Data (volume) column + Protocol/App protocol pies in the device pop-up → new, new table `proto_stats` (owner approved); unit follows Data Representation → CONCEPTS A10, brief §5/§6/§9 → 8423f71
