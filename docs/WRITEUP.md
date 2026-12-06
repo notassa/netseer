@@ -301,10 +301,10 @@ Updated after every change that moves a number. How each step was checked: `docs
 | Alert groups | 1,004 ("big": 25.6% fewer than alerts) |
 | Cases | 209 (Critical 6, High 19, Medium 84, Low 93, Note 7); largest case 17% of alerts ("big", rules of change request 4) |
 | Reduction % | 84.5% (alerts → cases, "big"; 96.7% before the stricter R2/R3/R4, which had merged unrelated alerts) |
-| Processing time | ACP 3–6: 0.15 s for 1,349 alerts; whole analysis 137 s for 7,629 MB (55.8 MB/s) ("big") |
+| Processing time | ACP 3–6: 0.15 s for 1,349 alerts; whole analysis 137 s for 7,629 MB (55.8 MB/s) ("big"). `sys_metrics run` on a DB copy (2026-12-06, "unsw" = same 4 pcaps, LAN adoption kept): 171.4 s (44.5 MB/s), CPU mean 25.6% / peak 86.5% (6 cores), memory used peak 3,026 MB of 15.4 GB, largest child (Suricata) peak RSS 1,410 MB |
 | LLM seconds per explanation | 91 s mean (46–117 s, 5 cases, `llama3.2:3b`, CPU, 4 threads, ~2,300-token prompt) |
 | Verified explanations | 4 / 5 (the fifth flagged correctly: band mismatch; measured before C3 change request 2) |
-| Tests passed | 293 / 293 (2026-12-06) |
+| Tests passed | 302 / 302 (2026-12-06) |
 
 ---
 
@@ -376,4 +376,6 @@ curl -sSLo netseer/ai/kb/enterprise-attack.json https://raw.githubusercontent.co
 python -m netseer.cli build-kb                                   # AI knowledge base (rules + ATT&CK + playbooks)
 python -m netseer.cli pregen <id> --top 5                       # pre-generate AI explanations for a demo
 python -m netseer.eval.acp_metrics <id> --rerun                 # Table 4.13 numbers
+python -m netseer.eval.sys_metrics latency                     # Table 4.13: LLM seconds per explanation (read-only)
+python -m netseer.eval.sys_metrics run <id> --workdir <scratch> # Table 4.13: time, MB/s, CPU, RAM on a DB copy
 ```

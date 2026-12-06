@@ -9,6 +9,7 @@ How it works (see CLAUDE.md "dump.md: idea inbox"):
 ## Inbox
 
 ## Reviewed
+- [2026-12-06] Review RAD-PLAN for unbuilt work → new; remaining work is cutover (deploy, retention, hardening, evaluation, screenshots, demo feedback); owner chose 1 (stale WRITEUP) + 2 (sys_metrics) → 6368e9b, this commit
 - [2026-12-03] Remove analysis dropdown from the top bar → conflicts with CONCEPTS A10 (header selector scopes every page); owner: skip → no change
 - [2026-12-03] Detect randomized MAC → already done (oui.py locally administered bit, vendor "Private (randomised) MAC"); owner wanted it in Type: "Randomized MAC" note in the Type cell and pop-up, type unchanged (A14 weights kept) → CONCEPTS A10, brief §9 → b85841b
 - [2026-12-03] Settings sections closed by default → conflicted with CONCEPTS A10 ("all open"); done, `#tab-<name>` still opens its section → CONCEPTS A10, brief §9 → b85841b
