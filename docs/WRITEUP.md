@@ -304,7 +304,7 @@ Updated after every change that moves a number. How each step was checked: `docs
 | Processing time | ACP 3–6: 0.15 s for 1,349 alerts; whole analysis 137 s for 7,629 MB (55.8 MB/s) ("big") |
 | LLM seconds per explanation | 91 s mean (46–117 s, 5 cases, `llama3.2:3b`, CPU, 4 threads, ~2,300-token prompt) |
 | Verified explanations | 4 / 5 (the fifth flagged correctly: band mismatch; measured before C3 change request 2) |
-| Tests passed | 213 / 213 (2026-11-18) |
+| Tests passed | 293 / 293 (2026-12-06) |
 
 ---
 
@@ -327,7 +327,7 @@ Updated after every change that moves a number. How each step was checked: `docs
 7. **Inside-LAN rules trade noise for coverage.** With them on, LAN policy traffic (file sharing, chat) raises
    many alerts; with them off, an attacker inside the LAN is seen only through the port-scan check and the rules
    that do not depend on direction.
-8. **Real-time mode (C4)** is not built yet.
+8. **Real-time mode (C4)** needs the switch mirror port and promiscuous mode; alerts arrive one interval late (measured 11.0–29.5 s, median 17.0 s, at a 30 s interval).
 
 **Likely examiner questions:**
 
