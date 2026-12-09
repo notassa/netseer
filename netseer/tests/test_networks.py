@@ -53,6 +53,8 @@ def test_broadcast_prefix():
     assert str(networks.broadcast_prefix("10.1.255.255")) == "10.1.0.0/16"
     assert str(networks.broadcast_prefix("192.168.1.127")) == "192.168.1.0/25"
     assert networks.broadcast_prefix("192.168.1.7") is None          # /29 and smaller: too weak
+    for special in ("255.255.255.255", "239.255.255.255", "127.0.255.255", "169.254.255.255", "240.0.0.255"):
+        assert networks.broadcast_prefix(special) is None, special
 
 
 def by_prefix(nets):

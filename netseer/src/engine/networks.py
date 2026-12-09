@@ -59,10 +59,12 @@ def broadcast_prefix(ip: str) -> ipaddress.IPv4Network | None:
     """First prefix in BROADCAST_PREFIXES for which `ip` is the broadcast address (all host bits 1).
 
     The host bits of x.x.1.255 are also all 1 for a /23, so the address alone is ambiguous; the common masks are
-    tried in order (/16 for x.x.255.255, then /24, /25, /26).
+    tried in order (/16 for x.x.255.255, then /24, /25, /26). Special addresses (limited broadcast 255.255.255.255,
+    multicast, reserved, loopback, link-local, unspecified) never mark a network.
     """
     addr = _v4(ip)
-    if addr is None:
+    if addr is None or addr.is_multicast or addr.is_reserved or addr.is_loopback or addr.is_link_local \
+            or addr.is_unspecified:
         return None
     for p in BROADCAST_PREFIXES:
         mask = (1 << (32 - p)) - 1

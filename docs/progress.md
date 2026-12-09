@@ -4,6 +4,7 @@ Last updated: 2026-12-09
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/RAD-PLAN.md` (Build record, decisions to confirm), `docs/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-09] Stop 255.255.255.255 and other special addresses creating a network (phantom 255.255.0.0/16); add fc00::/7 to default LAN CIDRs; WRITEUP §9 EXTERNAL_NET and single-zone notes
 - [2026-12-09] Add device software profile (`devices.profile_json`: UA, JA3/JA4, SSH software, TLS cert) in the device pop-up; JA3/JA4 on in netseer.yaml
 - [2026-12-06] Add eval/sys_metrics.py (LLM latency read-only; timed re-analysis with CPU/RAM on a DB copy); "unsw" 7,629 MB in 171.4 s
 - [2026-12-06] WRITEUP §8 tests 293/293; §9 limit 8 no longer says real-time is unbuilt (live alert delay 11.0–29.5 s)

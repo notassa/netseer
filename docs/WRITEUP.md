@@ -328,6 +328,8 @@ Updated after every change that moves a number. How each step was checked: `docs
    many alerts; with them off, an attacker inside the LAN is seen only through the port-scan check and the rules
    that do not depend on direction.
 8. **Real-time mode (C4)** needs the switch mirror port and promiscuous mode; alerts arrive one interval late (measured 11.0–29.5 s, median 17.0 s, at a 30 s interval).
+9. **One zone only.** The LAN CIDRs are a flat internal list (subnets and VLANs, no DMZ or multi-tier zones as in
+   Zeek's `local_zones`). This fits a small home or office network.
 
 **Likely examiner questions:**
 
@@ -340,6 +342,8 @@ Updated after every change that moves a number. How each step was checked: `docs
 | What if threat intelligence is off? | L5 is left out of the mean and the other factors decide; this is the default |
 | How is a case traced back? | Case → alert groups → raw alert IDs → original eve.json record (drawer) |
 | Why did the reduction % fall? | The earlier figure came partly from merging unrelated alerts. 85% is after fixing that |
+| Why EXTERNAL_NET = any, not !$HOME_NET? | NetSeer targets small LANs where the attacker is often inside. With `!$HOME_NET` the "realnetwork" nmap scan from 192.168.100.139 raised no ET SCAN alert; Security Onion also uses `any` for lateral movement. Cost: about 65,000 extra LAN policy alerts on UNSW-NB15, so the Settings toggle turns it off for testbed captures |
+| How are internal and external decided? | Same model as Suricata HOME_NET / Zeek `local_nets` / Elastic network direction: the LAN CIDRs (RFC1918 + IPv6 ULA by default, the NIC subnet in live mode, adopted networks offline) are internal; special addresses (broadcast, multicast, loopback, link-local, reserved) are neither devices nor external sources; direction is int→int, int→ext, ext→int or ext→ext |
 | Privacy? | Everything stays on the LAN box unless the admin adds an external key |
 
 ---

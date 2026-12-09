@@ -264,7 +264,7 @@ Stored in the `settings` table, with defaults from `config/netseer.toml`:
 | Correlation window | 30 min |
 | Live processing interval | 30 s |
 | Risk decay half-life | 0.125 days (3 h, demo); 7 days for production; Settings accepts 0.01–365 |
-| LAN CIDRs | RFC1918. A **live** session uses its LAN adapter's subnet automatically unless the admin changed this list; offline captures use this list (and may adopt looks-local networks, A17) |
+| LAN CIDRs | RFC1918 + IPv6 ULA `fc00::/7` (no CGNAT 100.64.0.0/10: Tailscale uses it; no `fe80::/10`: every IPv6 host has one, so devices would double). A **live** session uses its LAN adapter's subnet automatically unless the admin changed this list; offline captures use this list (and may adopt looks-local networks, A17) |
 | Detect attacks from inside the LAN | on (EXTERNAL_NET = any, A3); applies to the next analysis or Re-analyse |
 | Ignore NetSeer and Tailscale alerts | off; development only, live sessions (A3); applies to new live events or Reprocess, and shows a "Dev filter on" badge |
 | Max pcap upload size | 2048 MB **per file** (any number of files; an upload is refused if free disk < 2.5 × its size) |
@@ -296,7 +296,7 @@ The captures are checked so that gaps in the evidence are visible next to the re
 ### A17. Network discovery and network map (Devices page)
 **Probable subnets and VLANs.** Each network found is stored in `analysis_info` (`kind = 'network'`) with its evidence and a confidence:
 1. **Certain:** 802.1Q VLAN IDs on events (eve `vlan`); a DHCP `subnet_mask` with `routers`.
-2. **Strong:** a directed broadcast (an internal destination whose host bits are all 1 for a /16–/30 prefix); the gateway MAC, meaning the destination MAC of internal→external traffic, whose internal IP is the gateway; an IPv6 **router advertisement** (ICMPv6 type 134) whose source MAC is an IPv4 device: that device is the gateway and the fe80:: source its IPv6 gateway.
+2. **Strong:** a directed broadcast (an internal destination whose host bits are all 1 for a /16–/30 prefix; special addresses such as 255.255.255.255, multicast, reserved 240/4, loopback and link-local never mark a network); the gateway MAC, meaning the destination MAC of internal→external traffic, whose internal IP is the gateway; an IPv6 **router advertisement** (ICMPv6 type 134) whose source MAC is an IPv4 device: that device is the gateway and the fe80:: source its IPv6 gateway.
 3. **Probable:** **ARP**: an address that 3 or more internal hosts ask for ("who has") is the gateway of its /24 (.1 or .254 first, then most askers); Suricata's ARP log is on for this. Then the remaining internal hosts grouped by /24. Adjacent /24s that share a gateway MAC or DHCP mask are merged into the covering prefix.
 4. **Looks local, outside the LAN CIDRs:** external /24s with DHCP or broadcast traffic, or with 3 or more hosts offering services to others. These are shown with a hint to add them to the LAN CIDRs (Settings).
    **Auto-adopt:** when the networks outside the LAN CIDRs whose hosts talk among outside networks (looks local, even if DHCP or VLAN evidence also marks them) hold more hosts than the analysis's internal devices (a testbed on public addresses such as UNSW-NB15), NetSeer adopts them as that analysis's LAN (stored per analysis, key `lan_cidrs:<id>`), logs `lan_adopted` and runs the analysis once more with the wider HOME_NET. Adoption happens at most once per analysis; the global LAN CIDRs do not change.
