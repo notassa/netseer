@@ -107,6 +107,57 @@ def test_packet_stats_split_by_direction(tmp_path):
     assert (t["ei_packets"], t["ei_bytes"]) == (2, 200)
 
 
+def test_device_software_profile(tmp_path):
+    path = tmp_path / "p.db"
+    db.init_db(path)
+    conn = db.connect(path)
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 't', 'offline', 'processing', 'x')")
+    eve = tmp_path / "eve.json"
+    events = [
+        {"event_type": "http", "src_ip": "192.168.1.5", "dest_ip": "8.8.8.8", "proto": "TCP", "dest_port": 80,
+         "timestamp": "2026-10-21T10:00:00.0+0000",
+         "http": {"hostname": "example.com", "http_user_agent": "curl/8.5"}},
+        {"event_type": "tls", "src_ip": "192.168.1.5", "dest_ip": "192.168.1.9", "proto": "TCP", "dest_port": 443,
+         "timestamp": "2026-10-21T10:00:01.0+0000",
+         "tls": {"ja3": {"hash": "aaa", "string": "x"}, "ja4": "t13d_x_y",
+                 "subject": "CN=nas", "issuerdn": "CN=nas"}},
+        {"event_type": "ssh", "src_ip": "192.168.1.5", "dest_ip": "192.168.1.9", "proto": "TCP", "dest_port": 22,
+         "timestamp": "2026-10-21T10:00:02.0+0000",
+         "ssh": {"client": {"software_version": "OpenSSH_9.6"}, "server": {"software_version": "dropbear"}}},
+        # a flow makes the server (which only ever appears as dest) an active device
+        {"event_type": "flow", "src_ip": "192.168.1.5", "dest_ip": "192.168.1.9", "proto": "TCP", "dest_port": 443,
+         "flow": {"start": "2026-10-21T10:00:03.0+0000", "pkts_toserver": 3, "pkts_toclient": 2,
+                  "bytes_toserver": 300, "bytes_toclient": 200}},
+        # a flow-only host has no software profile
+        {"event_type": "flow", "src_ip": "192.168.1.7", "dest_ip": "8.8.8.8", "proto": "UDP", "dest_port": 53,
+         "flow": {"start": "2026-10-21T10:00:04.0+0000", "pkts_toserver": 1, "pkts_toclient": 1,
+                  "bytes_toserver": 70, "bytes_toclient": 90}},
+    ]
+    events += [
+        {"event_type": "http", "src_ip": "192.168.1.5", "dest_ip": "8.8.8.8", "proto": "TCP", "dest_port": 80,
+         "timestamp": "2026-10-21T10:00:10.0+0000", "http": {"http_user_agent": f"ua{i}"}}
+        for i in range(7)
+    ]
+    eve.write_text("\n".join(map(json.dumps, events)))
+    logger.process_eve_file(conn, 1, eve, setting_defaults()["lan_cidrs"], OUI, CLASSIFICATION)
+    devices = {r["ip"]: r for r in conn.execute("SELECT * FROM devices")}
+    client = json.loads(devices["192.168.1.5"]["profile_json"])
+    assert client["ja3"] == ["aaa"]
+    assert client["ja4"] == ["t13d_x_y"]
+    assert client["ssh_client"] == ["OpenSSH_9.6"]
+    assert len(client["user_agents"]) == 5                # capped at PROFILE_MAX
+    assert "tls_subject" not in client
+    server = json.loads(devices["192.168.1.9"]["profile_json"])
+    assert server["tls_subject"] == ["CN=nas"]
+    assert server["tls_issuer"] == ["CN=nas"]
+    assert server["ssh_server"] == ["dropbear"]
+    assert devices["192.168.1.7"]["profile_json"] is None
+    # reprocessing merges the lists instead of duplicating them
+    logger.process_eve_file(conn, 1, eve, setting_defaults()["lan_cidrs"], OUI, CLASSIFICATION)
+    assert json.loads(conn.execute("SELECT profile_json FROM devices WHERE ip = '192.168.1.5'").fetchone()[0]) == client
+    assert json.loads(conn.execute("SELECT profile_json FROM devices WHERE ip = '192.168.1.9'").fetchone()[0]) == server
+
+
 def test_migration_adds_traffic_stats_and_keeps_packet_stats(tmp_path):
     path = tmp_path / "m.db"
     conn = db.connect(path)

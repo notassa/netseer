@@ -304,7 +304,7 @@ Updated after every change that moves a number. How each step was checked: `docs
 | Processing time | ACP 3–6: 0.15 s for 1,349 alerts; whole analysis 137 s for 7,629 MB (55.8 MB/s) ("big"). `sys_metrics run` on a DB copy (2026-12-06, "unsw" = same 4 pcaps, LAN adoption kept): 171.4 s (44.5 MB/s), CPU mean 25.6% / peak 86.5% (6 cores), memory used peak 3,026 MB of 15.4 GB, largest child (Suricata) peak RSS 1,410 MB |
 | LLM seconds per explanation | 91 s mean (46–117 s, 5 cases, `llama3.2:3b`, CPU, 4 threads, ~2,300-token prompt) |
 | Verified explanations | 4 / 5 (the fifth flagged correctly: band mismatch; measured before C3 change request 2) |
-| Tests passed | 302 / 302 (2026-12-06) |
+| Tests passed | 303 / 303 (2026-12-09) |
 
 ---
 

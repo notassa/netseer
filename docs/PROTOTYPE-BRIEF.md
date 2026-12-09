@@ -97,7 +97,7 @@ analysis_files(analysis_id, filename, sha256, size)
 alerts(id PK, analysis_id, ts, flow_id, src_ip, src_port, dest_ip, dest_port, proto, app_proto,
        sid, signature, category, classtype, priority, sig_severity, mitre_tactic, mitre_technique,
        direction, raw_json)
-devices(id PK, analysis_id, ip, mac, vendor, hostname, services_json, first_seen, last_seen,
+devices(id PK, analysis_id, ip, mac, vendor, hostname, services_json, profile_json, first_seen, last_seen,
         type DEFAULT 'unknown', criticality REAL DEFAULT 5, risk REAL DEFAULT 0, attributed INTEGER DEFAULT 0)
 alert_groups(id PK, analysis_id, src_ip, dest_ip, sid, signature, classtype, proto, dest_port,
              first_seen, last_seen, count, max_priority, rep_alert_id, alert_ids_json)
@@ -136,6 +136,7 @@ Index every `analysis_id` column. All pages read through `analysis_id`.
      - `vendor` from the OUI in `/usr/share/ieee-data/oui.csv`
      - `hostname` from `dhcp.hostname`, else from `mdns` responses (A/AAAA/SRV names; UUID/hex privacy names skipped)
      - `services` from flows where the device is the destination, plus mDNS SRV ports (advertised services)
+     - `profile_json` (software profile, CONCEPTS A3): `{"user_agents", "ja3", "ja4", "ssh_client", "ssh_server", "tls_subject", "tls_issuer"}`, lists of at most 5 distinct values; client fields from the event's `src_ip`, server fields from its `dest_ip`; shown in the Devices pop-up
    - `flow` → `packet_stats` per minute (total) and `traffic_stats` per 5 s (by packet direction), and `proto_stats` (flows/packets/bytes per transport and app protocol, per internal device and for the whole network).
    - Missing values stay NULL and display as **unknown**.
    - Then network discovery (A17). If the looks-local networks hold more hosts than the devices, store them as the analysis's LAN (`settings` key `lan_cidrs:<id>`), clear the results and run Suricata + logger once more (HOME_NET and directions use the analysis's LAN everywhere).
@@ -235,7 +236,7 @@ MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Mediu
 |---|---|---|
 | Setup / Login | First launch: "Create administrator". Otherwise username + password, lockout message | C1 |
 | Network | **Traffic Source** card (Session: New session + Session Name / Add to / Network Adapter); one-file upload into a session + job progress; analyses list in the right half (Name, Mode, Status, Alerts, Created), row click opens a pop-up (open, rename, files, **Info** capture checks (A16), re-analyse or live Reprocess, admin note, delete as admin); live NIC picker, state badge and stall message, Start/Stop; Protocol + App protocol pies of the selected analysis below (`GET /api/analyses/{id}/protocols?ip=`), then the Traffic Volume chart (shared with Home) | C1 / C4 |
-| Devices | Table (IP, MAC, vendor, hostname, services, Data volume, type (+ "Randomized MAC" note, `oui.is_randomised`), risk %), type dropdown (re-scores); row pop-up (details, data volume, type, risk, Protocol + App protocol pies, cases of the device, alert/case links); attribution modal after offline analysis and for new live devices; **External sources** table; **Networks** (probable subnets/VLANs) and a movable, zoomable tree **network map** (A17; outside sources hidden until Internet is clicked, curved links); long service lists fold behind "+N more" | C1–C2 |
+| Devices | Table (IP, MAC, vendor, hostname, services, Data volume, type (+ "Randomized MAC" note, `oui.is_randomised`), risk %), type dropdown (re-scores); row pop-up (details, software profile (UA, JA3/JA4, SSH, TLS cert; only fields seen), data volume, type, risk, Protocol + App protocol pies, cases of the device, alert/case links); attribution modal after offline analysis and for new live devices; **External sources** table; **Networks** (probable subnets/VLANs) and a movable, zoomable tree **network map** (A17; outside sources hidden until Internet is clicked, curved links); long service lists fold behind "+N more" | C1–C2 |
 | Alerts | Packets and alerts per *x* minutes line charts (gear pop-up: 1–1000 s/min/h, whole minutes), **"Detected Alert Classes"** scrollable horizontal bar chart, filterable table (Alert ID, Time, Source:port, Destination:port, Proto, Class, Severity High…Info; filters: search, IP/prefix/CIDR, SID, port, UTC time range, severity, direction, proto and class ticks, removable chips), row click opens a pop-up with structured details and the raw eve.json + Copy | C1 |
 | Cases | Table: Case ID, band chip, score, title, rule, hosts, span, count. Detail: group timeline (Gantt of group spans, scrollable, steps of 1/5/10/20/40/60 min), **factor breakdown table** (factor, value, why, evidence), raw alerts, "Explain with AI" | C2 |
 | Home | Analysis status card (with total traffic) on top, then Traffic Volume (stacked Total only; gear pop-up bin 1–1000 s/min/h, rounded up to 5 s, max 1000 h; also on Network), devices at risk, top 5 cases | C2 |

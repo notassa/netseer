@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS devices (
     vendor         TEXT,
     hostname       TEXT,
     services_json  TEXT,
+    profile_json   TEXT,
     first_seen     TEXT,
     last_seen      TEXT,
     type           TEXT NOT NULL DEFAULT 'unknown',

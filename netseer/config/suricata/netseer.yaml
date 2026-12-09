@@ -966,8 +966,8 @@ app-layer:
 
       # Generate JA3/JA4 fingerprints from client hello. If not specified it
       # will be disabled by default, but enabled if rules require it.
-      #ja3-fingerprints: auto
-      #ja4-fingerprints: auto
+      ja3-fingerprints: yes   # NetSeer: device software profile (CONCEPTS A3)
+      ja4-fingerprints: yes
 
       # What to do when the encrypted communications start:
       # - track-only: keep tracking TLS session, check for protocol anomalies,

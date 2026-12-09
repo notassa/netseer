@@ -28,6 +28,7 @@ SCAN_PROBE_PKTS = 3            # a TCP flow with at most this many packets to th
 TAILSCALE_PORT = 41641         # Tailscale's default WireGuard UDP port
 SCAN_SID = 9000001
 TRAFFIC_BUCKET_S = 5           # traffic_stats bucket width in seconds
+PROFILE_MAX = 5                # max distinct values kept per software-profile field
 
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 
@@ -154,11 +155,20 @@ class _Host:
     active: bool = False                     # sent traffic, or answered a flow
     macs: Counter = field(default_factory=Counter)
     services: set[tuple[int, str, str | None]] = field(default_factory=set)
+    profile: dict[str, set[str]] = field(default_factory=dict)
 
     def seen(self, ts: str | None) -> None:
         if ts:
             self.first_seen = min(self.first_seen or ts, ts)
             self.last_seen = max(self.last_seen or ts, ts)
+
+    def add(self, key: str, value: Any) -> None:
+        """Record one distinct profile value, capped at PROFILE_MAX per key."""
+        if not isinstance(value, str) or not value:
+            return
+        values = self.profile.setdefault(key, set())
+        if len(values) < PROFILE_MAX:
+            values.add(value)
 
 
 @dataclass
@@ -273,6 +283,7 @@ class EveLogger:
         else:
             times = [ts]
         self._track_hosts(event, times)
+        self._profile(event, etype)
         self._track_externals(event, etype, times)
         self.evidence.observe(event, etype, self._internal, times)
         if etype == "alert":
@@ -321,6 +332,28 @@ class EveLogger:
             for mac in macs:
                 if is_unicast(mac):
                     host.macs[mac.lower()] += 1
+
+    def _profile(self, event: dict[str, Any], etype: str | None) -> None:
+        """Accumulate the software profile fields an http/tls/ssh event carries about its hosts."""
+        client = self._host(event.get("src_ip"))
+        server = self._host(event.get("dest_ip"))
+        if etype == "http":
+            if client is not None:
+                client.add("user_agents", (event.get("http") or {}).get("http_user_agent"))
+        elif etype == "tls":
+            tls = event.get("tls") or {}
+            if client is not None:
+                client.add("ja3", (tls.get("ja3") or {}).get("hash"))
+                client.add("ja4", tls.get("ja4"))
+            if server is not None:
+                server.add("tls_subject", tls.get("subject"))
+                server.add("tls_issuer", tls.get("issuerdn"))
+        elif etype == "ssh":
+            ssh = event.get("ssh") or {}
+            if client is not None:
+                client.add("ssh_client", (ssh.get("client") or {}).get("software_version"))
+            if server is not None:
+                server.add("ssh_server", (ssh.get("server") or {}).get("software_version"))
 
     def _track_externals(self, event: dict[str, Any], etype: str | None, times: list[str | None]) -> None:
         src, dest = event.get("src_ip"), event.get("dest_ip")
@@ -560,21 +593,25 @@ class EveLogger:
 
     def _upsert_device(self, conn: sqlite3.Connection, ip: str, host: _Host, mac: str | None) -> None:
         existing = conn.execute(
-            "SELECT services_json FROM devices WHERE analysis_id = ? AND ip = ?", (self.analysis_id, ip)
+            "SELECT services_json, profile_json FROM devices WHERE analysis_id = ? AND ip = ?", (self.analysis_id, ip)
         ).fetchone()
         services = {(s["port"], s["proto"], s["app"]) for s in json.loads(existing[0] or "[]")} if existing else set()
         services |= host.services
         services_json = json.dumps([{"port": p, "proto": pr, "app": a} for p, pr, a in sorted(services, key=lambda s: (s[0], s[1]))])
+        profile: dict[str, set[str]] = {k: set(v) for k, v in json.loads(existing[1] or "{}").items()} if existing else {}
+        for key, values in host.profile.items():
+            profile.setdefault(key, set()).update(values)
+        profile_json = json.dumps({k: sorted(v)[:PROFILE_MAX] for k, v in sorted(profile.items())}) if profile else None
         conn.execute(
-            "INSERT INTO devices(analysis_id, ip, mac, vendor, hostname, services_json, first_seen, last_seen) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+            "INSERT INTO devices(analysis_id, ip, mac, vendor, hostname, services_json, profile_json, first_seen, last_seen) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(analysis_id, ip) DO UPDATE SET mac = COALESCE(excluded.mac, mac), "
             "vendor = COALESCE(excluded.vendor, vendor), hostname = COALESCE(excluded.hostname, hostname), "
-            "services_json = excluded.services_json, "
+            "services_json = excluded.services_json, profile_json = excluded.profile_json, "
             "first_seen = MIN(COALESCE(first_seen, excluded.first_seen), COALESCE(excluded.first_seen, first_seen)), "
             "last_seen = MAX(COALESCE(last_seen, excluded.last_seen), COALESCE(excluded.last_seen, last_seen))",
             (self.analysis_id, ip, mac, vendor_for(mac, self.oui_csv), self._hostname_for(ip, mac),
-             services_json, host.first_seen, host.last_seen),
+             services_json, profile_json, host.first_seen, host.last_seen),
         )
 
 

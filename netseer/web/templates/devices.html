@@ -178,6 +178,10 @@
       <tr><th>Vendor</th><td>{{ unk(d.vendor) }}</td></tr>
       <tr><th>Hostname</th><td>{{ unk(d.hostname) }}</td></tr>
       <tr><th>Services</th><td>{{ services(d.services) }}</td></tr>
+      {% for label, key in [("User agents", "user_agents"), ("JA3", "ja3"), ("JA4", "ja4"), ("SSH client", "ssh_client"), ("SSH server", "ssh_server"), ("TLS certificate", "tls_subject"), ("TLS issuer", "tls_issuer")] %}
+      {% set vals = d.profile.get(key) or [] %}
+      {% if vals %}<tr><th>{{ label }}</th><td style="word-break: break-all">{% for v in vals %}{{ v }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>{% endif %}
+      {% endfor %}
       <tr><th>Data</th><td>{{ d.volume or "—" }}</td></tr>
       <tr><th>Type</th><td>
         {% if user.role == "admin" %}

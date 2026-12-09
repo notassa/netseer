@@ -35,7 +35,8 @@ def init_db(db_path: str | Path) -> None:
         conn.close()
 
 
-ADDED_COLUMNS = [("audit_log", "ip"), ("audit_log", "mac"), ("sessions", "expires_at"), ("analyses", "note")]
+ADDED_COLUMNS = [("audit_log", "ip"), ("audit_log", "mac"), ("sessions", "expires_at"), ("analyses", "note"),
+                 ("devices", "profile_json")]
 
 
 def _migrate(conn: sqlite3.Connection) -> None:

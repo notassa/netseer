@@ -58,6 +58,7 @@ def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
             d = dict(r)
             d["randomised"] = is_randomised(r["mac"])
             d["services"] = json.loads(r["services_json"] or "[]")
+            d["profile"] = json.loads(r["profile_json"] or "{}")
             d["risk_label"] = bands.get(r["ip"], "Low")
             if r["ip"] in vol:
                 b, p = vol[r["ip"]]
