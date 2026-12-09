@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import os
 import re
 import shutil
@@ -475,3 +476,23 @@ def test_deleting_a_file_clears_results_and_the_last_file_deletes_the_session(cl
     assert conn.execute("SELECT COUNT(*) FROM analyses").fetchone()[0] == 0
     r = client.post(f"/network/analyses/{aid}/files/delete", data={"csrf_token": token, "filename": "../x"})
     assert r.status_code == 404
+
+
+def test_busy_analysis_warns_before_queuing_another(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(ingest, "run_offline", lambda *a: None)
+    admin(client)
+    aid1 = upload(client, [("a.pcap", pcapgen.demo_part_a(tmp_path / "a.pcap").read_bytes())], analyse=False)
+    aid2 = upload(client, [("b.pcap", pcapgen.demo_part_b(tmp_path / "b.pcap").read_bytes())], analyse=False)
+    conn = db.connect(client.app.state.db_path)
+    name1 = conn.execute("SELECT name FROM analyses WHERE id = ?", (aid1,)).fetchone()[0]
+
+    conn.execute("UPDATE analyses SET status = 'queued' WHERE id = ?", (aid1,))
+    conn.commit()
+    page = client.get("/network").text
+    assert 'id="busy-modal"' in page
+    assert f'"id": {aid1}' in page
+    assert json.dumps(name1) in page
+
+    conn.execute("UPDATE analyses SET status = 'pending' WHERE id = ?", (aid1,))
+    conn.commit()
+    assert "const busy = []" in client.get("/network").text

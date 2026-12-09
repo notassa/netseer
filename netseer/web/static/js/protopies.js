@@ -44,7 +44,12 @@ window.protoPies = function (container, analysisId, ip, dataUnit) {
       data: { labels: data.map(r => r.name),
               datasets: [{ data: data.map(r => r.value), backgroundColor: data.map(r => r.color) }] },
       options: { maintainAspectRatio: false,
-                 plugins: { legend: { position: "right" },
+                 plugins: { legend: { position: "right", labels: { generateLabels: chart =>
+                              Chart.overrides.pie.plugins.legend.labels.generateLabels(chart).map(item => {
+                                const v = data[item.index].value;
+                                item.text += ` (${total ? (v / total * 100).toFixed(1) : "0.0"}%)`;
+                                return item;
+                              }) } },
                             tooltip: { callbacks: { label: ctx => {
                               const pct = total ? (ctx.parsed / total * 100).toFixed(1) : "0.0";
                               return ` ${ctx.label}: ${fmt(ctx.parsed)} (${pct}%) · ${data[ctx.dataIndex].flows} flows`;

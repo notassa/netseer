@@ -1,5 +1,6 @@
 {% extends "layout.html" %}
 {% from "macros.html" import reset_sort, traffic_card %}
+{% set busy = rows | selectattr("status", "in", active_statuses) | rejectattr("status", "in", live_open_states) | list %}
 {% block title %}Network{% endblock %}
 {% block content %}
 <h1>Network</h1>
@@ -140,13 +141,13 @@
       {% endif %}
       {% if user.role == "admin" and a.status not in active_statuses %}
       {% if a.mode == "offline" %}
-      <form method="post" action="/network/analyses/{{ a.id }}/rerun" onsubmit="return confirm('Analyse all files of this session? Current results and device types for this analysis are replaced.')">
+      <form method="post" action="/network/analyses/{{ a.id }}/rerun" class="js-queue-check" data-id="{{ a.id }}" data-confirm="Analyse all files of this session? Current results and device types for this analysis are replaced.">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="btn small {{ 'primary' if a.status == 'pending' }}" type="submit">{{ 'Analyse' if a.status == 'pending' else 'Re-analyse' }}</button>
       </form>
       {% endif %}
       {% if a.mode == "live" and a.status in ("stopped", "failed") %}
-      <form method="post" action="/network/analyses/{{ a.id }}/reprocess" onsubmit="return confirm('Rebuild this session from its stored eve.json? Suricata does not run again, so no new detections appear. Alerts, cases and saved AI explanations are replaced. Device types are kept.')">
+      <form method="post" action="/network/analyses/{{ a.id }}/reprocess" class="js-queue-check" data-id="{{ a.id }}" data-confirm="Rebuild this session from its stored eve.json? Suricata does not run again, so no new detections appear. Alerts, cases and saved AI explanations are replaced. Device types are kept.">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="btn small" type="submit">Reprocess</button>
       </form>
@@ -189,6 +190,15 @@
   </div>
 </div>
 {% endfor %}
+<div class="modal-backdrop" id="busy-modal" role="dialog" aria-modal="true" aria-labelledby="busy-modal-text">
+  <div class="modal">
+    <p id="busy-modal-text" style="margin:0 0 1rem"></p>
+    <div class="row-actions">
+      <button class="btn small primary" type="button" id="busy-queue">Queue</button>
+      <button class="btn small" type="button" id="busy-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -382,6 +392,45 @@ document.querySelectorAll(".js-stop").forEach(btn => btn.addEventListener("click
       $("upload-btn").disabled = false;
     }
   });
+})();
+
+// Re-analyse/Reprocess queue guard: when another analysis is busy, ask before queuing this one.
+(function () {
+  const busy = [{% for b in busy %}{"id": {{ b.id | tojson }}, "name": {{ b.name | tojson }}}{% if not loop.last %}, {% endif %}{% endfor %}];
+  const modal = document.getElementById("busy-modal");
+  const text = document.getElementById("busy-modal-text");
+  let pending = null;
+
+  const open = (others, form) => {
+    pending = form;
+    text.textContent = others.map(b => b.name).join(", ") + " is already running. Queue this one to start after it finishes?";
+    modal.classList.add("open");
+    const cancel = document.getElementById("busy-cancel");
+    if (cancel) cancel.focus();
+  };
+  const close = () => { pending = null; modal.classList.remove("open"); };
+
+  document.querySelectorAll("form.js-queue-check").forEach(form => {
+    form.addEventListener("submit", e => {
+      if (form.dataset.queue) return;                     // already approved via the Queue button
+      if (!confirm(form.dataset.confirm)) { e.preventDefault(); return; }
+      const others = busy.filter(b => b.id !== Number(form.dataset.id));
+      if (!others.length) return;                          // nothing else busy: submit as today
+      e.preventDefault();
+      open(others, form);
+    });
+  });
+
+  document.getElementById("busy-queue").addEventListener("click", () => {
+    if (!pending) return;
+    const form = pending;
+    close();
+    form.dataset.queue = "1";
+    form.submit();
+  });
+  document.getElementById("busy-cancel").addEventListener("click", close);
+  modal.addEventListener("click", e => { if (e.target === modal) close(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && modal.classList.contains("open")) close(); });
 })();
 </script>
 {% endblock %}
