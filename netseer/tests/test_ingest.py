@@ -142,6 +142,22 @@ def test_failed_analysis_can_be_rerun(client, tmp_path, monkeypatch):
     assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'analysis_rerun'").fetchone()[0] == 1
 
 
+def test_failure_in_an_open_transaction_is_recorded(conn, tmp_path, monkeypatch):
+    """A step that fails mid-transaction must still leave the analysis 'failed' with an audit row, not 'processing'."""
+    data = pcapgen.demo_part_a(tmp_path / "a.pcap").read_bytes()
+    aid = ingest.create_offline_analysis(conn, tmp_path / "data", [("a.pcap", io.BytesIO(data))], 10**9)
+
+    def boom(c, *_):
+        c.execute("BEGIN")
+        c.execute("UPDATE analyses SET status = 'processing' WHERE id = ?", (aid,))
+        raise RuntimeError("boom")
+    monkeypatch.setattr(ingest, "_detect", boom)
+    ingest.run_offline(tmp_path / "i.db", tmp_path / "data", aid)
+    row = conn.execute("SELECT status, error FROM analyses WHERE id = ?", (aid,)).fetchone()
+    assert (row["status"], row["error"]) == ("failed", "boom")
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'analysis_failed'").fetchone()[0] == 1
+
+
 def test_delete_removes_rows_and_files(conn, tmp_path):
     data = pcapgen.demo_part_a(tmp_path / "a.pcap").read_bytes()
     aid = ingest.create_offline_analysis(conn, tmp_path / "data", [("a.pcap", io.BytesIO(data))], 10**9)

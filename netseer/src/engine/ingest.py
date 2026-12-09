@@ -414,6 +414,8 @@ def run_offline(db_path: Path, data_dir: Path, analysis_id: int) -> None:
     except Stopped:
         _clear_stopped(conn, data_dir, analysis_id)
     except Exception as exc:  # noqa: BLE001 - any failure is recorded on the analysis and shown in the UI
+        if conn.in_transaction:     # else the failure record joins the open transaction and close() discards it
+            conn.execute("ROLLBACK")
         _set_status(conn, analysis_id, "failed", error=str(exc)[:500], stopped_at=db.utcnow())
         db.audit(conn, None, "analysis_failed", f"analysis {analysis_id}: {exc}{_suricata_log_tail(data_dir, analysis_id)}"[:1000])
     finally:

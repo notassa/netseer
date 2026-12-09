@@ -529,6 +529,15 @@ class EveLogger:
         self._scan_alerts()
         self._flush_alerts(conn)
         conn.execute("BEGIN")
+        try:
+            self._write_rows(conn)
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")   # never leave it open: the caller's failure record would be rolled back with it
+            raise
+
+    def _write_rows(self, conn: sqlite3.Connection) -> None:
+        """Devices, statistics, external hosts, links, names and counters (inside finish's transaction)."""
         for ip, host in self._hosts.items():
             if not host.active:
                 continue
@@ -589,7 +598,6 @@ class EveLogger:
             "UPDATE analyses SET n_events = n_events + ?, n_alerts = n_alerts + ? WHERE id = ?",
             (self.n_events, self.n_alerts, self.analysis_id),
         )
-        conn.execute("COMMIT")
 
     def _upsert_device(self, conn: sqlite3.Connection, ip: str, host: _Host, mac: str | None) -> None:
         existing = conn.execute(

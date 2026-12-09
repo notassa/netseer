@@ -261,6 +261,21 @@ def test_failed_reprocess_keeps_device_types_for_the_retry(conn, tmp_path, monke
     assert conn.execute("SELECT 1 FROM settings WHERE key = 'reprocess_devices:2'").fetchone() is None
 
 
+def test_reprocess_failure_inside_finish_is_recorded(conn, tmp_path, monkeypatch):  # noqa: F811
+    """A failure inside EveLogger.finish's transaction must not swallow the 'failed' status and its audit row."""
+    from netseer.src.engine.logger import EveLogger
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'Live', 'live', 'stopped', 'x')")
+    eve = ingest.eve_dir(tmp_path, 2) / "eve.json"
+    eve.parent.mkdir(parents=True, exist_ok=True)
+    eve.write_text(eve_line(1) + _flow_line())
+    live.begin_reprocess(conn, tmp_path, 2)
+    monkeypatch.setattr(EveLogger, "_upsert_device", lambda *_: (_ for _ in ()).throw(RuntimeError("boom")))
+    live.run_reprocess(tmp_path / "t.db", tmp_path, 2)
+    row = conn.execute("SELECT status, error FROM analyses WHERE id = 2").fetchone()
+    assert (row["status"], row["error"]) == ("failed", "boom")
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'analysis_failed'").fetchone()[0] == 1
+
+
 def test_reprocess_refuses_open_session_or_missing_eve(conn, tmp_path):  # noqa: F811
     sid = conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) "
                        "VALUES (2, 'Live', 'live', 'running', 'x')").lastrowid

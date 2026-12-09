@@ -281,6 +281,8 @@ def start_monitor(db_path: Path, data_dir: Path) -> threading.Thread:
             try:
                 advance(conn, data_dir)
             except Exception as exc:  # noqa: BLE001 - keep monitoring; the failure is logged
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
                 db.audit(conn, None, "live_error", str(exc)[:500])
             finally:
                 conn.close()
@@ -347,6 +349,8 @@ def run_reprocess(db_path: Path, data_dir: Path, analysis_id: int) -> None:
         oui.online_vendors(conn, analysis_id)
         enrich_session(conn, analysis_id)
     except Exception as exc:  # noqa: BLE001 - any failure is recorded on the analysis and shown in the UI
+        if conn.in_transaction:     # else the failure record joins the open transaction and close() discards it
+            conn.execute("ROLLBACK")
         conn.execute("UPDATE analyses SET status = 'failed', error = ? WHERE id = ?", (str(exc)[:500], analysis_id))
         db.audit(conn, None, "analysis_failed", f"analysis {analysis_id}: {exc}")
     finally:
