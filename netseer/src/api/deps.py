@@ -205,8 +205,11 @@ def layout_context(request: Request, conn: sqlite3.Connection, active: str) -> d
     if selected is not None and selected["mode"] == "live":      # live attribution banner (A13)
         new_devices = conn.execute("SELECT COUNT(*) FROM devices WHERE analysis_id = ? AND attributed = 0",
                                    (selected["id"],)).fetchone()[0]
+    live_refresh_s = (int(get_setting(conn, "live_interval_s"))
+                      if selected is not None and selected["mode"] == "live" and selected["status"] == "running"
+                      else None)
     return {"active": active, "analyses": analyses, "selected": selected, "live_new_devices": new_devices,
-            "dev_filter": get_setting(conn, "ignore_own_traffic")}
+            "live_refresh_s": live_refresh_s, "dev_filter": get_setting(conn, "ignore_own_traffic")}
 
 
 def order_by(params: dict[str, str], columns: dict[str, str], default: str) -> str:

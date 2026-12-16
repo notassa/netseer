@@ -62,6 +62,35 @@ async function getJSON(url) {
   setInterval(tick, 1000);
 })();
 
+// Live refresh: reload each interval while a live analysis runs; pause while the user is typing or a request is in flight.
+(function () {
+  const el = document.getElementById("live-refresh");
+  if (!el) return;
+  const interval = Number(el.dataset.interval) * 1000;
+  const template = el.innerHTML;
+  let deadline = Date.now() + interval;
+  let paused = false;
+  const busy = () => document.querySelector(".modal-backdrop.open")
+    || document.activeElement && document.activeElement.matches("input, select, textarea")
+    || window.getSelection().toString() !== ""
+    || document.querySelector("#ai-progress:not([hidden])")
+    || document.visibilityState === "hidden";
+  const tick = () => {
+    if (busy()) {
+      // Pause so the reload never interrupts the user mid-typing or mid-request.
+      if (!paused) { paused = true; el.textContent = "Update paused"; }
+      return;
+    }
+    if (paused) { paused = false; el.innerHTML = template; deadline = Date.now() + interval; }
+    const left = document.getElementById("live-refresh-left");
+    const secs = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+    left.textContent = secs;
+    if (secs === 0) location.reload();
+  };
+  tick();
+  setInterval(tick, 1000);
+})();
+
 // Sortable tables: click a column head (th[data-key]) to sort, again to reverse; "Reset order" restores.
 // Client mode sorts the rows in place (cell data-sort value, else text; digit runs compare as numbers, so IPs
 // sort naturally). Server mode (data-server-sort, paginated tables) reloads with ?sort=&dir=.

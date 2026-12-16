@@ -33,3 +33,18 @@ def test_severity_chip_macro():
 def test_static_files_are_revalidated(analysed):
     client, _ = analysed
     assert client.get("/static/js/app.js").headers["cache-control"] == "no-cache"
+
+
+def test_live_refresh_shown_only_for_running_live(analysed):
+    client, conn = analysed
+    page = client.get("/alerts").text
+    assert 'id="live-refresh"' not in page
+
+    conn.execute("UPDATE analyses SET mode='live', status='running' WHERE id=1")
+    topbar = client.get("/alerts").text.split('<header class="topbar">', 1)[1].split("</header>", 1)[0]
+    assert 'id="live-refresh"' in topbar
+    assert 'data-interval="30"' in topbar
+
+    conn.execute("UPDATE analyses SET status='stopped' WHERE id=1")
+    page = client.get("/alerts").text
+    assert 'id="live-refresh"' not in page
