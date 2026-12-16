@@ -9,6 +9,7 @@ import ipaddress
 import json
 import re
 import sqlite3
+import subprocess
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -29,6 +30,7 @@ TAILSCALE_PORT = 41641         # Tailscale's default WireGuard UDP port
 SCAN_SID = 9000001
 TRAFFIC_BUCKET_S = 5           # traffic_stats bucket width in seconds
 PROFILE_MAX = 5                # max distinct values kept per software-profile field
+OWN_HOSTNAME = "NetSeer"       # the machine's own device name in every analysis
 
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 
@@ -213,6 +215,30 @@ def canonical_ip(ip: str | None) -> str | None:
         return None
 
 
+def own_identity() -> tuple[frozenset[str], frozenset[str]]:
+    """NetSeer's own (IPs, MACs) from `ip -j addr`, for naming the machine in every analysis."""
+    try:
+        out = subprocess.run(["ip", "-j", "addr"], capture_output=True, text=True)
+        interfaces = json.loads(out.stdout or "[]")
+    except (OSError, ValueError):
+        return (frozenset(), frozenset())
+    ips: set[str] = set()
+    macs: set[str] = set()
+    for iface in interfaces:
+        if iface.get("ifname") == "lo":
+            continue
+        for addr in iface.get("addr_info") or []:
+            if addr.get("scope") == "link":
+                continue
+            ip = canonical_ip(addr.get("local"))
+            if ip:
+                ips.add(ip)
+        mac = (iface.get("address") or "").lower()
+        if mac and mac != "00:00:00:00:00:00":
+            macs.add(mac)
+    return (frozenset(ips), frozenset(macs))
+
+
 def is_own_traffic(event: dict[str, Any], own_ips: frozenset[str]) -> bool:
     """True for an alert on a flow this machine started, or on Tailscale UDP to or from it."""
     if not own_ips:
@@ -242,6 +268,7 @@ class EveLogger:
     n_bad_lines: int = 0
     n_ignored: int = 0
     own_ips: frozenset[str] = frozenset()
+    own_host: tuple[frozenset[str], frozenset[str]] = (frozenset(), frozenset())  # NetSeer's own (IPs, MACs), always applied; unlike own_ips it does not depend on the ignore_own_traffic setting
     _alerts: list[tuple] = field(default_factory=list)
     _hosts: dict[str, _Host] = field(default_factory=dict)
     _mac_hostname: dict[str, str] = field(default_factory=dict)
@@ -499,6 +526,9 @@ class EveLogger:
         self._alerts.clear()
 
     def _hostname_for(self, ip: str, mac: str | None) -> str | None:
+        # A known MAC decides, so another capture reusing NetSeer's IP is not named; IP only without a MAC (SLL).
+        if (mac.lower() in self.own_host[1]) if mac else (canonical_ip(ip) in self.own_host[0]):
+            return OWN_HOSTNAME
         if mac and mac in self._mac_hostname:
             return self._mac_hostname[mac]
         for dhcp_mac, dhcp_ip in self._mac_ip.items():
@@ -626,13 +656,14 @@ class EveLogger:
 def process_eve_file(conn: sqlite3.Connection, analysis_id: int, eve_path: Path, lan_cidrs: Iterable[str],
                      oui_csv: str, classification_file: str,
                      on_progress: Callable[[float], None] | None = None,
-                     own_ips: frozenset[str] = frozenset()) -> EveLogger:
+                     own_ips: frozenset[str] = frozenset(),
+                     own_host: tuple[frozenset[str], frozenset[str]] = (frozenset(), frozenset())) -> EveLogger:
     """Run ACP 1–2 over a whole eve.json file (offline mode) and return the logger with its counters.
 
     `on_progress(fraction)` is called every PROGRESS_EVERY lines and once at the end.
     """
     log = EveLogger(analysis_id, parse_networks(lan_cidrs), oui_csv, load_classtypes(classification_file),
-                    own_ips=own_ips)
+                    own_ips=own_ips, own_host=own_host)
     total = Path(eve_path).stat().st_size or 1
     with open(eve_path, "rb") as fh:
         for n, raw in enumerate(fh, 1):

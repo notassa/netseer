@@ -134,7 +134,7 @@ Index every `analysis_id` column. All pages read through `analysis_id`.
    - Devices = every internal IP in any event:
      - `mac` from `ether`
      - `vendor` from the OUI in `/usr/share/ieee-data/oui.csv`
-     - `hostname` from `dhcp.hostname`, else from `mdns` responses (A/AAAA/SRV names; UUID/hex privacy names skipped)
+     - `hostname` **NetSeer** for this machine (`logger.own_identity()`, `ip -j addr`: a device whose MAC is one of its NIC MACs, or with no MAC (SLL) whose IP is one of its addresses), else from `dhcp.hostname`, else from `mdns` responses (A/AAAA/SRV names; UUID/hex privacy names skipped)
      - `services` from flows where the device is the destination, plus mDNS SRV ports (advertised services)
      - `profile_json` (software profile, CONCEPTS A3): `{"user_agents", "ja3", "ja4", "ssh_client", "ssh_server", "tls_subject", "tls_issuer"}`, lists of at most 5 distinct values; client fields from the event's `src_ip`, server fields from its `dest_ip`; shown in the Devices pop-up
    - `flow` → `packet_stats` per minute (total) and `traffic_stats` per 5 s (by packet direction), and `proto_stats` (flows/packets/bytes per transport and app protocol, per internal device and for the whole network).

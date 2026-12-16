@@ -24,7 +24,7 @@ from netseer.src.database import db
 from netseer.src.engine import oui, ti
 from netseer.src.engine.acp import rescore, run_acp
 from netseer.src.engine.capture_check import run_checks
-from netseer.src.engine.logger import process_eve_file
+from netseer.src.engine.logger import own_identity, process_eve_file
 from netseer.src.engine.networks import run_discovery, to_adopt
 from netseer.src.engine.oui import sll_macs, vendor_for
 
@@ -359,7 +359,7 @@ def _detect(conn: sqlite3.Connection, data_dir: Path, analysis_id: int, capture:
         _check_stop(analysis_id)
         set_progress(analysis_id, "processing", 100 * fraction)
     log = process_eve_file(conn, analysis_id, eve, lan, str(app_config("oui_csv")), classification_file(),
-                           on_progress=on_progress)
+                           on_progress=on_progress, own_host=own_identity())
     if macs := sll_macs(capture):        # Linux cooked capture: no Ethernet header, so no MACs in eve.json
         oui_csv = str(app_config("oui_csv"))
         conn.executemany("UPDATE devices SET mac = ?, vendor = ? WHERE analysis_id = ? AND ip = ? AND mac IS NULL",

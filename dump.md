@@ -9,9 +9,9 @@ How it works (see CLAUDE.md "dump.md: idea inbox"):
 ## Inbox
 - In live capture, add arp-scan and nmap to enable device discovery. Also add a time countdown at top bar for page auto update.
 - In network page, change Internal devices table to follow MAC address instead of IP. A router may have 2 IPs or subnets at same time.
-- in live capture, put netseer's device hostname immediately as "Netseer".
 
 ## Reviewed
+- [2026-12-16] Name NetSeer's own device "Netseer" in live capture → new; owner chose all analyses; `own_identity()` (`ip -j addr`), MAC decides when known, IP only for MAC-less (SLL) captures; stored analyses update on Re-analyse/Reprocess, running app needs a restart → CONCEPTS A3, brief §6 → this commit
 - [2026-12-16] Traffic Volume chart horizontal scroll, focus left → new; widens at 8 px per bin past the card, opens scrolled left, legend/axis title left-aligned, gear fixed; y-axis scrolls with the chart → CONCEPTS A10, brief §9 → this commit
 - [2026-12-09] Pie legends show % (Devices & Network) → new; one shared pie (protopies.js), legend now "name (x.x%)" like the tooltip → CONCEPTS A10, brief §9 → this commit
 - [2026-12-09] Warn on Re-analyse/Reprocess when a process is already running, Cancel or Queue → partly done: runs already queue one at a time (`_run_lock`); new pop-up names the busy analysis with Queue / Cancel (page state at load; stale state only gives a needless warning) → CONCEPTS A10, brief §9 → this commit

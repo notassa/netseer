@@ -452,3 +452,52 @@ def test_proto_stats(tmp_path):
     assert ("8.8.8.8", "proto", "UDP") not in rows
     ingest._clear_results(conn, 1)                       # re-analysis clears the new table too
     assert conn.execute("SELECT COUNT(*) FROM proto_stats").fetchone()[0] == 0
+
+
+def test_own_host_named_netseer_by_ip(tmp_path):
+    path = tmp_path / "own-host-ip.db"
+    db.init_db(path)
+    conn = db.connect(path)
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 't', 'offline', 'processing', 'x')")
+    eve = tmp_path / "eve.json"
+    eve.write_text(json.dumps(
+        {"event_type": "flow", "src_ip": "192.168.1.5", "dest_ip": "192.168.1.9", "proto": "TCP", "dest_port": 443,
+         "flow": {"start": "2026-10-21T10:00:00.0+0000", "pkts_toserver": 3, "pkts_toclient": 2,
+                  "bytes_toserver": 300, "bytes_toclient": 200}}))
+    logger.process_eve_file(conn, 1, eve, setting_defaults()["lan_cidrs"], OUI, CLASSIFICATION,
+                            own_host=(frozenset({"192.168.1.9"}), frozenset()))
+    devices = {r["ip"]: r for r in conn.execute("SELECT * FROM devices")}
+    assert devices["192.168.1.9"]["hostname"] == "NetSeer"
+    assert devices["192.168.1.5"]["hostname"] is None
+
+
+def test_own_host_named_netseer_by_mac(tmp_path):
+    path = tmp_path / "own-host-mac.db"
+    db.init_db(path)
+    conn = db.connect(path)
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 't', 'offline', 'processing', 'x')")
+    eve = tmp_path / "eve.json"
+    eve.write_text(json.dumps(
+        {"event_type": "flow", "src_ip": "192.168.1.5", "dest_ip": "192.168.1.9", "proto": "TCP", "dest_port": 443,
+         "ether": {"src_macs": ["aa:bb:cc:dd:ee:01"], "dest_macs": ["00:11:22:33:44:55"]},
+         "flow": {"start": "2026-10-21T10:00:00.0+0000", "pkts_toserver": 3, "pkts_toclient": 2,
+                  "bytes_toserver": 300, "bytes_toclient": 200}}))
+    logger.process_eve_file(conn, 1, eve, setting_defaults()["lan_cidrs"], OUI, CLASSIFICATION,
+                            own_host=(frozenset({"192.168.1.9"}), frozenset({"aa:bb:cc:dd:ee:01"})))
+    devices = {r["ip"]: r for r in conn.execute("SELECT * FROM devices")}
+    assert devices["192.168.1.5"]["hostname"] == "NetSeer"
+    assert devices["192.168.1.9"]["hostname"] is None    # own IP, but another machine's MAC
+
+
+def test_own_identity_parses_ip_json(monkeypatch):
+    class Result:
+        stdout = json.dumps([
+            {"ifname": "lo", "address": "00:00:00:00:00:00",
+             "addr_info": [{"local": "127.0.0.1", "scope": "host"}]},
+            {"ifname": "eno1", "address": "AA:BB:CC:DD:EE:FF",
+             "addr_info": [{"local": "192.168.100.24", "scope": "global"},
+                           {"local": "fe80::1", "scope": "link"}]},
+        ])
+
+    monkeypatch.setattr(logger.subprocess, "run", lambda *args, **kwargs: Result())
+    assert logger.own_identity() == (frozenset({"192.168.100.24"}), frozenset({"aa:bb:cc:dd:ee:ff"}))

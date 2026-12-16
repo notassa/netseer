@@ -21,7 +21,7 @@ from netseer.src.database import db
 from netseer.src.engine import oui, ti
 from netseer.src.engine.acp import rescore, run_acp
 from netseer.src.engine.ingest import PROGRESS, _clear_results, _progress_lock, _run_lock, classification_file, eve_dir, set_progress
-from netseer.src.engine.logger import EveLogger, canonical_ip, load_classtypes, parse_networks, process_eve_file
+from netseer.src.engine.logger import EveLogger, canonical_ip, load_classtypes, own_identity, parse_networks, process_eve_file
 from netseer.src.engine.networks import run_discovery
 
 SYS_NET = Path("/sys/class/net")
@@ -236,7 +236,8 @@ def tick(conn, data_dir: Path, analysis_id: int) -> int:
             conn.execute("UPDATE analyses SET eve_offset = ? WHERE id = ?", (offset, analysis_id))
         return 0
     log = EveLogger(analysis_id, parse_networks(analysis_lan(conn, analysis_id)), str(app_config("oui_csv")),
-                    load_classtypes(classification_file()), own_ips=own_ips(conn, row["lan_if"]))
+                    load_classtypes(classification_file()), own_ips=own_ips(conn, row["lan_if"]),
+                    own_host=own_identity())
     for line in lines:
         log.feed(conn, line)
     log.finish(conn)
@@ -332,7 +333,7 @@ def run_reprocess(db_path: Path, data_dir: Path, analysis_id: int) -> None:
             log = process_eve_file(conn, analysis_id, eve, analysis_lan(conn, analysis_id),
                                    str(app_config("oui_csv")), classification_file(),
                                    on_progress=lambda f: set_progress(analysis_id, "processing", 100 * f),
-                                   own_ips=own_ips(conn, lan_if))
+                                   own_ips=own_ips(conn, lan_if), own_host=own_identity())
             conn.executemany("UPDATE devices SET type = ?, criticality = ?, attributed = ? "
                              "WHERE analysis_id = ? AND ip = ?",
                              [(r["type"], r["criticality"], r["attributed"], analysis_id, r["ip"]) for r in kept])
