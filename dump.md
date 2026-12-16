@@ -7,8 +7,12 @@ How it works (see CLAUDE.md "dump.md: idea inbox"):
 - Prompt "read dump.md #Inbox"
 
 ## Inbox
+- In live capture, add arp-scan and nmap to enable device discovery. Also add a time countdown at top bar for page auto update.
+- In network page, change Internal devices table to follow MAC address instead of IP. A router may have 2 IPs or subnets at same time.
+- in live capture, put netseer's device hostname immediately as "Netseer".
 
 ## Reviewed
+- [2026-12-16] Traffic Volume chart horizontal scroll, focus left → new; widens at 8 px per bin past the card, opens scrolled left, legend/axis title left-aligned, gear fixed; y-axis scrolls with the chart → CONCEPTS A10, brief §9 → this commit
 - [2026-12-09] Pie legends show % (Devices & Network) → new; one shared pie (protopies.js), legend now "name (x.x%)" like the tooltip → CONCEPTS A10, brief §9 → this commit
 - [2026-12-09] Warn on Re-analyse/Reprocess when a process is already running, Cancel or Queue → partly done: runs already queue one at a time (`_run_lock`); new pop-up names the busy analysis with Queue / Cancel (page state at load; stale state only gives a needless warning) → CONCEPTS A10, brief §9 → this commit
 - [2026-12-09] Re-analyse/Reprocess stuck, never finishes → bug: a failure inside EveLogger.finish's transaction (no ROLLBACK) discarded the `failed` status and audit, leaving `processing` forever; fixed (rollback in finish, run_offline, run_reprocess, live monitor); the failing exception did not reproduce (isolated rerun of "unsw" succeeded in 147 s), so the next failure now shows its error → RAD-PLAN Build record → this commit

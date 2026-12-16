@@ -40,15 +40,25 @@ window.trafficChart = function (traffic, dataUnit, analysisId) {
       backgroundColor: INGRESS, fill: false, tension: 0.2, pointRadius: traffic.points.length <= 60 ? 3 : 0 },
   ];
 
+  // Crowded charts widen past the card and scroll, opening at the earliest time (left).
+  const PX_PER_BIN = 8;
+  const inner = canvas.parentElement, scroller = inner.parentElement;
+  const fitWidth = () => {
+    const want = traffic.points.length * PX_PER_BIN;
+    inner.style.width = want > scroller.clientWidth ? want + "px" : "";
+    scroller.scrollLeft = 0;
+  };
+  fitWidth();
+
   const chart = new Chart(canvas, {
     type: "line",
     data: { labels: traffic.points.map(p => p.t), datasets: datasets() },
     options: { maintainAspectRatio: false,
                layout: { padding: { bottom: 20 } },
                interaction: { mode: "index", intersect: false },
-               plugins: { legend: { display: true },
+               plugins: { legend: { display: true, align: "start" },
                           tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${fmt(c.parsed.y)}` } } },
-               scales: { x: { title: { display: true, text: `Time (UTC), ${binLabel(seconds)} bins` },
+               scales: { x: { title: { display: true, align: "start", text: `Time (UTC), ${binLabel(seconds)} bins` },
                               ticks: { maxRotation: 0, autoSkipPadding: 24, callback(v) {   // full date stays in the tooltip
                                 const t = this.getLabelForValue(v), all = this.chart.data.labels;
                                 const time = seconds % 60 === 0 ? t.slice(11, 16) : t.slice(11);
@@ -70,6 +80,7 @@ window.trafficChart = function (traffic, dataUnit, analysisId) {
     chart.data.datasets = datasets();
     chart.options.scales.x.title.text = `Time (UTC), ${binLabel(seconds)} bins`;
     chart.options.scales.y.title.text = `${unitWord} per ${binLabel(seconds)}`;
+    fitWidth();
     binNote.textContent = fresh.raised ? `Raised to ${fresh.seconds} s to keep the chart readable.` : "";
     chart.update();
   };
