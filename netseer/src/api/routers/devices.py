@@ -18,7 +18,7 @@ from netseer.src.engine.acp import ensure_acp, rescore
 from netseer.src.engine.constants import DEVICE_TYPE, DEVICE_TYPE_LABEL
 from netseer.src.engine.netmap import build_map
 from netseer.src.engine.networks import ensure_networks
-from netseer.src.engine.oui import is_randomised
+from netseer.src.engine.oui import ROUTER_MAC_MIN_IPS, is_randomised
 from netseer.src.engine.scorer import device_bands
 
 router = APIRouter()
@@ -45,7 +45,7 @@ def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
     """Inventory of internal hosts with the attribution modal for unattributed ones."""
     ctx = layout_context(request, conn, "devices")
     selected = ctx["selected"]
-    devices = []
+    devices, device_rows = [], []
     if selected is not None:
         ensure_acp(conn, selected)
         rows = conn.execute("SELECT * FROM devices WHERE analysis_id = ?", (selected["id"],)).fetchall()
@@ -62,19 +62,62 @@ def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
             d["risk_label"] = bands.get(r["ip"], "Low")
             if r["ip"] in vol:
                 b, p = vol[r["ip"]]
+                d["bytes_total"], d["packets_total"] = b, p
                 d["volume"] = format_total(b, p, unit)[0]
                 d["volume_sort"] = p if unit == "packet" else b
             else:
+                d["bytes_total"], d["packets_total"] = 0, 0
                 d["volume"] = None
                 d["volume_sort"] = -1
             devices.append(d)
         devices.sort(key=lambda d: (ipaddress.ip_address(d["ip"]).version, int(ipaddress.ip_address(d["ip"]))))
+        # hosts behind a router all carry the router's MAC; the real DB has one MAC on 253 IPv4 addresses.
+        mac4: dict[str, int] = {}
+        for d in devices:
+            if d["mac"] is not None and ipaddress.ip_address(d["ip"]).version == 4:
+                mac4[d["mac"].lower()] = mac4.get(d["mac"].lower(), 0) + 1
+        groups: dict[str, list[dict]] = {}
+        for d in devices:
+            key = d["mac"].lower() if d["mac"] is not None and mac4.get(d["mac"].lower(), 0) < ROUTER_MAC_MIN_IPS else d["ip"]
+            groups.setdefault(key, []).append(d)
+        for members in groups.values():
+            for m in members:
+                m["siblings"] = [x["ip"] for x in members if x["ip"] != m["ip"]]
+        for members in groups.values():
+            primary = max(members, key=lambda d: d["risk"])
+            row = dict(primary)
+            row["members"] = members
+            row["hostname"] = primary["hostname"] or next((m["hostname"] for m in members if m["hostname"]), None)
+            first = [m["first_seen"] for m in members if m["first_seen"]]
+            last = [m["last_seen"] for m in members if m["last_seen"]]
+            row["first_seen"] = min(first) if first else None
+            row["last_seen"] = max(last) if last else None
+            row["attributed"] = all(m["attributed"] for m in members)
+            b_total = sum(m["bytes_total"] for m in members)
+            p_total = sum(m["packets_total"] for m in members)
+            if any(m["volume"] is not None for m in members):
+                row["volume"] = format_total(b_total, p_total, unit)[0]
+                row["volume_sort"] = p_total if unit == "packet" else b_total
+            else:
+                row["volume"] = None
+                row["volume_sort"] = -1
+            seen: set = set()
+            svc = []
+            for m in members:
+                for s in m["services"]:
+                    k = (s["port"], s["proto"], s.get("app"))
+                    if k not in seen:
+                        seen.add(k)
+                        svc.append(s)
+            row["services"] = sorted(svc, key=lambda s: (s["port"], s["proto"]))
+            device_rows.append(row)
     networks = ensure_networks(conn, selected) if selected is not None else []
     pending = [d for d in devices if not d["attributed"]]
     awaiting = selected is not None and (selected["status"] == "awaiting_attribution" or selected["mode"] == "live")
     return render(request, "devices.html", {
         **ctx,
         "devices": devices,
+        "device_rows": device_rows,
         "networks": networks,
         "pending": pending,
         "show_modal": bool(pending) and awaiting,
@@ -160,12 +203,27 @@ async def change_type(device_id: int, request: Request, admin=Depends(require_ad
     row = conn.execute("SELECT analysis_id, ip FROM devices WHERE id = ?", (device_id,)).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="No such device.")
-    device_type = str((await request.form()).get("type", ""))
+    form = await request.form()
+    device_type = str(form.get("type", ""))
     set_device_type(conn, device_id, device_type)
+    extra = 0
+    for other in form.getlist("also"):
+        if not other.isdigit():
+            continue
+        other_row = conn.execute("SELECT id, ip FROM devices WHERE id = ? AND analysis_id = ?",
+                                 (other, row["analysis_id"])).fetchone()
+        if other_row is None:
+            continue
+        set_device_type(conn, other_row["id"], device_type)
+        audit(conn, admin["id"], "device_type", f"{other_row['ip']} → {device_type}")
+        extra += 1
     _finish_attribution(conn, row["analysis_id"])
     rescore(conn, row["analysis_id"])
     audit(conn, admin["id"], "device_type", f"{row['ip']} → {device_type}")
-    return redirect("/devices", "ok", f"{row['ip']} is now {DEVICE_TYPE_LABEL[device_type]}.")
+    message = f"{row['ip']} is now {DEVICE_TYPE_LABEL[device_type]}."
+    if extra:
+        message = f"{row['ip']} and {extra} more are now {DEVICE_TYPE_LABEL[device_type]}."
+    return redirect("/devices", "ok", message)
 
 
 @router.get("/api/devices/{device_id}/cases")

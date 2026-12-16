@@ -421,3 +421,59 @@ def test_network_has_protocol_pies(analysed):
     page = client.get("/network").text
     assert 'id="network-protos"' in page
     assert "/static/js/protopies.js" in page
+
+
+def _clickable_rows(page: str) -> list[str]:
+    internal = page.split('id="devices-table"', 1)[1].split("External sources", 1)[0]
+    return re.findall(r'<tr class="clickable"[^>]*>.*?</tr>', internal, re.S)
+
+
+def test_devices_grouped_by_mac(analysed):
+    client, conn = analysed
+    conn.execute("UPDATE devices SET mac = '00:50:56:00:00:01' WHERE analysis_id = 1 "
+                 "AND ip IN ('192.168.100.50', '192.168.100.60')")
+    conn.commit()
+    page = client.get("/devices").text
+    rows = _clickable_rows(page)
+    assert len(rows) == conn.execute("SELECT COUNT(*) FROM devices WHERE analysis_id = 1").fetchone()[0] - 1
+    grouped = [r for r in rows if "192.168.100.50" in r and "192.168.100.60" in r]
+    assert len(grouped) == 1
+    ids = _device_ids(conn)
+    for ip in ("192.168.100.50", "192.168.100.60"):
+        assert f'id="device-popup-{ids[ip]}"' in page
+    assert page.count("Same MAC") == 2
+
+
+def test_router_mac_not_grouped(analysed):
+    client, conn = analysed
+    conn.execute("UPDATE devices SET mac = '00:50:56:00:00:01' WHERE analysis_id = 1 "
+                 "AND ip IN ('192.168.100.1', '192.168.100.50', '192.168.100.60')")
+    conn.commit()
+    rows = _clickable_rows(client.get("/devices").text)
+    assert len(rows) == conn.execute("SELECT COUNT(*) FROM devices WHERE analysis_id = 1").fetchone()[0]
+
+
+def test_group_type_change_applies_to_all(analysed):
+    client, conn = analysed
+    conn.execute("UPDATE devices SET mac = '00:50:56:00:00:01' WHERE analysis_id = 1 "
+                 "AND ip IN ('192.168.100.50', '192.168.100.60')")
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) "
+                 "VALUES (2, 'Other', 'offline', 'processing', 'x')")
+    conn.execute("INSERT INTO devices(analysis_id, ip, mac, type) VALUES (2, '10.0.0.9', '00:50:56:00:00:02', 'unknown')")
+    conn.commit()
+    ids = _device_ids(conn)
+    other = conn.execute("SELECT id FROM devices WHERE analysis_id = 2").fetchone()[0]
+    token = csrf(client, "/devices")
+    r = client.post(f"/devices/{ids['192.168.100.50']}/type",
+                    data={"csrf_token": token, "type": "guest",
+                          "also": [str(ids['192.168.100.60']), str(other)]})
+    assert r.status_code == 303
+    types = {row["ip"]: row["type"] for row in conn.execute("SELECT ip, type FROM devices WHERE analysis_id = 1")}
+    assert types["192.168.100.50"] == "guest" and types["192.168.100.60"] == "guest"
+    assert conn.execute("SELECT type FROM devices WHERE id = ?", (other,)).fetchone()[0] == "unknown"
+
+
+def test_devices_page_without_selected_analysis(analysed):
+    client, _ = analysed
+    client.cookies.delete("netseer_analysis")
+    assert client.get("/devices").status_code == 200

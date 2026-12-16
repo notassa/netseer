@@ -8,9 +8,9 @@ How it works (see CLAUDE.md "dump.md: idea inbox"):
 
 ## Inbox
 - In live capture, add arp-scan and nmap to enable device discovery. (countdown part done 2026-12-16)
-- In network page, change Internal devices table to follow MAC address instead of IP. A router may have 2 IPs or subnets at same time.
 
 ## Reviewed
+- [2026-12-16] Internal devices table by MAC (router with 2 IPs) → conflicted with schema `UNIQUE (analysis_id, ip)` and A14; owner (after Wazuh/ELK comparison: agentless tools key by IP) chose a UI grouping: one row per MAC, not for MACs with 3+ IPv4 (router forwarding, one capture had 253); table is on Devices, not Network → CONCEPTS A10, brief §9, WRITEUP §9 → this commit
 - [2026-12-16] Live: top-bar countdown for page auto-update → new (no live page reloaded before); reload every `live_interval_s` (30 s) while the selected live session runs, paused while a pop-up/field/selection/AI generation/hidden tab → CONCEPTS A13, brief §6c → this commit
 - [2026-12-16] Name NetSeer's own device "Netseer" in live capture → new; owner chose all analyses; `own_identity()` (`ip -j addr`), MAC decides when known, IP only for MAC-less (SLL) captures; stored analyses update on Re-analyse/Reprocess, running app needs a restart → CONCEPTS A3, brief §6 → this commit
 - [2026-12-16] Traffic Volume chart horizontal scroll, focus left → new; widens at 8 px per bin past the card, opens scrolled left, legend/axis title left-aligned, gear fixed; y-axis scrolls with the chart → CONCEPTS A10, brief §9 → this commit
