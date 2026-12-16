@@ -22,6 +22,9 @@
     <div class="field-hint">Lets rules written for outside attackers fire for LAN hosts too (Suricata EXTERNAL_NET = any).
       Turn it off for testbed captures such as UNSW-NB15, where it floods the analysis with LAN policy alerts.
       Applies to the next analysis or Re-analyse.</div>
+    <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="live_discovery_scan" {{ 'checked' if config.live_discovery_scan }}>
+      Scan the LAN when a live session starts</label>
+    <div class="field-hint">Runs arp-scan and nmap (top 100 TCP ports) once from the LAN adapter to find devices that stay quiet. NetSeer's own scan alerts are dropped. Turn it off where active scanning is not allowed.</div>
     <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="mac_lookup_online" {{ 'checked' if config.mac_lookup_online }}>
       Look up unknown MAC vendors online</label>
     <div class="field-hint">When the local vendor lists have no entry, ask maclookup.app. Only the first 6 hex digits

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from netseer.src.config import adopt_lan, analysis_lan, app_config, get_setting, setting_defaults
 from netseer.src.database import db
-from netseer.src.engine import oui, ti
+from netseer.src.engine import discovery, oui, ti
 from netseer.src.engine.acp import rescore, run_acp
 from netseer.src.engine.ingest import PROGRESS, _clear_results, _progress_lock, _run_lock, classification_file, eve_dir, set_progress
 from netseer.src.engine.logger import EveLogger, canonical_ip, load_classtypes, own_identity, parse_networks, process_eve_file
@@ -159,6 +159,12 @@ def _env_file(data_dir: Path, nic: str) -> Path:
     return Path(data_dir) / "eves" / f"live-{nic}.env"
 
 
+def _own_scan(data_dir: Path, analysis_id: int):
+    """NetSeer's own IPs and the discovery scan window for a session, or None before the scan starts."""
+    w = discovery.scan_window(eve_dir(data_dir, analysis_id))
+    return None if w is None else (own_identity()[0], *w)
+
+
 def confirm(conn, data_dir: Path, analysis_id: int) -> None:
     """ready → running: write the unit's settings and start Suricata on the mirror NIC."""
     row = conn.execute("SELECT * FROM analyses WHERE id = ? AND mode = 'live'", (analysis_id,)).fetchone()
@@ -173,6 +179,12 @@ def confirm(conn, data_dir: Path, analysis_id: int) -> None:
     conn.execute("UPDATE analyses SET status = 'running', started_at = ?, error = NULL WHERE id = ?",
                  (db.utcnow(), analysis_id))
     db.audit(conn, None, "live_started", f"analysis {analysis_id} on {row['mirror_if']}")
+    if get_setting(conn, "live_discovery_scan") and row["lan_if"]:
+        try:
+            discovery.start_scan(data_dir, analysis_id, row["lan_if"])
+            db.audit(conn, None, "live_scan_started", f"analysis {analysis_id} on {row['lan_if']}")
+        except (RuntimeError, OSError) as exc:  # a scan failure must not fail the session
+            db.audit(conn, None, "live_scan_error", str(exc)[:300])
 
 
 def stop(conn, data_dir: Path, analysis_id: int) -> None:
@@ -182,6 +194,8 @@ def stop(conn, data_dir: Path, analysis_id: int) -> None:
         if row is None or row["status"] not in OPEN_STATES:
             raise LiveError("This live session is not open.")
         if row["started_at"]:
+            if row["lan_if"]:
+                discovery.stop_scan(row["lan_if"])
             _systemctl("stop", row["mirror_if"])
             tick(conn, data_dir, analysis_id)
         conn.execute("UPDATE analyses SET status = 'stopped', stopped_at = ? WHERE id = ?", (db.utcnow(), analysis_id))
@@ -229,6 +243,7 @@ def tick(conn, data_dir: Path, analysis_id: int) -> int:
     ports per interval is missed; keep probe counts across ticks if that matters.
     """
     row = conn.execute("SELECT eve_offset, lan_if FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
+    discovery.import_scan(conn, analysis_id, eve_dir(data_dir, analysis_id), str(app_config("oui_csv")))
     lines, offset = _new_lines(eve_dir(data_dir, analysis_id) / "eve.json", row["eve_offset"], analysis_id)
     _last_tick[analysis_id] = time.monotonic()
     if not lines:
@@ -237,7 +252,7 @@ def tick(conn, data_dir: Path, analysis_id: int) -> int:
         return 0
     log = EveLogger(analysis_id, parse_networks(analysis_lan(conn, analysis_id)), str(app_config("oui_csv")),
                     load_classtypes(classification_file()), own_ips=own_ips(conn, row["lan_if"]),
-                    own_host=own_identity())
+                    own_host=own_identity(), own_scan=_own_scan(data_dir, analysis_id))
     for line in lines:
         log.feed(conn, line)
     log.finish(conn)
@@ -333,7 +348,8 @@ def run_reprocess(db_path: Path, data_dir: Path, analysis_id: int) -> None:
             log = process_eve_file(conn, analysis_id, eve, analysis_lan(conn, analysis_id),
                                    str(app_config("oui_csv")), classification_file(),
                                    on_progress=lambda f: set_progress(analysis_id, "processing", 100 * f),
-                                   own_ips=own_ips(conn, lan_if), own_host=own_identity())
+                                   own_ips=own_ips(conn, lan_if), own_host=own_identity(),
+                                   own_scan=_own_scan(data_dir, analysis_id))
             conn.executemany("UPDATE devices SET type = ?, criticality = ?, attributed = ? "
                              "WHERE analysis_id = ? AND ip = ?",
                              [(r["type"], r["criticality"], r["attributed"], analysis_id, r["ip"]) for r in kept])

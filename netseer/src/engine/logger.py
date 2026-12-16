@@ -269,6 +269,7 @@ class EveLogger:
     n_ignored: int = 0
     own_ips: frozenset[str] = frozenset()
     own_host: tuple[frozenset[str], frozenset[str]] = (frozenset(), frozenset())  # NetSeer's own (IPs, MACs), always applied; unlike own_ips it does not depend on the ignore_own_traffic setting
+    own_scan: tuple[frozenset[str], float, float | None] | None = None  # NetSeer's IPs, scan start epoch, scan end epoch incl. slack or None = still running
     _alerts: list[tuple] = field(default_factory=list)
     _hosts: dict[str, _Host] = field(default_factory=dict)
     _mac_hostname: dict[str, str] = field(default_factory=dict)
@@ -303,6 +304,10 @@ class EveLogger:
             self.n_ignored += 1                  # before host/external tracking, so it adds no alert counts
             return
         ts = to_utc(event.get("timestamp"))
+        if etype == "alert" and self.own_scan is not None and is_own_traffic(event, self.own_scan[0]) \
+                and self._in_own_scan(ts):
+            self.n_ignored += 1                  # NetSeer's own scan traffic within its window
+            return
         if etype == "flow":
             # Flows flushed at the end of a pcap carry an unrelated `timestamp`; their own start/end are reliable.
             flow = event.get("flow") or {}
@@ -536,6 +541,17 @@ class EveLogger:
                 return self._mac_hostname[dhcp_mac]
         return self._mdns_names.get(ip)
 
+    def _in_own_scan(self, ts: str | None) -> bool:
+        """True when `ts` falls inside NetSeer's discovery scan window."""
+        if self.own_scan is None or not ts:
+            return False
+        try:
+            t = datetime.fromisoformat(ts).timestamp()
+        except ValueError:
+            return False
+        start, end = self.own_scan[1], self.own_scan[2]
+        return t >= start and (end is None or t <= end)
+
     def _scan_alerts(self) -> None:
         """NetSeer's port-scan check: one alert per (source, host) probed on SCAN_MIN_PORTS or more TCP ports.
 
@@ -546,6 +562,8 @@ class EveLogger:
             if len(ports) < SCAN_MIN_PORTS:
                 continue
             if canonical_ip(src) in self.own_ips:
+                continue
+            if self.own_scan is not None and canonical_ip(src) in self.own_scan[0] and self._in_own_scan(first):
                 continue
             event = {"timestamp": first, "event_type": "alert", "src_ip": src, "dest_ip": dest, "proto": "TCP",
                      "alert": {"signature_id": SCAN_SID, "signature": f"NETSEER Port scan: {len(ports)} ports probed",
@@ -657,13 +675,14 @@ def process_eve_file(conn: sqlite3.Connection, analysis_id: int, eve_path: Path,
                      oui_csv: str, classification_file: str,
                      on_progress: Callable[[float], None] | None = None,
                      own_ips: frozenset[str] = frozenset(),
-                     own_host: tuple[frozenset[str], frozenset[str]] = (frozenset(), frozenset())) -> EveLogger:
+                     own_host: tuple[frozenset[str], frozenset[str]] = (frozenset(), frozenset()),
+                     own_scan: tuple[frozenset[str], float, float | None] | None = None) -> EveLogger:
     """Run ACP 1–2 over a whole eve.json file (offline mode) and return the logger with its counters.
 
     `on_progress(fraction)` is called every PROGRESS_EVERY lines and once at the end.
     """
     log = EveLogger(analysis_id, parse_networks(lan_cidrs), oui_csv, load_classtypes(classification_file),
-                    own_ips=own_ips, own_host=own_host)
+                    own_ips=own_ips, own_host=own_host, own_scan=own_scan)
     total = Path(eve_path).stat().st_size or 1
     with open(eve_path, "rb") as fh:
         for n, raw in enumerate(fh, 1):

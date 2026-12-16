@@ -1,0 +1,17 @@
+# NetSeer live discovery scan (CONCEPTS A13): arp-scan then nmap on the LAN NIC %i at the start of a live session.
+# Runs as netseer with only the raw network capabilities; the app starts/stops it through a narrow sudoers rule.
+# The app writes the per-session output directory to the EnvironmentFile first.
+[Unit]
+Description=NetSeer live discovery scan from %i
+
+[Service]
+Type=simple
+User=netseer
+Group=netseer
+EnvironmentFile=/home/netseer/FYP2_netseer/netseer/src/database/eves/scan-%i.env
+ExecStart=/home/netseer/FYP2_netseer/netseer/config/systemd/netseer-scan.sh %i
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+NoNewPrivileges=yes
+Restart=no
+TimeoutStopSec=10

@@ -49,6 +49,8 @@ EVENTS: dict[str, tuple[str, str, str]] = {
     "explanations_cleared": ("process", "warning", "Saved AI explanations cleared"),
     "live_opened": ("process", "info", "Live session opened"),
     "live_started": ("process", "info", "Live capture started"),
+    "live_scan_started": ("process", "info", "Live discovery scan started"),
+    "live_scan_error": ("process", "warning", "Live discovery scan failed"),
     "live_stopped": ("process", "info", "Live session stopped"),
     "live_link_down": ("process", "warning", "Live link dropped (data kept)"),
     "live_error": ("process", "error", "Live monitor error"),

@@ -2,7 +2,7 @@
 # Stop NetSeer started by ./startnetseer.sh, and everything it started (needs no root).
 # 1. SIGTERM the app: its shutdown hook stops open live sessions (unit stop, final eve.json read).
 # 2. SIGKILL after 30 s if it hangs.
-# 3. Clean up leftovers: offline Suricata/mergecap/tcpdump runs and still-active netseer-live@ units.
+# 3. Clean up leftovers: offline Suricata/mergecap/tcpdump runs and still-active netseer-live@/netseer-scan@ units.
 set -u
 cd ~/FYP2_netseer || exit 1
 APP='bin/uvicorn netseer\.src\.api\.main:app --host 0\.0\.0\.0 --port 8000'
@@ -29,7 +29,7 @@ for pat in "suricata -c .*netseer/config/suricata/netseer\.yaml -r " "mergecap .
 done
 
 # Live capture units (sudoers allows only systemctl start/stop of these units).
-for unit in $(systemctl list-units --plain --no-legend --state=active 'netseer-live@*' | awk '{print $1}'); do
+for unit in $(systemctl list-units --plain --no-legend --state=active 'netseer-live@*' 'netseer-scan@*' | awk '{print $1}'); do
   if sudo -n systemctl stop "$unit"; then echo "Stopped $unit"; else echo "Could not stop $unit (sudoers rule missing?)"; fi
 done
 echo "Done."
