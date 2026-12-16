@@ -62,7 +62,7 @@ async function getJSON(url) {
   setInterval(tick, 1000);
 })();
 
-// Live refresh: reload each interval while a live analysis runs; pause while the user is typing or a request is in flight.
+// Live refresh: update in place each interval while a live analysis runs; pause while the user is typing or a request is in flight.
 (function () {
   const el = document.getElementById("live-refresh");
   if (!el) return;
@@ -70,14 +70,38 @@ async function getJSON(url) {
   const template = el.innerHTML;
   let deadline = Date.now() + interval;
   let paused = false;
+  let running = false;
   const busy = () => document.querySelector(".modal-backdrop.open")
     || document.activeElement && document.activeElement.matches("input, select, textarea")
     || window.getSelection().toString() !== ""
     || document.querySelector("#ai-progress:not([hidden])")
     || document.visibilityState === "hidden";
+  const update = async () => {
+    running = true;
+    try {
+      const r = await fetch(location.href, { headers: { Accept: "text/html" } });
+      if (!r.ok || r.redirected) return location.reload();
+      const doc = new DOMParser().parseFromString(await r.text(), "text/html");
+      if (!doc.getElementById("live-refresh")) return location.reload();
+      if (!document.querySelector("[data-live]:not(#live-flash)")) return location.reload();
+      document.querySelectorAll("[data-live][id]").forEach(el => {
+        const fresh = doc.getElementById(el.id);
+        if (!fresh || fresh.innerHTML === el.innerHTML) return;
+        el.innerHTML = fresh.innerHTML;
+        const table = el.closest("table");
+        if (table) table.dispatchEvent(new Event("rows-swapped"));
+      });
+      document.dispatchEvent(new CustomEvent("live:updated", { detail: { doc } }));
+    } catch (e) {
+      location.reload();
+    } finally {
+      running = false;
+      deadline = Date.now() + interval;
+    }
+  };
   const tick = () => {
     if (busy()) {
-      // Pause so the reload never interrupts the user mid-typing or mid-request.
+      // Pause so the update never interrupts the user mid-typing or mid-request.
       if (!paused) { paused = true; el.textContent = "Update paused"; }
       return;
     }
@@ -85,7 +109,7 @@ async function getJSON(url) {
     const left = document.getElementById("live-refresh-left");
     const secs = Math.max(0, Math.round((deadline - Date.now()) / 1000));
     left.textContent = secs;
-    if (secs === 0) location.reload();
+    if (secs === 0 && !running) update();
   };
   tick();
   setInterval(tick, 1000);
@@ -99,7 +123,7 @@ async function getJSON(url) {
   document.querySelectorAll("table.sortable").forEach(table => {
     const server = table.hasAttribute("data-server-sort");
     const tbody = table.tBodies[0], heads = [...table.tHead.rows[0].cells];
-    const original = [...tbody.rows];
+    let original = [...tbody.rows];
     // A tr.child-row (e.g. an analysis's Info) belongs to the row above it and moves with it.
     const children = row => { const out = []; let n = row.nextElementSibling;
                               while (n && n.classList.contains("child-row")) { out.push(n); n = n.nextElementSibling; }
@@ -109,6 +133,15 @@ async function getJSON(url) {
     let dir = server && url.searchParams.get("dir") === "desc" ? "desc" : "asc";
     const mark = () => heads.forEach(th => { th.dataset.dir = th.dataset.key && th.dataset.key === key ? dir : ""; });
     const value = (row, i) => { const c = row.cells[i]; return c ? (c.dataset.sort ?? c.textContent.trim()) : ""; };
+    const order = () => {
+      const i = heads.findIndex(th => th.dataset.key === key);
+      if (i < 0) return;
+      const rows = [...tbody.rows].filter(r => r.cells.length === heads.length);
+      rows.sort((a, b) => (dir === "asc" ? 1 : -1) * natural(value(a, i), value(b, i)));
+      tbody.append(...rows.flatMap(r => [r, ...children(r)]));
+      mark();
+      table.dispatchEvent(new Event("rows-changed"));
+    };
     heads.forEach((th, i) => {
       if (!th.dataset.key) return;
       th.classList.add("sort-head");
@@ -124,14 +157,15 @@ async function getJSON(url) {
           location.href = url;
           return;
         }
-        const rows = [...tbody.rows].filter(r => r.cells.length === heads.length);
-        rows.sort((a, b) => (dir === "asc" ? 1 : -1) * natural(value(a, i), value(b, i)));
-        tbody.append(...rows.flatMap(r => [r, ...children(r)]));
-        mark();
-        table.dispatchEvent(new Event("rows-changed"));
+        order();
       };
       th.addEventListener("click", sort);
       th.addEventListener("keydown", e => { if (e.key === "Enter") sort(); });
+    });
+    table.addEventListener("rows-swapped", () => {
+      if (server) { table.dispatchEvent(new Event("rows-changed")); return; }
+      original = [...tbody.rows];
+      if (key) order(); else { mark(); table.dispatchEvent(new Event("rows-changed")); }
     });
     document.querySelectorAll(`[data-reset-sort="${table.id}"]`).forEach(btn => btn.addEventListener("click", () => {
       if (server) {
@@ -150,9 +184,11 @@ async function getJSON(url) {
 })();
 
 // Table rows that open a page (tr[data-href]); links inside the row keep working on their own.
-document.querySelectorAll("tr[data-href]").forEach(row => row.addEventListener("click", e => {
-  if (!e.target.closest("a, button, input, select")) location.href = row.dataset.href;
-}));
+// Delegated on document so rows replaced by a live update keep working.
+document.addEventListener("click", e => {
+  const row = e.target.closest("tr[data-href]");
+  if (row && !e.target.closest("a, button, input, select")) location.href = row.dataset.href;
+});
 
 // Long tables show their first 20 rows with "Show all" / "Hide". Server-paged tables (data-server-sort)
 // page on the server instead (20 per page, ?all=1 for everything).
@@ -160,8 +196,7 @@ document.querySelectorAll("tr[data-href]").forEach(row => row.addEventListener("
   const LIMIT = 20;
   document.querySelectorAll("table.data").forEach(table => {
     const tbody = table.tBodies[0];
-    if (!tbody || table.hasAttribute("data-server-sort") ||
-        [...tbody.rows].filter(r => !r.classList.contains("child-row")).length <= LIMIT) return;
+    if (!tbody || table.hasAttribute("data-server-sort")) return;
     let open = false;
     const bar = document.createElement("div");
     bar.className = "table-more";
@@ -174,6 +209,7 @@ document.querySelectorAll("tr[data-href]").forEach(row => row.addEventListener("
     (table.closest(".table-wrap") || table).after(bar);
     const apply = () => {
       const rows = [...tbody.rows].filter(r => !r.classList.contains("child-row"));
+      bar.hidden = rows.length <= LIMIT;
       rows.forEach((r, i) => {
         r.hidden = !open && i >= LIMIT;
         for (let n = r.nextElementSibling; n && n.classList.contains("child-row"); n = n.nextElementSibling) n.hidden = r.hidden;

@@ -46,6 +46,18 @@ def test_home_shows_top_cases(scored):
     assert "Network health" not in page.text
 
 
+def test_live_update_in_place_ids(scored):
+    client, conn = scored
+    home = client.get("/")
+    assert home.status_code == 200
+    for id_ in ("home-stats", "home-top-cases", "live-flash"):
+        assert f'id="{id_}" data-live' in home.text
+    cases = client.get("/cases")
+    assert cases.status_code == 200
+    for id_ in ("cases-rows", "live-flash"):
+        assert f'id="{id_}" data-live' in cases.text
+
+
 def test_case_detail_and_missing_case(scored):
     client, conn = scored
     client.get("/cases")

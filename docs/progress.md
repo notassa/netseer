@@ -4,6 +4,7 @@ Last updated: 2026-12-16
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/RAD-PLAN.md` (Build record, decisions to confirm), `docs/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-16] Live pages update in place each interval (fetch + swap of data-live regions, charts and map refetch) instead of reloading
 - [2026-12-16] Checked TI enrichment (AbuseIPDB + VirusTotal) end to end on live session 12: cached, scored as L5, shown on the case page; no code change
 - [2026-12-16] Live ticks now refresh network discovery and alert links (Devices map red links, networks) instead of only after Reprocess
 - [2026-12-16] Live discovery scan: arp-scan + nmap top 100 TCP ports from the LAN NIC at session start (netseer-scan@ unit, setting on by default), results imported as devices, own-scan alerts dropped; awaiting owner install

@@ -37,7 +37,7 @@
 <div class="table-wrap">
 <table class="data sortable" id="networks-table">
   <thead><tr><th data-key="prefix">Network</th><th data-key="confidence">Confidence</th><th data-key="vlan">VLAN</th><th data-key="gateway">Gateway</th><th data-key="hosts">Hosts</th><th>Evidence</th></tr></thead>
-  <tbody>
+  <tbody id="networks-rows" data-live>
   {% for n in networks %}
   <tr>
     <td>{{ n.prefix }}{% if not n.in_lan %} <span class="badge warn" title="Outside the LAN CIDRs">outside LAN</span>{% endif %}</td>
@@ -59,7 +59,7 @@
 <div class="table-wrap">
 <table class="data sortable" id="devices-table">
   <thead><tr><th data-key="ip">IP</th><th data-key="mac">MAC</th><th data-key="vendor">Vendor</th><th data-key="hostname">Hostname</th><th data-key="services">Services</th><th data-key="data">Data</th><th data-key="type">Type</th><th data-key="risk">Risk</th><th data-key="seen">Seen (UTC)</th></tr></thead>
-  <tbody>
+  <tbody id="devices-rows" data-live>
   {% for d in device_rows %}
   <tr class="clickable" data-device="{{ d.id }}" data-ip="{{ d.ip }}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Open details for device {{ d.ip }}" title="Show device details">
     <td data-sort="{{ d.members[0].ip }}">{% for m in d.members %}{{ m.ip }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
@@ -92,7 +92,7 @@
 </table>
 </div>
 
-<h2>External sources <span class="muted" style="font-weight:normal">({{ ext_total }})</span></h2>
+<h2>External sources <span class="muted" style="font-weight:normal" id="external-count" data-live>({{ ext_total }})</span></h2>
 <p class="muted">Every address outside your network that appeared in this analysis. Hostnames come from DNS answers, TLS server names and HTTP hosts seen in the traffic.</p>
 <form method="get" action="/devices" class="filters">
   <div><label for="ext-q">Search</label>{{ search_input("ext-q", "ext_q", ext_q, ext_options, "IP or hostname") }}</div>
@@ -101,7 +101,7 @@
 <div class="table-wrap">
 <table class="data sortable" id="external-table" data-server-sort>
   <thead><tr><th data-key="ip">IP</th><th data-key="hostname">Hostname</th><th data-key="direction">Direction</th><th data-key="first">First seen (UTC)</th><th data-key="last">Last seen (UTC)</th><th data-key="flows">Flows</th><th data-key="bytes">Data</th><th data-key="alerts">Alerts</th><th>Ports</th><th>Talked to</th></tr></thead>
-  <tbody>
+  <tbody id="external-rows" data-live>
   {% for e in externals %}
   <tr>
     <td>{{ e.ip }}</td>
@@ -171,6 +171,7 @@
     <div id="device-body"></div>
   </div>
 </div>
+<div id="device-popups" data-live>
 {% for d in devices %}
 <div class="device-popup" id="device-popup-{{ d.id }}" hidden>
   <table class="data">
@@ -215,6 +216,7 @@
   </p>
 </div>
 {% endfor %}
+</div>
 {% endif %}
 {% endblock %}
 
@@ -233,6 +235,7 @@
   const types = {{ types | tojson }};
   let cy;
   let extShown = false, outsideCount = 0;
+  let selectedId = null;
 
   const style = [
     { selector: "node", style: { "label": "data(label)", "font-size": 9, "min-zoomed-font-size": 7, "color": v("--text"), "text-wrap": "wrap",
@@ -327,6 +330,7 @@
 
   // Traffic links stay hidden; a clicked host shows only its links that carried alerts.
   function showAlertLinks(node) {
+    selectedId = node && node.isNode() ? node.id() : null;
     cy.edges(".link").style("display", "none");
     if (node && node.isNode() && !["network", "internet"].includes(node.data("kind"))) {
       const alerts = node.connectedEdges(".link.alert");
@@ -371,12 +375,41 @@
       ${ip ? `<p><a href="/alerts?src_ip=${encodeURIComponent(ip)}">Alerts from ${esc(ip)}</a><br><a href="/alerts?dest_ip=${encodeURIComponent(ip)}">Alerts to ${esc(ip)}</a></p>` : ""}`;
   }
 
-  getJSON(`/api/analyses/{{ selected.id }}/map`).then(data => {
-    const s = data.summary;
+  function setSummary(s) {
     outsideCount = s.outside;
     document.getElementById("map-summary").textContent = `${s.networks} networks · ${s.hosts} hosts · ${s.outside} outside sources`
       + (s.folded ? ` (${s.folded} folded)` : "") + ` · ${s.links} of ${s.links_total} links`
       + (s.partial ? " · links from alerts only; re-analyse for all traffic" : "");
+  }
+
+  // Live update: diff by element id; existing nodes keep their positions, only new nodes are laid out.
+  function refreshMap(data) {
+    setSummary(data.summary);
+    cy.remove(cy.edges(".proxy"));
+    const next = new Map([...data.nodes, ...data.edges].map(el => [el.data.id, el]));
+    const gone = [];
+    cy.elements().forEach(el => {
+      const fresh = next.get(el.id());
+      if (!fresh) gone.push(el);
+      else el.data(fresh.data);
+    });
+    gone.forEach(el => el.remove());
+    const present = new Set(cy.elements().map(el => el.id()));
+    const added = [];
+    for (const el of data.nodes) if (!present.has(el.data.id)) added.push(cy.add(el));
+    for (const el of data.edges) if (!present.has(el.data.id)) cy.add(el);
+    if (added.length) {
+      const pos = treePositions();
+      added.forEach(n => n.position(pos[n.id()] || { x: 0, y: 0 }));
+    }
+    buildProxies();
+    applyExt();
+    const sel = selectedId ? cy.getElementById(selectedId) : null;
+    showAlertLinks(sel && sel.nonempty() ? sel : null);
+  }
+
+  getJSON(`/api/analyses/{{ selected.id }}/map`).then(data => {
+    setSummary(data.summary);
     cy = cytoscape({ container: box, elements: [...data.nodes, ...data.edges], style,
                      minZoom: 0.1, maxZoom: 4, userPanningEnabled: false, userZoomingEnabled: false,
                      boxSelectionEnabled: false });
@@ -419,6 +452,11 @@
     applyExt();
     showAlertLinks(null);
   }).catch(e => { box.textContent = `Could not load the map: ${e.message}`; });
+
+  document.addEventListener("live:updated", () => {
+    if (!cy) return;
+    getJSON(`/api/analyses/{{ selected.id }}/map`).then(refreshMap).catch(() => { /* keep the current map on error */ });
+  });
 
   document.getElementById("map-fit").addEventListener("click", () => cy && cy.fit(undefined, 20));
   document.getElementById("map-reset").addEventListener("click", () => cy && run());
@@ -505,17 +543,17 @@
     if (pies) { pies.destroy(); pies = null; }
     if (activeRow) activeRow.focus();
   }
-  document.querySelectorAll("tr[data-device]").forEach(row => {
-    row.addEventListener("click", e => {
-      if (e.target.closest("form, select, button, a, input")) return;
-      open(row);
-    });
-    row.addEventListener("keydown", e => {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      if (e.target.closest("form, select, button, a, input")) return;
-      e.preventDefault();
-      open(row);
-    });
+  document.addEventListener("click", e => {
+    const row = e.target.closest("tr[data-device]");
+    if (!row || e.target.closest("form, select, button, a, input")) return;
+    open(row);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const row = e.target.closest("tr[data-device]");
+    if (!row || e.target.closest("form, select, button, a, input")) return;
+    e.preventDefault();
+    open(row);
   });
   closeBtn.addEventListener("click", closeModal);
   backdrop.addEventListener("click", e => { if (e.target === backdrop) closeModal(); });

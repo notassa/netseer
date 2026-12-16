@@ -31,6 +31,7 @@
   </div>
   <div class="card">
     <h2 style="margin-top:0">Top 5 devices by alerts</h2>
+    <div id="alerts-top-devices" data-live>
     {% if top_devices %}
     <div class="table-wrap"><table class="data">
       <thead><tr><th>Device</th>
@@ -46,10 +47,11 @@
       {% endfor %}</tbody>
     </table></div>
     {% else %}<p class="muted">No device is involved in an alert.</p>{% endif %}
+    </div>
   </div>
 </div>
 
-<h2>Alert table <span class="muted" style="font-weight:normal">({{ total }} matching)</span></h2>
+<h2>Alert table <span class="muted" id="alerts-count" data-live style="font-weight:normal">({{ total }} matching)</span></h2>
 {% if chips %}
 <p class="row-actions">{% for c in chips %}<a class="badge info" href="/alerts?{{ c.qs }}" aria-label="Remove filter {{ c.label }}" title="Remove filter">{{ c.label }} ×</a>{% endfor %}</p>
 {% endif %}
@@ -80,7 +82,7 @@
 <div class="table-wrap">
 <table class="data sortable" id="alerts-table" data-server-sort>
   <thead><tr><th data-key="id">Alert ID</th><th data-key="time">Time (UTC)</th><th data-key="src">Source</th><th data-key="dest">Destination</th><th data-key="proto">Proto</th><th data-key="class">Class</th><th data-key="severity">Severity</th></tr></thead>
-  <tbody>
+  <tbody id="alerts-rows" data-live>
   {% for a in rows %}
   <tr class="clickable" data-alert="{{ a.id }}" data-direction="{{ a.direction or '' }}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Open details for alert {{ a.id }}" title="Show alert details">
     <td>{{ a.id }}</td>
@@ -120,6 +122,7 @@
 {% if selected %}
 <script src="/static/vendor/chart.umd.min.js"></script>
 <script src="/static/js/binsettings.js"></script>
+<script type="application/json" id="alerts-mix-data">{{ mix | tojson }}</script>
 <script>
 (function () {
   const css = getComputedStyle(document.documentElement);
@@ -132,6 +135,7 @@
                    alerts: [{{ alert_counts | tojson }}, "alert-series", css.getPropertyValue("--danger").trim()] };
   const binMinutes = {{ bin_minutes }};
   const binLabel = m => (m % 60 === 0 ? `${m / 60} h` : `${m} min`);
+  const seriesAppliers = [];
   document.querySelectorAll(".chart-box[data-series]").forEach(box => {
     const key = box.dataset.series, [rows, api, color] = series[key];
     const card = box.closest(".card");
@@ -145,7 +149,9 @@
                  scales: { y: { beginAtZero: true, title: { display: true, text: key } } } }
     });
     let handle;
+    let currentMinutes = binMinutes;
     const apply = async m => {
+      currentMinutes = m;
       handle.setCurrent(m);
       const fresh = await getJSON(`/api/analyses/{{ selected.id }}/${api}?minutes=${m}`);
       chart.data.labels = fresh.map(p => p.t);
@@ -154,9 +160,15 @@
       card.querySelector(".js-bin-label").textContent = binLabel(m);
     };
     handle = binSettings(box, { current: binMinutes, unit: "min", unitMin: 1, onApply: apply, onReset: () => apply(binMinutes) });
+    seriesAppliers.push(() => apply(currentMinutes));
+  });
+  document.addEventListener("live:updated", e => {
+    // Charts are not swapped: refetch each with its current bin; if a chart appeared that had no data at load, reload.
+    if (e.detail.doc.querySelectorAll(".chart-box[data-series]").length > seriesAppliers.length) return location.reload();
+    seriesAppliers.forEach(apply => apply());
   });
 
-  const mix = {{ mix | tojson }};
+  let mix = JSON.parse(document.getElementById("alerts-mix-data").textContent);
   const mixCanvas = document.getElementById("mix-chart");
   if (mixCanvas) {
     const SEV = {1: "High", 2: "Medium", 3: "Low", 4: "Info"};
@@ -176,7 +188,9 @@
                                   return `${truncate(name)} — ${share.toFixed(1)}%`;
                                 } } } } }
     });
+    let currentKind = "classtype";
     const show = kind => {
+      currentKind = kind;
       const items = mix[kind].map(m => ({ label: label(kind, m.key), share: m.share * 100, count: m.count }));
       chart.data.labels = items.map(m => m.label);
       const ds = chart.data.datasets[0];
@@ -188,6 +202,11 @@
       document.querySelectorAll("[data-mix]").forEach(b => b.classList.toggle("primary", b.dataset.mix === kind));
     };
     document.querySelectorAll("[data-mix]").forEach(b => b.addEventListener("click", () => show(b.dataset.mix)));
+    document.addEventListener("live:updated", e => {
+      const el = e.detail.doc.getElementById("alerts-mix-data");
+      mix = el ? JSON.parse(el.textContent) : mix;
+      show(currentKind);
+    });
     show("classtype");
   }
 
@@ -290,11 +309,15 @@
     if (activeRow) activeRow.focus();
   }
 
-  document.querySelectorAll("tr[data-alert]").forEach(row => {
-    row.addEventListener("click", () => open(row));
-    row.addEventListener("keydown", e => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(row); }
-    });
+  // Delegated on document so rows replaced by a live update keep working.
+  document.addEventListener("click", e => {
+    const row = e.target.closest("tr[data-alert]");
+    if (row) open(row);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const row = e.target.closest("tr[data-alert]");
+    if (row) { e.preventDefault(); open(row); }
   });
   closeBtn.addEventListener("click", closeModal);
   backdrop.addEventListener("click", e => { if (e.target === backdrop) closeModal(); });

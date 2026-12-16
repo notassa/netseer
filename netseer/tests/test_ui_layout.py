@@ -39,6 +39,8 @@ def test_live_refresh_shown_only_for_running_live(analysed):
     client, conn = analysed
     page = client.get("/alerts").text
     assert 'id="live-refresh"' not in page
+    assert all(m in page for m in ('id="alerts-count" data-live', 'id="alerts-rows" data-live',
+                                   'id="alerts-top-devices" data-live', 'id="alerts-mix-data"'))
 
     conn.execute("UPDATE analyses SET mode='live', status='running' WHERE id=1")
     topbar = client.get("/alerts").text.split('<header class="topbar">', 1)[1].split("</header>", 1)[0]

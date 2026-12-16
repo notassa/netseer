@@ -414,6 +414,7 @@ def test_devices_table_has_data_column(analysed):
     assert ">Data</th>" in head
     assert "/static/js/protopies.js" in page
     assert 'class="device-protos"' in page
+    assert 'id="devices-rows" data-live' in page
 
 
 def test_network_has_protocol_pies(analysed):

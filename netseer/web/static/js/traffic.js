@@ -92,6 +92,8 @@ window.trafficChart = function (traffic, dataUnit, analysisId) {
     }).catch(() => { /* leave the chart unchanged on error */ });
   };
 
+  document.addEventListener("live:updated", () => fetchTraffic(`/api/analyses/${analysisId}/traffic?seconds=${seconds}`));
+
   settings = binSettings(canvas.closest(".chart-box"), {
     current: traffic.seconds,
     unit: "s",

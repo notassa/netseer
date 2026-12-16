@@ -62,7 +62,7 @@
     <div class="table-wrap">
     <table class="data sortable" id="analyses">
       <thead><tr><th data-key="name">Name</th><th data-key="mode">Mode</th><th data-key="status">Status</th><th data-key="alerts">Alerts</th><th data-key="created">Created (UTC)</th></tr></thead>
-      <tbody>
+      <tbody id="analyses-rows" data-live>
       {% for a in rows %}
       {% set notes = info.get(a.id, []) %}
       {% set warns = notes | selectattr("level", "equalto", "warning") | list %}
@@ -213,7 +213,11 @@
   const v = n => css.getPropertyValue(n).trim();
   Chart.defaults.color = v("--muted"); Chart.defaults.borderColor = v("--border");
   trafficChart({{ traffic | tojson }}, "{{ data_unit }}", {{ selected.id }});
-  protoPies(document.getElementById("network-protos"), {{ selected.id }}, "", "{{ data_unit }}");
+  let pies = protoPies(document.getElementById("network-protos"), {{ selected.id }}, "", "{{ data_unit }}");
+  document.addEventListener("live:updated", () => {
+    if (pies) pies.destroy();
+    pies = protoPies(document.getElementById("network-protos"), {{ selected.id }}, "", "{{ data_unit }}");
+  });
 })();
 </script>
 {% endif %}
@@ -223,10 +227,10 @@
 (function () {
   const active = {{ active_statuses | list | tojson }};
   const selectedId = {{ (selected.id if selected else none) | tojson }};
-  const rows = [...document.querySelectorAll("#analyses tr[data-id]")].filter(r => active.includes(r.dataset.status));
-  if (!rows.length) return;
+  const rows = () => [...document.querySelectorAll("#analyses tr[data-id]")].filter(r => active.includes(r.dataset.status));
+  if (!rows().length) return;
   const timer = setInterval(async () => {
-    for (const row of rows) {
+    for (const row of rows()) {
       try {
         const s = await getJSON(`/api/analyses/${row.dataset.id}/status`);
         if (s.message !== null && s.status !== row.dataset.status) { location.reload(); return; }   // live: new buttons
@@ -273,15 +277,17 @@
     backdrop.classList.remove("open");
     if (lastRow) { lastRow.focus(); lastRow = null; }
   };
-  document.querySelectorAll("#analyses tr[data-id]").forEach(row => {
-    const blocked = e => e.target.closest("a,button,input,select,textarea,summary,form");
-    row.addEventListener("click", e => { if (!blocked(e)) open(row); });
-    row.addEventListener("keydown", e => {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      if (blocked(e)) return;
-      e.preventDefault();
-      open(row);
-    });
+  const blocked = e => e.target.closest("a,button,input,select,textarea,summary,form");
+  document.addEventListener("click", e => {
+    const row = e.target.closest("#analyses tr[data-id]");
+    if (row && !blocked(e)) open(row);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const row = e.target.closest("#analyses tr[data-id]");
+    if (!row || blocked(e)) return;
+    e.preventDefault();
+    open(row);
   });
   document.querySelectorAll(".js-modal-close").forEach(btn => btn.addEventListener("click", () => {
     close(btn.closest(".modal-backdrop"));

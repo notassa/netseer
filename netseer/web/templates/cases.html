@@ -6,9 +6,9 @@
 {% if not selected %}
 <div class="card">Choose an analysis in the header, or upload a capture on the <a href="/network">Network</a> page.</div>
 {% else %}
-<p class="muted">Cases: alert groups that NetSeer linked with a correlation rule, scored by likelihood × impact.
+<p class="muted" id="cases-intro" data-live>Cases: alert groups that NetSeer linked with a correlation rule, scored by likelihood × impact.
   {{ n_alerts }} alerts → {{ n_groups }} alert groups → {{ total }} cases. Fewer rows means less to read, not fewer threats.</p>
-<h2>Cases <span class="muted" style="font-weight:normal">({{ rows | length }} matching)</span></h2>
+<h2>Cases <span class="muted" style="font-weight:normal" id="cases-count" data-live>({{ rows | length }} matching)</span></h2>
 <form method="get" action="/cases" class="filters">
   <div><label for="f-q">Search</label>{{ search_input("f-q", "q", params.q, options, "title or IP") }}</div>
   <div><label for="f-band">Band</label>
@@ -24,7 +24,7 @@
 <div class="table-wrap">
 <table class="data sortable" id="cases-table">
   <thead><tr><th data-key="id">Case ID</th><th data-key="band">Band</th><th data-key="score">Score</th><th data-key="title">Title</th><th data-key="rule">Rule</th><th data-key="hosts">Hosts</th><th data-key="span">Span (UTC)</th><th data-key="alerts">Alerts</th></tr></thead>
-  <tbody>
+  <tbody id="cases-rows" data-live>
   {% for i in rows %}
   <tr class="clickable" data-href="/cases/{{ i.id }}">
     <td>{{ i.id }}</td>

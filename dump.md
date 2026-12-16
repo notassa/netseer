@@ -7,9 +7,9 @@ How it works (see CLAUDE.md "dump.md: idea inbox"):
 - Prompt "read dump.md #Inbox"
 
 ## Inbox
-- find the best method to update the ui without refreshing the page.
 
 ## Reviewed
+- [2026-12-16] Update the UI without refreshing the page → conflicted with CONCEPTS A13 (page reloads each interval); owner chose fetch + swap (over a JSON API + JS render, or SSE push): app.js swaps `data-live` regions, charts/map refetch on `live:updated`, reload only as fallback; Information page still reloads → CONCEPTS A13, brief §6c, RAD-PLAN → this commit
 - [2026-12-16] Check AbuseIPDB & VirusTotal enrichment works → already done (0d05065): ti_cache 147 rows per source, newest 2026-12-16 09:38 (live 12), 0 ti_failed audits; 8 of 10 live-12 cases carry a reputation; Playwright on a DB copy: case 1924 shows L5 "208.95.112.1: reputation 1.8/9 (VirusTotal)", left out by the raise-only rule (A5), no page errors; prompt_maker also passes it to the LLM → no docs → this commit
 - [2026-12-16] Live: network discovery & device linking don't work like offline → bug: `live.tick` never ran `run_discovery`, so alert links (red) and networks appeared only after Reprocess; now every tick, network evidence merged across ticks (in memory) → CONCEPTS A13, brief §6c, RAD-PLAN → this commit
 - [2026-12-16] Live: arp-scan + nmap device discovery → conflicted with CONCEPTS §Live-mode privilege/A13 (passive, narrow sudoers); owner approved the amendment: one scan at live start (arp-scan --localnet, nmap -sS --top-ports 100) in `netseer-scan@` unit, own-scan alerts dropped, setting on by default; needs owner install (apt, unit, sudoers) → CONCEPTS A9/A13/A15, brief §6c, WRITEUP §9, RAD-PLAN → this commit
