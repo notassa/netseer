@@ -11,7 +11,7 @@
   <div class="card">
     <h2 style="margin-top:0">{{ title }} per <span class="js-bin-label">{{ bin_label }}</span></h2>
     {% if rows %}
-    <div class="chart-box" data-series="{{ key }}"><canvas id="{{ key }}-chart"></canvas></div>
+    <div class="chart-box" data-series="{{ key }}"><div class="chart-scroll"><div class="chart-inner"><canvas id="{{ key }}-chart"></canvas></div></div></div>
     {% else %}<p class="muted">{{ empty }}</p>{% endif %}
   </div>
 {% endmacro %}
@@ -136,10 +136,13 @@
   const binMinutes = {{ bin_minutes }};
   const binLabel = m => (m % 60 === 0 ? `${m / 60} h` : `${m} min`);
   const seriesAppliers = [];
+  const PX_PER_BIN = 8;
   document.querySelectorAll(".chart-box[data-series]").forEach(box => {
     const key = box.dataset.series, [rows, api, color] = series[key];
     const card = box.closest(".card");
-    const chart = new Chart(document.getElementById(`${key}-chart`), {
+    const canvas = document.getElementById(`${key}-chart`);
+    const inner = canvas.parentElement, scroller = inner.parentElement;
+    const chart = new Chart(canvas, {
       type: "line",
       data: { labels: rows.map(p => p.t),
               datasets: [{ label: key, data: rows.map(p => p[key]), borderColor: color,
@@ -148,6 +151,12 @@
                  plugins: { legend: { display: false } },
                  scales: { y: { beginAtZero: true, title: { display: true, text: key } } } }
     });
+    const fitWidth = () => {
+      const want = chart.data.labels.length * PX_PER_BIN;
+      inner.style.width = want > scroller.clientWidth ? want + "px" : "";
+      scroller.scrollLeft = 0;
+    };
+    fitWidth();
     let handle;
     let currentMinutes = binMinutes;
     const apply = async m => {
@@ -157,6 +166,8 @@
       chart.data.labels = fresh.map(p => p.t);
       chart.data.datasets[0].data = fresh.map(p => p[key]);
       chart.update();
+      fitWidth();
+      chart.resize();
       card.querySelector(".js-bin-label").textContent = binLabel(m);
     };
     handle = binSettings(box, { current: binMinutes, unit: "min", unitMin: 1, onApply: apply, onReset: () => apply(binMinutes) });

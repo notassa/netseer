@@ -10,6 +10,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import sqlite3
+import threading
 import time
 
 import httpx
@@ -22,6 +23,9 @@ SOURCES = ("abuseipdb", "virustotal")
 MAX_IPS = 20                   # per enrichment run, busiest cases first
 VT_GAP_S = 15                  # VirusTotal free tier: 4 lookups a minute
 TIMEOUT_S = 20
+
+_VT_LOCK = threading.Lock()
+_vt_last = float("-inf")       # time.monotonic() of the last VirusTotal call
 
 
 def enabled(conn: sqlite3.Connection) -> bool:
@@ -67,6 +71,12 @@ def cached(conn: sqlite3.Connection, ips: list[str]) -> dict[str, dict[str, dict
     return out
 
 
+def _store(conn: sqlite3.Connection, source: str, ip: str, result: dict) -> None:
+    """Persist one lookup result in ti_cache (kept until Detonate)."""
+    conn.execute("INSERT OR REPLACE INTO ti_cache(indicator, source, result_json, fetched_at) VALUES (?, ?, ?, ?)",
+                 (f"{source}:{ip}", source, json.dumps(result), db.utcnow()))
+
+
 def l5(results: dict[str, dict[str, dict]]) -> tuple[float, str, str] | None:
     """L5 = max(AbuseIPDB/100, VT malicious/5) × 9 over the case's IPs, with the IP and source; None if unknown."""
     best = max(((res["score"], ip, src) for ip, by in results.items() for src, res in by.items()
@@ -76,6 +86,7 @@ def l5(results: dict[str, dict[str, dict]]) -> tuple[float, str, str] | None:
 
 def enrich(conn: sqlite3.Connection, analysis_id: int, sleep=time.sleep) -> int:
     """Look up the external IPs of the analysis's top cases that are not cached; returns lookups."""
+    global _vt_last
     keys = {s: get_key(conn, s) for s in SOURCES}
     if not any(keys.values()):
         return 0
@@ -97,15 +108,59 @@ def enrich(conn: sqlite3.Connection, analysis_id: int, sleep=time.sleep) -> int:
                                        (f"{source}:{ip}",)).fetchone():
                 continue            # results are kept until Detonate: each IP is looked up once
             if source == "virustotal":
-                if vt_called:
-                    sleep(VT_GAP_S)
-                vt_called = True
-            try:
-                result = fetch(source, ip, key)
-            except (httpx.HTTPError, KeyError, ValueError) as exc:
-                db.audit(conn, None, "ti_failed", f"{source} {ip}: {exc}"[:500])
-                continue
-            conn.execute("INSERT OR REPLACE INTO ti_cache(indicator, source, result_json, fetched_at) VALUES (?, ?, ?, ?)",
-                         (f"{source}:{ip}", source, json.dumps(result), db.utcnow()))
+                with _VT_LOCK:
+                    if vt_called:
+                        sleep(VT_GAP_S)
+                    vt_called = True
+                    try:
+                        result = fetch(source, ip, key)
+                    except (httpx.HTTPError, KeyError, ValueError) as exc:
+                        db.audit(conn, None, "ti_failed", f"{source} {ip}: {exc}"[:500])
+                        continue
+                    finally:
+                        _vt_last = time.monotonic()
+            else:
+                try:
+                    result = fetch(source, ip, key)
+                except (httpx.HTTPError, KeyError, ValueError) as exc:
+                    db.audit(conn, None, "ti_failed", f"{source} {ip}: {exc}"[:500])
+                    continue
+            _store(conn, source, ip, result)
             n += 1
     return n
+
+
+def lookup_one(conn: sqlite3.Connection, ip: str, sleep=time.sleep, clock=time.monotonic) -> dict:
+    """On-demand reputation lookup of one external IP, cached first (Devices pop-up).
+
+    Returns {"ip": ip, "off": no TI keys set, "public": ip is external, "results": {source: result},
+    "errors": {source: message}}; fetch errors are recorded and never raised.
+    """
+    global _vt_last
+    results = dict(cached(conn, [ip]).get(ip, {}))
+    out = {"ip": ip, "off": not enabled(conn), "public": _public(ip), "results": results, "errors": {}}
+    if out["off"] or not out["public"]:
+        return out
+    for source in SOURCES:
+        key = get_key(conn, source)
+        if not key or source in results:
+            continue
+        try:
+            if source == "virustotal":
+                with _VT_LOCK:
+                    wait = VT_GAP_S - (clock() - _vt_last)
+                    if wait > 0:
+                        sleep(wait)
+                    try:
+                        result = fetch(source, ip, key)
+                    finally:
+                        _vt_last = clock()
+            else:
+                result = fetch(source, ip, key)
+        except (httpx.HTTPError, KeyError, ValueError) as exc:
+            db.audit(conn, None, "ti_failed", f"{source} {ip}: {exc}"[:500])
+            out["errors"][source] = str(exc)[:200]
+            continue
+        _store(conn, source, ip, result)
+        results[source] = result
+    return out

@@ -39,7 +39,7 @@
   <thead><tr><th data-key="prefix">Network</th><th data-key="confidence">Confidence</th><th data-key="vlan">VLAN</th><th data-key="gateway">Gateway</th><th data-key="hosts">Hosts</th><th>Evidence</th></tr></thead>
   <tbody id="networks-rows" data-live>
   {% for n in networks %}
-  <tr>
+  <tr class="clickable" data-network="{{ loop.index }}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Open details for network {{ n.prefix }}" title="Show network details">
     <td>{{ n.prefix }}{% if not n.in_lan %} <span class="badge warn" title="Outside the LAN CIDRs">outside LAN</span>{% endif %}</td>
     <td data-sort="{{ ['certain', 'strong', 'probable', 'looks local'].index(n.confidence) }}"><span class="badge {{ 'ok' if n.confidence == 'certain' else 'info' if n.confidence == 'strong' else 'warn' if n.confidence == 'looks local' else '' }}">{{ n.confidence }}</span></td>
     <td>{{ n.vlans | join(', ') if n.vlans else '' }}</td>
@@ -103,7 +103,7 @@
   <thead><tr><th data-key="ip">IP</th><th data-key="hostname">Hostname</th><th data-key="direction">Direction</th><th data-key="first">First seen (UTC)</th><th data-key="last">Last seen (UTC)</th><th data-key="flows">Flows</th><th data-key="bytes">Data</th><th data-key="alerts">Alerts</th><th>Ports</th><th>Talked to</th></tr></thead>
   <tbody id="external-rows" data-live>
   {% for e in externals %}
-  <tr>
+  <tr class="clickable" data-external="{{ e.ip }}" data-external-idx="{{ loop.index }}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Open details for external source {{ e.ip }}" title="Show external source details">
     <td>{{ e.ip }}</td>
     <td>{{ unk(e.hostname) }}</td>
     <td>{{ {"inbound": "Inbound (it connected in)", "outbound": "Outbound (we connected out)", "both": "Both ways"}.get(e.direction) or unk(none) }}</td>
@@ -126,6 +126,40 @@
 {% endblock %}
 
 {% block modals %}
+{% if selected %}
+<div class="modal-backdrop" id="external-modal" role="dialog" aria-modal="true" aria-labelledby="external-modal-title">
+  <div class="modal">
+    <header style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1rem">
+      <h2 id="external-modal-title" style="margin:0">External source</h2>
+      <button class="btn small" id="external-close" type="button">Close</button>
+    </header>
+    <div id="external-body"></div>
+  </div>
+</div>
+<div id="external-popups" data-live>
+{% for e in externals %}
+<div class="external-popup" id="external-popup-{{ loop.index }}" hidden>
+  <table class="data">
+    <tbody>
+      <tr><th>IP</th><td>{{ e.ip }}</td></tr>
+      <tr><th>Hostname</th><td>{{ unk(e.hostname) }}</td></tr>
+      <tr><th>Direction</th><td>{{ {"inbound": "Inbound (it connected in)", "outbound": "Outbound (we connected out)", "both": "Both ways"}.get(e.direction) or unk(none) }}</td></tr>
+      <tr><th>First seen</th><td>{{ (e.first_seen or '')[:19] | replace('T', ' ') }}</td></tr>
+      <tr><th>Last seen</th><td>{{ (e.last_seen or '')[:19] | replace('T', ' ') }}</td></tr>
+      <tr><th>Flows</th><td>{{ e.n_flows }}</td></tr>
+      <tr><th>Data</th><td>{{ (e.bytes / 1048576) | round(2) }} MB</td></tr>
+      <tr><th>Alerts</th><td>{% if e.n_alerts %}<span class="badge warn">{{ e.n_alerts }}</span>{% else %}0{% endif %}</td></tr>
+      <tr><th>Ports</th><td>{% for p in e.ports %}<span class="badge">{{ p }}</span> {% else %}<span class="muted">—</span>{% endfor %}</td></tr>
+      <tr><th>Talked to</th><td>{{ e.peers | join(", ") }}</td></tr>
+    </tbody>
+  </table>
+  <p><a href="/alerts?src_ip={{ e.ip | urlencode }}">Alerts from this IP</a> · <a href="/alerts?dest_ip={{ e.ip | urlencode }}">Alerts to this IP</a></p>
+  <h3>Reputation</h3>
+  <div class="js-ti"></div>
+</div>
+{% endfor %}
+</div>
+{% endif %}
 {% if pending and user.role == "admin" %}
 <div class="modal-backdrop {{ 'open' if show_modal }}" id="attribution-modal" role="dialog" aria-modal="true" aria-labelledby="attr-title">
   <div class="modal">
@@ -214,6 +248,32 @@
     <a href="/alerts?dest_ip={{ d.ip | urlencode }}">Alerts to this device</a><br>
     <a href="/cases?q={{ d.ip | urlencode }}">Cases</a>
   </p>
+</div>
+{% endfor %}
+</div>
+<div class="modal-backdrop" id="network-modal" role="dialog" aria-modal="true" aria-labelledby="network-modal-title">
+  <div class="modal">
+    <header style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1rem">
+      <h2 id="network-modal-title" style="margin:0">Network</h2>
+      <button class="btn small" id="network-close" type="button">Close</button>
+    </header>
+    <div id="network-body"></div>
+  </div>
+</div>
+<div id="network-popups" data-live>
+{% for n in networks %}
+<div class="network-popup" id="network-popup-{{ loop.index }}" hidden>
+  <table class="data">
+    <tbody>
+      <tr><th>Network</th><td>{{ n.prefix }}{% if not n.in_lan %} <span class="badge warn" title="Outside the LAN CIDRs">outside LAN</span>{% endif %}</td></tr>
+      <tr><th>Confidence</th><td><span class="badge {{ 'ok' if n.confidence == 'certain' else 'info' if n.confidence == 'strong' else 'warn' if n.confidence == 'looks local' else '' }}">{{ n.confidence }}</span></td></tr>
+      <tr><th>VLAN</th><td>{{ n.vlans | join(', ') if n.vlans else unk(none) }}</td></tr>
+      <tr><th>Gateway</th><td>{% if n.gateway %}{{ n.gateway }}{% if n.gateway_mac %}<br><span class="muted">{{ n.gateway_mac }}</span>{% endif %}{% else %}{{ unk(none) }}{% endif %}</td></tr>
+      <tr><th>Hosts</th><td>{{ n.hosts }}</td></tr>
+      <tr><th>Host sample</th><td>{{ n.sample | join(', ') }}{% if n.hosts > (n.sample | length) %} … and {{ n.hosts - (n.sample | length) }} more{% endif %}</td></tr>
+      <tr><th>Evidence</th><td>{% for e in n.evidence %}<div>{{ e }}</div>{% endfor %}</td></tr>
+    </tbody>
+  </table>
 </div>
 {% endfor %}
 </div>
@@ -551,6 +611,134 @@
   document.addEventListener("keydown", e => {
     if (e.key !== "Enter" && e.key !== " ") return;
     const row = e.target.closest("tr[data-device]");
+    if (!row || e.target.closest("form, select, button, a, input")) return;
+    e.preventDefault();
+    open(row);
+  });
+  closeBtn.addEventListener("click", closeModal);
+  backdrop.addEventListener("click", e => { if (e.target === backdrop) closeModal(); });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && backdrop.classList.contains("open")) closeModal();
+  });
+})();
+(function () {
+  const backdrop = document.getElementById("network-modal");
+  if (!backdrop) return;
+  const body = document.getElementById("network-body");
+  const closeBtn = document.getElementById("network-close");
+  let activeRow = null;
+
+  function open(row) {
+    activeRow = row;
+    const content = document.getElementById("network-popup-" + row.dataset.network);
+    body.innerHTML = content ? content.innerHTML : "";
+    backdrop.classList.add("open");
+    closeBtn.focus();
+  }
+  function closeModal() {
+    backdrop.classList.remove("open");
+    if (activeRow) activeRow.focus();
+  }
+  document.addEventListener("click", e => {
+    const row = e.target.closest("tr[data-network]");
+    if (!row || e.target.closest("form, select, button, a, input")) return;
+    open(row);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const row = e.target.closest("tr[data-network]");
+    if (!row || e.target.closest("form, select, button, a, input")) return;
+    e.preventDefault();
+    open(row);
+  });
+  closeBtn.addEventListener("click", closeModal);
+  backdrop.addEventListener("click", e => { if (e.target === backdrop) closeModal(); });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && backdrop.classList.contains("open")) closeModal();
+  });
+})();
+(function () {
+  const backdrop = document.getElementById("external-modal");
+  if (!backdrop) return;
+  const title = document.getElementById("external-modal-title");
+  const body = document.getElementById("external-body");
+  const closeBtn = document.getElementById("external-close");
+  let activeRow = null, tiReq = 0;
+
+  function open(row) {
+    activeRow = row;
+    const content = document.getElementById("external-popup-" + row.dataset.externalIdx);
+    title.textContent = "External source " + row.dataset.external;
+    body.innerHTML = content ? content.innerHTML : "";
+    const ti = body.querySelector(".js-ti");
+    if (ti) fillTi(ti, row.dataset.external);
+    backdrop.classList.add("open");
+    closeBtn.focus();
+  }
+  function closeModal() {
+    backdrop.classList.remove("open");
+    tiReq++;
+    if (activeRow) activeRow.focus();
+  }
+  function fillTi(el, ip) {
+    const mine = ++tiReq;
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.textContent = "Looking up…";
+    el.replaceChildren(p);
+    fetch("/api/ti/" + encodeURIComponent(ip), { method: "POST", headers: { "X-CSRF-Token": csrfToken() } })
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(data => { if (mine === tiReq) renderTi(el, data); })
+      .catch(() => {
+        if (mine !== tiReq) return;
+        const m = document.createElement("p");
+        m.className = "muted";
+        m.textContent = "Lookup failed.";
+        el.replaceChildren(m);
+      });
+  }
+  function renderTi(el, data) {
+    const frag = document.createDocumentFragment();
+    const line = (text, cls) => {
+      const p = document.createElement("p");
+      p.textContent = text;
+      if (cls) p.className = cls;
+      frag.appendChild(p);
+    };
+    if (data.off && !Object.keys(data.results || {}).length) {
+      line("Threat intelligence is off (no AbuseIPDB or VirusTotal key in Settings).", "muted");
+    } else if (!data.public) {
+      line("Not a public address, not looked up.", "muted");
+    } else {
+      const results = data.results || {}, errors = data.errors || {};
+      if (errors.abuseipdb) {
+        line("AbuseIPDB: lookup failed (" + errors.abuseipdb + ")");
+      } else if (results.abuseipdb) {
+        const r = results.abuseipdb;
+        line("AbuseIPDB: confidence " + Math.round(r.score * 100) + "%" + (r.reports != null ? ", " + r.reports + " reports" : "") + (r.country ? ", country " + r.country : ""));
+      } else {
+        line("AbuseIPDB: not looked up", "muted");
+      }
+      if (errors.virustotal) {
+        line("VirusTotal: lookup failed (" + errors.virustotal + ")");
+      } else if (results.virustotal) {
+        const r = results.virustotal;
+        line(r.engines ? "VirusTotal: " + r.malicious + " of " + r.engines + " engines malicious" : "VirusTotal: no engine results");
+      } else {
+        line("VirusTotal: not looked up", "muted");
+      }
+      line("Case scores use new reputation after Re-analyse or Reprocess.", "muted");
+    }
+    el.replaceChildren(frag);
+  }
+  document.addEventListener("click", e => {
+    const row = e.target.closest("tr[data-external]");
+    if (!row || e.target.closest("form, select, button, a, input")) return;
+    open(row);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const row = e.target.closest("tr[data-external]");
     if (!row || e.target.closest("form, select, button, a, input")) return;
     e.preventDefault();
     open(row);

@@ -254,3 +254,88 @@ def test_virustotal_rate_limit_waits_between_calls_even_on_failure(conn, monkeyp
     assert ti.enrich(conn, 1, sleep=sleeps.append) == 1
     assert calls == [("virustotal", ips[0]), ("virustotal", ips[1])]
     assert sleeps == [ti.VT_GAP_S]                          # none before the first VT call, one before the second
+
+
+def test_lookup_one_cache_hit_makes_no_fetch(conn, monkeypatch):  # noqa: F811
+    keystore.set_key(conn, "abuseipdb", "k")
+    monkeypatch.setattr(ti, "_public", lambda ip: True)
+    conn.execute("INSERT INTO ti_cache(indicator, source, result_json, fetched_at) "
+                 "VALUES (?, 'abuseipdb', ?, 'x')", (f"abuseipdb:{EXT}", json.dumps({"score": 0.7})))
+    calls = []
+    monkeypatch.setattr(ti, "fetch", lambda source, ip, key: calls.append(ip) or {"score": 0.0})
+    out = ti.lookup_one(conn, EXT)
+    assert calls == [] and out["results"] == {"abuseipdb": {"score": 0.7}}
+
+
+def test_lookup_one_miss_fetches_and_stores(conn, monkeypatch):  # noqa: F811
+    keystore.set_key(conn, "abuseipdb", "k")
+    monkeypatch.setattr(ti, "_public", lambda ip: True)
+    calls = []
+    monkeypatch.setattr(ti, "fetch", lambda source, ip, key: calls.append((source, ip)) or {"score": 0.4})
+    out = ti.lookup_one(conn, EXT)
+    assert calls == [("abuseipdb", EXT)] and out["results"]["abuseipdb"] == {"score": 0.4}
+    row = conn.execute("SELECT result_json FROM ti_cache WHERE indicator = ?", (f"abuseipdb:{EXT}",)).fetchone()
+    assert row and json.loads(row[0]) == {"score": 0.4}
+
+
+def test_lookup_one_private_ip_does_not_fetch(conn, monkeypatch):  # noqa: F811
+    keystore.set_key(conn, "abuseipdb", "k")
+    monkeypatch.setattr(ti, "_public", lambda ip: False)
+    calls = []
+    monkeypatch.setattr(ti, "fetch", lambda source, ip, key: calls.append(ip) or {"score": 0.0})
+    out = ti.lookup_one(conn, "10.0.0.1")
+    assert calls == [] and out["public"] is False and out["results"] == {}
+
+
+def test_lookup_one_no_keys_is_off(conn, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(ti, "_public", lambda ip: True)
+    calls = []
+    monkeypatch.setattr(ti, "fetch", lambda source, ip, key: calls.append(ip) or {"score": 0.0})
+    out = ti.lookup_one(conn, EXT)
+    assert out["off"] is True and calls == []
+
+
+def test_lookup_one_vt_gap_waits_between_calls(conn, monkeypatch):  # noqa: F811
+    keystore.set_key(conn, "virustotal", "k")
+    monkeypatch.setattr(ti, "_public", lambda ip: True)
+    monkeypatch.setattr(ti, "_vt_last", float("-inf"))
+    monkeypatch.setattr(ti, "fetch", lambda source, ip, key: {"score": 0.5})
+    sleeps = []
+    ticks = iter([100.0, 100.0, 103.0, 103.0])
+    ti.lookup_one(conn, "203.0.113.1", sleep=sleeps.append, clock=ticks.__next__)
+    ti.lookup_one(conn, "203.0.113.2", sleep=sleeps.append, clock=ticks.__next__)
+    assert sleeps == [12.0]                                 # 15 - (103.0 - 100.0), none before the first
+
+
+def test_lookup_one_fetch_error_records_and_skips(conn, monkeypatch):  # noqa: F811
+    keystore.set_key(conn, "abuseipdb", "k")
+    monkeypatch.setattr(ti, "_public", lambda ip: True)
+    monkeypatch.setattr(ti, "fetch", lambda source, ip, key: (_ for _ in ()).throw(httpx.HTTPError("boom")))
+    out = ti.lookup_one(conn, EXT)
+    assert out["errors"] == {"abuseipdb": "boom"} and out["results"] == {}
+    assert conn.execute("SELECT 1 FROM ti_cache").fetchone() is None
+    row = conn.execute("SELECT detail FROM audit_log WHERE action = 'ti_failed'").fetchone()
+    assert row and row[0] == f"abuseipdb {EXT}: boom"
+
+
+def test_ti_endpoint_returns_json(scored, monkeypatch):  # noqa: F811
+    client, conn = scored
+    keystore.set_key(conn, "abuseipdb", "k")
+    monkeypatch.setattr(ti, "_public", lambda ip: True)
+    monkeypatch.setattr(ti, "fetch", lambda source, ip, key: {"score": 0.6})
+    headers = {"X-CSRF-Token": csrf(client, "/devices")}
+    r = client.post("/api/ti/198.51.100.66", headers=headers)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ip"] == "198.51.100.66" and body["results"]["abuseipdb"]["score"] == 0.6
+
+
+def test_ti_endpoint_rejects_bad_ip(scored):  # noqa: F811
+    client, _ = scored
+    headers = {"X-CSRF-Token": csrf(client, "/devices")}
+    assert client.post("/api/ti/not-an-ip", headers=headers).status_code == 400
+
+
+def test_ti_endpoint_needs_csrf(scored):  # noqa: F811
+    client, _ = scored
+    assert client.post("/api/ti/198.51.100.66").status_code == 400

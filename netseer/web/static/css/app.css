@@ -203,6 +203,7 @@ th.sort-head[data-dir="desc"]::after { content: " ▼"; }
 .list-plain li { padding: .4rem 0; border-bottom: 1px solid var(--border); }
 .list-plain li:last-child { border-bottom: none; }
 .table-more { display: flex; gap: .6rem; align-items: center; margin-top: .5rem; }
+.table-more[hidden] { display: none; }
 
 /* Case timeline (Gantt of alert groups): labels pinned left, plot scrolls sideways */
 .gantt { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }

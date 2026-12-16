@@ -274,7 +274,8 @@ deterministic.
 - **RBAC:** User = view only, checked on every route. CSRF tokens on every form.
 - **Audit log** of logins, failures, expiry, uploads, analyses, setting and key changes, with IP and MAC.
 - **External services are opt-in** (AbuseIPDB, VirusTotal, cloud LLM): own keys, encrypted at rest, public outside
-  IPs only, cached.
+  IPs only, cached; TI runs after an analysis (top cases, at most 20 IPs) or on demand for one IP when a user opens its
+  External source pop-up.
 - Mapped to ISO/IEC 27001:2022 Annex A and OWASP ASVS 5.0 (report Table 4.9/4.11).
 
 ---

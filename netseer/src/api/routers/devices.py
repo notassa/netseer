@@ -9,11 +9,12 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from netseer.src.api.deps import (distinct_values, get_db, layout_context, order_by, page_qs, paging, redirect, render,
-                                  require_admin, require_user, verify_csrf)
+                                  require_admin, require_user, verify_csrf, verify_csrf_header)
 from netseer.src.api.routers.home import format_total
 from netseer.src.api.routers.cases import case_rows
 from netseer.src.config import get_setting
 from netseer.src.database.db import audit
+from netseer.src.engine import ti
 from netseer.src.engine.acp import ensure_acp, rescore
 from netseer.src.engine.constants import DEVICE_TYPE, DEVICE_TYPE_LABEL
 from netseer.src.engine.netmap import build_map
@@ -235,3 +236,13 @@ def device_cases(device_id: int, user=Depends(require_user), conn: sqlite3.Conne
     return [{"id": i["id"], "title": i["title"], "band": i["band"]}
             for i in case_rows(conn, row["analysis_id"])
             if row["ip"] in i["src_ips"] or row["ip"] in i["dest_ips"]]
+
+
+@router.post("/api/ti/{ip}", dependencies=[Depends(verify_csrf_header)])
+def ti_lookup(ip: str, user=Depends(require_user), conn: sqlite3.Connection = Depends(get_db)) -> dict:
+    """On-demand reputation lookup of one external IP for the Devices pop-up (cached first)."""
+    try:
+        ipaddress.ip_address(ip)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Not an IP address.")
+    return ti.lookup_one(conn, ip)
