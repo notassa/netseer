@@ -20,6 +20,7 @@ from netseer.src.config import adopt_lan, analysis_lan, app_config, get_setting,
 from netseer.src.database import db
 from netseer.src.engine import discovery, oui, ti
 from netseer.src.engine.acp import rescore, run_acp
+from netseer.src.engine.evidence import NetEvidence
 from netseer.src.engine.ingest import PROGRESS, _clear_results, _progress_lock, _run_lock, classification_file, eve_dir, set_progress
 from netseer.src.engine.logger import EveLogger, canonical_ip, load_classtypes, own_identity, parse_networks, process_eve_file
 from netseer.src.engine.networks import run_discovery
@@ -38,6 +39,8 @@ MESSAGES = {
 _rx: dict[int, int] = {}             # session → mirror rx_packets at the last poll
 _inode: dict[int, int] = {}          # session → inode of its eve.json at the last read (rotation check)
 _last_tick: dict[int, float] = {}
+# shortcut: kept in memory only, so an app restart mid-session restarts it; Reprocess rebuilds it from eve.json.
+_evidence: dict[int, NetEvidence] = {}   # session → network evidence of all ticks so far
 _lock = threading.Lock()              # one advance/tick pass at a time (monitor thread and Stop button)
 
 
@@ -200,7 +203,7 @@ def stop(conn, data_dir: Path, analysis_id: int) -> None:
             tick(conn, data_dir, analysis_id)
         conn.execute("UPDATE analyses SET status = 'stopped', stopped_at = ? WHERE id = ?", (db.utcnow(), analysis_id))
         db.audit(conn, None, "live_stopped", f"analysis {analysis_id}")
-        for state in (_rx, _inode, _last_tick):
+        for state in (_rx, _inode, _last_tick, _evidence):
             state.pop(analysis_id, None)
 
 
@@ -237,7 +240,7 @@ def _new_lines(eve: Path, offset: int, analysis_id: int) -> tuple[list[str], int
 
 
 def tick(conn, data_dir: Path, analysis_id: int) -> int:
-    """Tail the session's eve.json: logger over the new lines, then ACP 3–6; returns the number of new lines.
+    """Tail the session's eve.json: logger over the new lines, then network discovery and ACP 3–6; returns the number of new lines.
 
     shortcut: the port-scan check sees one interval's flows at a time, so a scan slower than SCAN_MIN_PORTS
     ports per interval is missed; keep probe counts across ticks if that matters.
@@ -258,6 +261,9 @@ def tick(conn, data_dir: Path, analysis_id: int) -> int:
     log.finish(conn)
     oui.online_vendors(conn, analysis_id)
     conn.execute("UPDATE analyses SET eve_offset = ? WHERE id = ?", (offset, analysis_id))
+    evidence = _evidence.setdefault(analysis_id, NetEvidence())
+    evidence.merge(log.evidence)
+    run_discovery(conn, analysis_id, evidence)
     if log.n_alerts:
         run_acp(conn, analysis_id)
     return len(lines)

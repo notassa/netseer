@@ -10,6 +10,7 @@ import pytest
 from netseer.src.database import db
 from netseer.src.config import analysis_lan, set_setting, setting_defaults
 from netseer.src.engine import ingest, live
+from netseer.src.engine.evidence import NetEvidence
 from netseer.tests.test_auth import admin_client, csrf  # noqa: F401 - fixture
 from netseer.tests.test_contextor import conn  # noqa: F401 - fixture
 
@@ -218,6 +219,44 @@ def _flow_line() -> str:
                        "flow": {"start": "2026-10-22T10:00:59.0+0000", "end": "2026-10-22T10:00:59.5+0000",
                                 "pkts_toserver": 6, "pkts_toclient": 0, "bytes_toserver": 600,
                                 "bytes_toclient": 0}}) + "\n"
+
+
+def test_tick_links_alerts_and_discovers_networks(conn, tmp_path):  # noqa: F811
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) "
+                 "VALUES (6, 'Live', 'live', 'running', 'x')")
+    eve = ingest.eve_dir(tmp_path, 6) / "eve.json"
+    eve.parent.mkdir(parents=True)
+    eve.write_text(eve_line(1) + eve_line(2) + _flow_line())
+    assert live.tick(conn, tmp_path, 6) == 3
+    alerts = lambda: conn.execute("SELECT alerts FROM host_links WHERE analysis_id = 6 AND a = '10.0.0.5' "
+                                  "AND b = '203.0.113.9'").fetchone()[0]  # noqa: E731
+    assert alerts() == 2
+    with open(eve, "a") as fh:
+        fh.write(eve_line(3))
+    assert live.tick(conn, tmp_path, 6) == 1
+    assert alerts() == 3
+    assert conn.execute("SELECT flows FROM host_links WHERE analysis_id = 6 AND a = '10.0.0.5' "
+                        "AND b = '203.0.113.9'").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM analysis_info WHERE analysis_id = 6 "
+                        "AND kind = 'network'").fetchone()[0] >= 1
+
+
+def test_evidence_merge_skips_links_and_adds_counts():
+    a = NetEvidence()
+    b = NetEvidence()
+    a.gateway_macs.update({"aa:bb:cc:dd:ee:ff": 2, "11:22:33:44:55:66": 1})
+    b.gateway_macs.update({"aa:bb:cc:dd:ee:ff": 3, "77:88:99:aa:bb:cc": 4})
+    a.unanswered.update({"10.0.0.255": 2})
+    b.unanswered.update({"10.0.0.255": 1, "10.0.1.255": 5})
+    a.arp_askers.update({"10.0.0.1": {"10.0.0.5", "10.0.0.6"}})
+    b.arp_askers.update({"10.0.0.1": {"10.0.0.7"}, "10.0.1.1": {"10.0.1.2"}})
+    a.links[("10.0.0.5", "10.0.0.6")] = [1, 100, None, None]
+    b.links[("10.0.0.5", "10.0.0.6")] = [2, 200, None, None]
+    a.merge(b)
+    assert a.gateway_macs == {"aa:bb:cc:dd:ee:ff": 5, "11:22:33:44:55:66": 1, "77:88:99:aa:bb:cc": 4}
+    assert a.unanswered == {"10.0.0.255": 3, "10.0.1.255": 5}
+    assert a.arp_askers == {"10.0.0.1": {"10.0.0.5", "10.0.0.6", "10.0.0.7"}, "10.0.1.1": {"10.0.1.2"}}
+    assert a.links == {("10.0.0.5", "10.0.0.6"): [1, 100, None, None]}
 
 
 def test_reprocess_rebuilds_from_eve_and_keeps_device_types(conn, tmp_path):  # noqa: F811

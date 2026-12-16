@@ -4,6 +4,7 @@ Last updated: 2026-12-16
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/RAD-PLAN.md` (Build record, decisions to confirm), `docs/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-16] Live ticks now refresh network discovery and alert links (Devices map red links, networks) instead of only after Reprocess
 - [2026-12-16] Live discovery scan: arp-scan + nmap top 100 TCP ports from the LAN NIC at session start (netseer-scan@ unit, setting on by default), results imported as devices, own-scan alerts dropped; awaiting owner install
 - [2026-12-16] ./startnetseer.sh now restarts: runs the stop steps first, then starts the app
 - [2026-12-16] Devices table: one row per MAC (IPs sharing a MAC grouped unless the MAC has 3+ IPv4 addresses); type change applies to the whole row; data stays per IP

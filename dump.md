@@ -7,8 +7,11 @@ How it works (see CLAUDE.md "dump.md: idea inbox"):
 - Prompt "read dump.md #Inbox"
 
 ## Inbox
+- check if AbuseIPDB & virustotal enrichment works.
+- find the best method to update the ui without refreshing the page.
 
 ## Reviewed
+- [2026-12-16] Live: network discovery & device linking don't work like offline → bug: `live.tick` never ran `run_discovery`, so alert links (red) and networks appeared only after Reprocess; now every tick, network evidence merged across ticks (in memory) → CONCEPTS A13, brief §6c, RAD-PLAN → this commit
 - [2026-12-16] Live: arp-scan + nmap device discovery → conflicted with CONCEPTS §Live-mode privilege/A13 (passive, narrow sudoers); owner approved the amendment: one scan at live start (arp-scan --localnet, nmap -sS --top-ports 100) in `netseer-scan@` unit, own-scan alerts dropped, setting on by default; needs owner install (apt, unit, sudoers) → CONCEPTS A9/A13/A15, brief §6c, WRITEUP §9, RAD-PLAN → this commit
 - [2026-12-16] Internal devices table by MAC (router with 2 IPs) → conflicted with schema `UNIQUE (analysis_id, ip)` and A14; owner (after Wazuh/ELK comparison: agentless tools key by IP) chose a UI grouping: one row per MAC, not for MACs with 3+ IPv4 (router forwarding, one capture had 253); table is on Devices, not Network → CONCEPTS A10, brief §9, WRITEUP §9 → this commit
 - [2026-12-16] Live: top-bar countdown for page auto-update → new (no live page reloaded before); reload every `live_interval_s` (30 s) while the selected live session runs, paused while a pop-up/field/selection/AI generation/hidden tab → CONCEPTS A13, brief §6c → this commit

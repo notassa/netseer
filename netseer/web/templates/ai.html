@@ -149,7 +149,7 @@
       status.textContent = "Stopped. Nothing was saved.";
       return mode(false, "Explain with AI");
     }
-    status.textContent = "Generating… on this CPU it takes about a minute or two.";
+    status.textContent = "Generating… Usually takes about a minute or two.";
     mode(true);
     show(0);
     const r = await post(url);

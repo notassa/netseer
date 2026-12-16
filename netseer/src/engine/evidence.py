@@ -97,6 +97,30 @@ class NetEvidence:
                 link[2] = min(link[2] or ts, ts)
                 link[3] = max(link[3] or ts, ts)
 
+    def merge(self, other: "NetEvidence") -> None:
+        """Add another interval's evidence (not links: write_links already sums them in the database)."""
+        for ip, tags in other.vlans.items():
+            if ip in self.vlans or len(self.vlans) < MAX_VLAN_IPS:
+                mine = self.vlans.setdefault(ip, set())
+                for tag in tags:
+                    if len(mine) < MAX_VLANS_PER_IP:
+                        mine.add(tag)
+        for key, opt in other.dhcp.items():
+            self.dhcp.setdefault(key, opt)
+        self.gateway_macs.update(other.gateway_macs)
+        self.unanswered.update(other.unanswered)
+        for target, askers in other.arp_askers.items():
+            mine = self.arp_askers.get(target)
+            if mine is None:
+                if len(self.arp_askers) >= MAX_ARP_TARGETS:
+                    continue
+                mine = self.arp_askers[target] = set()
+            for asker in askers:
+                if len(mine) < MAX_ARP_ASKERS:
+                    mine.add(asker)
+        for key, mac in other.routers6.items():
+            self.routers6.setdefault(key, mac)
+
     def write_links(self, conn: sqlite3.Connection, analysis_id: int) -> None:
         """Store the host pairs (inside the caller's transaction)."""
         conn.executemany(

@@ -194,7 +194,7 @@ MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Mediu
 - **Capture service:** `config/systemd/netseer-live@.service` runs `suricata -c … --af-packet=%i -l /…/eves/<id>/` as user `netseer` with `AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN`. The app starts and stops it via `sudo systemctl start|stop netseer-live@<nic>`. The sudoers rule allows only those two commands for the `netseer` user. Pass the output dir through an environment file written per session.
 - **Tailer:**
   - Every *live processing interval*, read eve.json from `analyses.eve_offset` and handle log rotation (inode change → offset 0).
-  - Run logger on the new lines, then contextor + scorer over the session (incremental: new groups merge into open groups inside the windows).
+  - Run logger on the new lines, then `run_discovery` (alert counts per host pair + networks, A17; the session's `NetEvidence` is merged across ticks in memory, Reprocess rebuilds it after a restart), then contextor + scorer over the session (incremental: new groups merge into open groups inside the windows).
   - Save the offset.
 - New internal devices raise the attribution prompt (a non-blocking banner and modal).
 - **Auto-update:** while the selected analysis is a `running` live session, the top bar shows "Update in N s" (from `live_interval_s`, `layout_context` → `live_refresh_s`) and the page reloads at 0 (`app.js`); it shows "Update paused" and restarts the count while a modal is open, a form field has focus, text is selected, an AI explanation is generating or the tab is hidden.
