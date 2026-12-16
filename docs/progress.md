@@ -4,6 +4,7 @@ Last updated: 2026-12-16
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/RAD-PLAN.md` (Build record, decisions to confirm), `docs/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-16] ./startnetseer.sh now restarts: runs the stop steps first, then starts the app
 - [2026-12-16] Devices table: one row per MAC (IPs sharing a MAC grouped unless the MAC has 3+ IPv4 addresses); type change applies to the whole row; data stays per IP
 - [2026-12-16] Live: pages reload every live processing interval while the selected live session runs, with an "Update in N s" countdown in the top bar (pauses while the user is busy)
 - [2026-12-16] Name NetSeer's own machine "NetSeer" in every analysis (matched by its NIC MACs, or its IPs when the capture has no MACs)
