@@ -263,6 +263,7 @@ class EveLogger:
     nets: list[IPNetwork]
     oui_csv: str
     classtypes: dict[str, str]
+    own_tx: bool = True                    # False: the caller owns BEGIN/COMMIT around feed+finish (live tick)
     n_events: int = 0
     n_alerts: int = 0
     n_bad_lines: int = 0
@@ -519,14 +520,16 @@ class EveLogger:
     def _flush_alerts(self, conn: sqlite3.Connection) -> None:
         if not self._alerts:
             return
-        conn.execute("BEGIN")
+        if self.own_tx:
+            conn.execute("BEGIN")
         conn.executemany(
             "INSERT INTO alerts(analysis_id, ts, flow_id, src_ip, src_port, dest_ip, dest_port, proto, app_proto, "
             "sid, signature, category, classtype, priority, sig_severity, mitre_tactic, mitre_technique, direction, "
             "raw_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             self._alerts,
         )
-        conn.execute("COMMIT")
+        if self.own_tx:
+            conn.execute("COMMIT")
         self.n_alerts += len(self._alerts)
         self._alerts.clear()
 
@@ -576,12 +579,15 @@ class EveLogger:
         """Write remaining alerts, devices and packet statistics, and update the analysis counters."""
         self._scan_alerts()
         self._flush_alerts(conn)
-        conn.execute("BEGIN")
+        if self.own_tx:
+            conn.execute("BEGIN")
         try:
             self._write_rows(conn)
-            conn.execute("COMMIT")
+            if self.own_tx:
+                conn.execute("COMMIT")
         except Exception:
-            conn.execute("ROLLBACK")   # never leave it open: the caller's failure record would be rolled back with it
+            if self.own_tx:
+                conn.execute("ROLLBACK")   # never leave it open: the caller's failure record would be rolled back with it
             raise
 
     def _write_rows(self, conn: sqlite3.Connection) -> None:

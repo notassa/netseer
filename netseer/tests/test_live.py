@@ -241,6 +241,44 @@ def test_tick_links_alerts_and_discovers_networks(conn, tmp_path):  # noqa: F811
                         "AND kind = 'network'").fetchone()[0] >= 1
 
 
+def test_tick_rolls_back_alerts_and_offset_on_failure(conn, tmp_path, monkeypatch):  # noqa: F811
+    """A failed finish rolls back alerts, packet stats and the offset; the retry matches a clean single tick."""
+    from netseer.src.engine.logger import EveLogger
+    for aid in (7, 8):
+        conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) "
+                     "VALUES (?, 'Live', 'live', 'running', 'x')", (aid,))
+        eve = ingest.eve_dir(tmp_path, aid) / "eve.json"
+        eve.parent.mkdir(parents=True)
+        eve.write_text(eve_line(1) + eve_line(2) + _flow_line())
+
+    real = EveLogger._write_rows
+    calls = {"n": 0}
+
+    def flaky_write_rows(self, conn):  # noqa: ANN001 - matches the patched method's signature
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("boom")
+        real(self, conn)
+
+    monkeypatch.setattr(EveLogger, "_write_rows", flaky_write_rows)
+
+    with pytest.raises(RuntimeError, match="boom"):
+        live.tick(conn, tmp_path, 7)
+    assert conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = 7").fetchone()[0] == 0
+    assert conn.execute("SELECT eve_offset FROM analyses WHERE id = 7").fetchone()[0] == 0
+
+    assert live.tick(conn, tmp_path, 7) == 3                    # retry: same lines, now committed
+    assert live.tick(conn, tmp_path, 8) == 3                    # a clean single tick
+
+    for table, expr in (("alerts", "COUNT(*)"), ("packet_stats", "COUNT(*), SUM(packets), SUM(bytes)"),
+                        ("traffic_stats", "COUNT(*), SUM(ii_packets), SUM(ie_packets), SUM(ei_packets)"),
+                        ("proto_stats", "COUNT(*), SUM(flows), SUM(packets), SUM(bytes)")):
+        totals = lambda a, e=expr: tuple(conn.execute(  # noqa: E731
+            f"SELECT {e} FROM {table} WHERE analysis_id = ?", (a,)).fetchone())
+        assert totals(7) == totals(8)
+    assert conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = 7").fetchone()[0] == 2
+
+
 def test_evidence_merge_skips_links_and_adds_counts():
     a = NetEvidence()
     b = NetEvidence()

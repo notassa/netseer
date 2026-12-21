@@ -255,12 +255,18 @@ def tick(conn, data_dir: Path, analysis_id: int) -> int:
         return 0
     log = EveLogger(analysis_id, parse_networks(analysis_lan(conn, analysis_id)), str(app_config("oui_csv")),
                     load_classtypes(classification_file()), own_ips=own_ips(conn, row["lan_if"]),
-                    own_host=own_identity(), own_scan=_own_scan(data_dir, analysis_id))
-    for line in lines:
-        log.feed(conn, line)
-    log.finish(conn)
+                    own_host=own_identity(), own_scan=_own_scan(data_dir, analysis_id), own_tx=False)
+    conn.execute("BEGIN")
+    try:
+        for line in lines:
+            log.feed(conn, line)
+        log.finish(conn)
+        conn.execute("UPDATE analyses SET eve_offset = ? WHERE id = ?", (offset, analysis_id))
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
     oui.online_vendors(conn, analysis_id)
-    conn.execute("UPDATE analyses SET eve_offset = ? WHERE id = ?", (offset, analysis_id))
     evidence = _evidence.setdefault(analysis_id, NetEvidence())
     evidence.merge(log.evidence)
     run_discovery(conn, analysis_id, evidence)
