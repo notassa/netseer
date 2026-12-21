@@ -234,6 +234,19 @@ classtypes and 8 short playbooks aligned with NIST SP 800-61. Retrieval is a key
 mitigations), then full-text search (FTS5/BM25) over the playbooks. There are no embeddings, so retrieval is
 deterministic.
 
+Each retrieved item records how it was found (exact lookup or BM25), its rank, its raw BM25 value and its source table,
+and the bundle records the knowledge-base version. Before any model runs, NetSeer scores how well the retrieved
+knowledge covers the chosen question on a 0–3 scale. Each Prompt Maker button needs certain kinds of knowledge: for
+example, "What should I do now?" needs a response playbook and a mitigation. Whatever is missing goes into the prompt
+as an "Evidence gap", so the model is told what it does not know. This score rates the retrieved context, not the
+answer; the verifier checks the answer separately. The required kinds are NetSeer's own proposal and have not yet been
+validated against independently labelled bundles.
+
+On the real database (2026-12-21, "What should I do now?", 267 cases), exact-plus-BM25 retrieval scored 3 for 3 cases,
+2 for 263 and 1 for 1. Most cases lack a mitigation because their rules carry no ATT&CK technique. Three example cases
+(`python -m netseer.eval.rag_bundles`, no LLM): 1757 (tactic progression) 2/3 exact only, 2/3 BM25 only, 3/3 both;
+1697 (invalid checksum) 1/3, 2/3, 2/3; 1820 (shellcode) 1/3, 0/3, 1/3, because no playbook matches shellcode.
+
 ### 5.3 Model and checks
 - `llama3.2:3b` on Ollama, CPU only, with a JSON schema that forces 1–4 citations per claim and action. An optional
   cloud model (OpenAI, Claude or DeepSeek) can be used with the owner's own key for that provider.
@@ -292,6 +305,7 @@ Updated after every change that moves a number. How each step was checked: `docs
 | C2 | ACP & risk (steps 5–7) | Completed (awaiting owner demo) |
 | C3 | Interpretation (steps 8–10) | Completed (awaiting owner demo) |
 | C4 | Real-time mode (steps 11–12) | Completed (awaiting owner demo) |
+| C5 | RAG evidence & evaluation (UPDATE.md items 1, 2, 4, 8a) | Completed (awaiting owner demo) |
 
 **Demo numbers (Table 4.13):**
 
@@ -383,6 +397,7 @@ curl -sSLo netseer/ai/kb/enterprise-attack.json https://raw.githubusercontent.co
 python -m netseer.cli build-kb                                   # AI knowledge base (rules + ATT&CK + playbooks)
 python -m netseer.cli pregen <id> --top 5                       # pre-generate AI explanations for a demo
 python -m netseer.eval.acp_metrics <id> --rerun                 # Table 4.13 numbers
+python -m netseer.eval.rag_bundles --db <copy> --intent what_to_do --case N --case N --case N --out <dir>   # bundles + prompts, 3 methods, no LLM
 python -m netseer.eval.sys_metrics latency                     # Table 4.13: LLM seconds per explanation (read-only)
 python -m netseer.eval.sys_metrics run <id> --workdir <scratch> # Table 4.13: time, MB/s, CPU, RAM on a DB copy
 ```

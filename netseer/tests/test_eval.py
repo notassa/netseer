@@ -2,17 +2,24 @@
 
 from __future__ import annotations
 
+import functools
 import json
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
+from netseer.ai import rag
+from netseer.eval import rag_bundles
 from netseer.eval.acp_metrics import metrics
 from netseer.eval.risk_eval import ablation, recompute, sensitivity, spearman
 from netseer.eval.unsw_validate import validate
 from netseer.src.engine.acp import run_acp
 from netseer.src.engine.constants import BANDS
+from netseer.tests.test_auth import admin_client  # noqa: F401 - fixture
+from netseer.tests.test_cases import scored  # noqa: F401 - fixture
 from netseer.tests.test_contextor import T0, conn  # noqa: F401 - fixture
+from netseer.tests.test_rag import kb  # noqa: F401 - fixture
 from netseer.tests.test_scorer import WORKSTATION, worked_example
 
 
@@ -63,3 +70,22 @@ def test_sensitivity_and_ablation(conn):  # noqa: F811
     for row in rows:
         stored[row["band"]] += 1
     assert a["baseline"] == stored
+
+
+def test_rag_bundles_export_prompts_and_evidence(scored, kb, tmp_path, monkeypatch):  # noqa: F811
+    client, conn = scored
+    run_acp(conn, 1)
+    inc = conn.execute("SELECT * FROM cases WHERE analysis_id = 1 ORDER BY score DESC").fetchone()
+    kb_path, _ = kb
+    monkeypatch.setattr(rag, "retrieve_bundle", functools.partial(rag.retrieve_bundle, kb_path=kb_path))
+    out = tmp_path / "bundles"
+    rc = rag_bundles.main(["--intent", "what_to_do", "--case", str(inc["id"]),
+                           "--out", str(out), "--db", str(client.app.state.db_path)])
+    assert rc == 0
+    for method in ("exact", "bm25", "both"):
+        prompt = out / f"case{inc['id']}-{method}.prompt.txt"
+        evidence = out / f"case{inc['id']}-{method}.evidence.json"
+        assert prompt.exists() and evidence.exists()
+        assert "Evidence package" in prompt.read_text()
+    source = Path(rag_bundles.__file__).read_text()
+    assert "netseer.ai.llm_caller" not in source

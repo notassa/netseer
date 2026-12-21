@@ -4,6 +4,7 @@ Last updated: 2026-12-21
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/RAD-PLAN.md` (Build record, decisions to confirm), `docs/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-21] `eval/rag_bundles.py`: LLM-free export of bundles and prompts for one intent, three methods; C5 added to RAD-PLAN
 - [2026-12-21] Retrieval bundle (method, rank, raw BM25, source, KB version, exact/bm25/both) and 0–3 retrieved-evidence confidence per intent with evidence gaps in the prompt (UPDATE.md items 1–2, CONCEPTS A6/A7)
 - [2026-12-21] Live tick atomic: alerts, stats and eve offset commit together, a failed tick no longer duplicates alerts or stats on retry (UPDATE.md item 4)
 - [2026-12-21] Explanation cache key now includes model, system prompt, intent template and verifier version (UPDATE.md item 8a); saved explanations made before this need regenerating once
