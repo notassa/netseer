@@ -77,6 +77,35 @@ def test_known_sid_retrieves_rule_technique_mitigation_and_playbook(kb):
 
 def test_no_kb_means_no_knowledge(tmp_path):
     assert rag.retrieve([2001219], kb_path=tmp_path / "missing.db") == []
+    bundle = rag.retrieve_bundle([2001219], kb_path=tmp_path / "missing.db")
+    assert bundle == {"method": "both", "kb_version": None, "items": [], "missing_sids": []}
+
+
+def test_retrieve_bundle_methods(kb):
+    path, _ = kb
+    sids, classes, techs, text = [2001219, 999], ["attempted-recon"], ["T1595"], "ET SCAN Potential SSH Scan"
+    bundle = rag.retrieve_bundle(sids, classes, techs, text, method="both", kb_path=path)
+    assert isinstance(bundle["kb_version"], str)
+    assert bundle["method"] == "both"
+    assert bundle["items"] == rag.retrieve(sids, classes, techs, text, kb_path=path)
+    assert {i["kind"] for i in bundle["items"]} >= {"rule", "technique", "mitigation", "classtype", "playbook"}
+    assert all(i["bm25"] is None for i in bundle["items"] if i["kind"] != "playbook")
+    assert 999 in bundle["missing_sids"] and 2001219 not in bundle["missing_sids"]
+    exact = rag.retrieve_bundle(sids, classes, techs, text, method="exact", kb_path=path)
+    assert all(i["kind"] != "playbook" for i in exact["items"])
+    assert all(i["method"] == "exact" for i in exact["items"])
+    assert all(i["bm25"] is None for i in exact["items"])
+    bm = rag.retrieve_bundle(sids, classes, techs, text, method="bm25", kb_path=path)
+    assert bm["items"] and all(i["kind"] == "playbook" for i in bm["items"])
+    assert all(isinstance(i["bm25"], float) for i in bm["items"])
+    assert [i["rank"] for i in bm["items"]] == list(range(1, len(bm["items"]) + 1))
+    assert bm["missing_sids"] == []
+
+
+def test_retrieve_bundle_rejects_bad_method(kb):
+    path, _ = kb
+    with pytest.raises(ValueError):
+        rag.retrieve_bundle([2001219], kb_path=path, method="nope")
 
 
 def test_settings_rebuilds_the_kb_in_the_background(admin_client, monkeypatch):  # noqa: F811

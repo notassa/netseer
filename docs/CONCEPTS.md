@@ -162,10 +162,25 @@ The knowledge base lives in SQLite (`ai/kb/build_kb.py`), **built offline** once
 
 Retrieval is hybrid and deterministic first: keyed lookup (SID → rule → technique → mitigations), then SQLite **FTS5/BM25** over playbooks. Embeddings are out of scope.
 
+**Retrieval methods (C5, for evaluation).** `exact` = keyed lookup only (rules, techniques, mitigations, classtypes); `bm25` = playbooks only, queried with the classtypes, techniques and signature words; `both` = exact then BM25 (what the app uses). Every retrieved item records its `method`, `rank` (1-based within its method), raw FTS5 `bm25` value (playbooks only; lower is better in SQLite) and `source` table; the bundle records `kb_version` (the KB file's modification time, UTC). Items are deduplicated by (kind, key).
+
+**Retrieved-evidence confidence (0–3, before generation).** Each Prompt Maker intent names the knowledge kinds it needs:
+
+| Intent | Required kinds |
+|---|---|
+| Explain simply | classtype |
+| What should I do now? | playbook, mitigation |
+| Is this serious? | classtype, technique |
+| Explain technically | rule, technique |
+| Summarise this analysis | classtype |
+
+Score: **0** no knowledge retrieved · **1** knowledge retrieved, but none of the required kinds (related but weak) · **2** some required kinds present · **3** all required kinds present and every looked-up SID (the case's first 3, as for rules above) found in `kb_rules` (no known gap; the BM25-only method does not look SIDs up). Each missing kind and each unknown SID becomes one plain-language **evidence gap** in `unknowns[]`, and the score with its reasons goes into the evidence package (`retrieval`). The score rates the retrieved context, not the explanation; the verifier (A8) checks the explanation separately. The required kinds and cut-offs are a NetSeer design proposal, not yet validated against independently labelled bundles. Raw BM25 and the 0–3 score serve different purposes: BM25 orders playbooks, the score says whether the bundle covers the intent.
+
 ### A7. Evidence package & LLM output contract
 - **Evidence package (JSON):** every fact gets an ID. `E#` for alert groups, hosts and their device types, TI, each risk factor, band and timeline; `K#` for retrieved knowledge. An explicit `unknowns[]` list says what is missing.
 - **LLM output (Ollama JSON-schema `format`):** `summary`, `what_happened`, `why_it_matters`, `risk_explanation`, `uncertainty`, `recommended_actions[{action, reason, refs[]}]`, `claims[{text, refs[]}]`.
-- **Prompt Maker buttons:** "Explain simply", "What should I do now?", "Is this serious?", "Explain technically", "Summarise this analysis". Each changes only the instruction template.
+- **Prompt Maker buttons:** "Explain simply", "What should I do now?", "Is this serious?", "Explain technically", "Summarise this analysis". Each changes the instruction template and the required-evidence check (A6); the facts (`E#`) are the same for every intent.
+- **Explanation cache key:** case, intent, evidence package, system prompt, intent template, model and verifier version; changing any of them gives a new explanation.
 
 ### A8. Hallucination check (verifier)
 1. Schema check (pydantic; retry once).

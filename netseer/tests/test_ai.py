@@ -57,6 +57,15 @@ def test_evidence_package_has_ids_factors_hosts_and_unknowns(case):
     assert inc["band"] in system and '"E1"' in user
 
 
+def test_what_to_do_evidence_reports_confidence_and_gaps(case):
+    _, conn, inc = case
+    ev = prompt_maker.build_evidence(conn, inc["id"], intent="what_to_do")
+    assert ev["retrieval"]["score"] < 3
+    assert any("Evidence gap:" in u for u in ev["unknowns"])
+    system, user = prompt_maker.messages(ev, "what_to_do")
+    assert "bm25" not in user
+
+
 def test_unattributed_device_lists_an_unknown(case):
     _, conn, _ = case
     conn.execute("UPDATE devices SET attributed = 0 WHERE ip = ?", (WORKSTATION,))

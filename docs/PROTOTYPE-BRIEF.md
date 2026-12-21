@@ -214,6 +214,8 @@ MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Mediu
   - `unknowns[]`.
   - Intent templates for the Prompt Maker buttons.
 - **rag.py + kb/build_kb.py:** keyed lookup (SID → rule → ATT&CK → mitigations) plus FTS5/BM25 over playbooks (CONCEPTS A6).
+  - `rag.retrieve_bundle(..., method)` (`exact` | `bm25` | `both`, app uses `both`) → `{method, kb_version, items, missing_sids}`; items carry `method`, `rank`, raw `bm25` (playbooks), `source`. `rag.retrieve` = `both` items.
+- **confidence.py:** `REQUIRED[intent]` knowledge kinds and `score(items, intent, missing_sids)` → `{score 0–3, reasons, gaps}` (CONCEPTS A6). `build_evidence` / `build_analysis_evidence(…, intent, method)` add `retrieval {method, kb_version, score, reasons}` and one `Evidence gap: …` unknown per gap; the prompt sends knowledge as id, kind, key, title, text only.
 - **System prompt rules:**
   - Plain language; use ONLY the evidence.
   - Cite `E#`/`K#` in `refs`.

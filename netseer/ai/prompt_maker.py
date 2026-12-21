@@ -10,7 +10,7 @@ import hashlib
 import json
 import sqlite3
 
-from netseer.ai import rag
+from netseer.ai import confidence, rag
 from netseer.ai.schemas import ExplainOutput
 from netseer.ai.verifier import VERIFIER_VERSION
 from netseer.src.engine import ti
@@ -77,7 +77,9 @@ class _Package:
         for it in items:
             text = it["text"] if len(it["text"]) <= KNOWLEDGE_CHARS else it["text"][:KNOWLEDGE_CHARS] + " …"
             self.knowledge.append({"id": f"K{len(self.knowledge) + 1}", "kind": it["kind"], "key": it["key"],
-                                   "title": it["title"], "text": text, "url": it.get("url")})
+                                   "title": it["title"], "text": text, "url": it.get("url"),
+                                   "method": it["method"], "rank": it["rank"], "bm25": it.get("bm25"),
+                                   "source": it["source"]})
 
     def done(self, band: str, **head) -> dict:
         if not rag.kb_ready():
@@ -85,7 +87,8 @@ class _Package:
         return {**head, "band": band, "facts": self.facts, "knowledge": self.knowledge, "unknowns": self.unknowns}
 
 
-def build_evidence(conn: sqlite3.Connection, case_id: int) -> dict:
+def build_evidence(conn: sqlite3.Connection, case_id: int, intent: str = "explain_simple",
+                   method: str = "both") -> dict:
     """The evidence package of one case."""
     inc = conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
     if inc is None:
@@ -142,13 +145,20 @@ def build_evidence(conn: sqlite3.Connection, case_id: int) -> dict:
     else:
         p.unknowns.append("Whether any attempt succeeded: network alerts alone do not show it.")
     sids = [s["sid"] for s in ev.get("signatures", [])]
-    p.know(rag.retrieve(sids, list(ev.get("classtypes") or {}), ev.get("techniques", []),
-                        " ".join([inc["title"], *(s["signature"] for s in ev.get("signatures", [])[:3])])))
-    return p.done(inc["band"], scope="case", case_id=case_id, analysis_id=inc["analysis_id"],
-                  success_signal=bool(success))
+    bundle = rag.retrieve_bundle(sids, list(ev.get("classtypes") or {}), ev.get("techniques", []),
+                                 " ".join([inc["title"], *(s["signature"] for s in ev.get("signatures", [])[:3])]),
+                                 method=method)
+    p.know(bundle["items"])
+    conf = confidence.score(bundle["items"], intent, bundle["missing_sids"])
+    for gap in conf["gaps"]:
+        p.unknowns.append(f"Evidence gap: {gap}")
+    return p.done(inc["band"], retrieval={"method": bundle["method"], "kb_version": bundle["kb_version"],
+                                          "score": conf["score"], "reasons": conf["reasons"]},
+                  scope="case", case_id=case_id, analysis_id=inc["analysis_id"], success_signal=bool(success))
 
 
-def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int) -> dict:
+def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int, intent: str = "summarise_analysis",
+                            method: str = "both") -> dict:
     """The evidence package of a whole analysis ("Summarise this analysis"): band counts and the top cases."""
     a = conn.execute("SELECT * FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
     if a is None:
@@ -177,9 +187,15 @@ def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int) -> dict:
     if total > len(incs):
         p.unknowns.append(f"{total - len(incs)} lower-ranked cases are not listed.")
     p.unknowns.append("Whether any attempt succeeded: network alerts alone do not show it.")
-    p.know(rag.retrieve(sids, sorted(classes, key=classes.get, reverse=True)[:3]))
+    bundle = rag.retrieve_bundle(sids, sorted(classes, key=classes.get, reverse=True)[:3], method=method)
+    p.know(bundle["items"])
+    conf = confidence.score(bundle["items"], intent, bundle["missing_sids"])
+    for gap in conf["gaps"]:
+        p.unknowns.append(f"Evidence gap: {gap}")
     top = incs[0]["band"] if incs else "Note"
-    return p.done(top, scope="analysis", case_id=incs[0]["id"] if incs else None, analysis_id=analysis_id,
+    return p.done(top, retrieval={"method": bundle["method"], "kb_version": bundle["kb_version"],
+                                  "score": conf["score"], "reasons": conf["reasons"]},
+                  scope="analysis", case_id=incs[0]["id"] if incs else None, analysis_id=analysis_id,
                   success_signal=False)
 
 
@@ -199,7 +215,8 @@ def messages(evidence: dict, intent: str) -> tuple[str, str]:
     """(system prompt, user prompt) for one intent."""
     instruction = INTENTS[intent][1]
     package = {"facts": evidence["facts"], "unknowns": evidence["unknowns"],
-               "knowledge": [{k: v for k, v in item.items() if k != "url"} for item in evidence["knowledge"]]}
+               "knowledge": [{k: item[k] for k in ("id", "kind", "key", "title", "text")}
+                             for item in evidence["knowledge"]]}
     band = f"{evidence['band']} (the worst band among the cases)" if evidence["scope"] == "analysis" else evidence["band"]
     return (SYSTEM_PROMPT.format(band=band),
             f"{instruction}\n\nEvidence package:\n{json.dumps(package, ensure_ascii=False)}")

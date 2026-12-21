@@ -32,8 +32,8 @@ def evidence_for(conn: sqlite3.Connection, case_id: int, intent: str) -> dict:
         row = conn.execute("SELECT analysis_id FROM cases WHERE id = ?", (case_id,)).fetchone()
         if row is None:
             raise KeyError(case_id)
-        return prompt_maker.build_analysis_evidence(conn, row["analysis_id"])
-    return prompt_maker.build_evidence(conn, case_id)
+        return prompt_maker.build_analysis_evidence(conn, row["analysis_id"], intent=intent)
+    return prompt_maker.build_evidence(conn, case_id, intent=intent)
 
 
 def cached(conn: sqlite3.Connection, evidence: dict, intent: str, model: str) -> sqlite3.Row | None:
