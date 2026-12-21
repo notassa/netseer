@@ -12,6 +12,7 @@ import sqlite3
 
 from netseer.ai import rag
 from netseer.ai.schemas import ExplainOutput
+from netseer.ai.verifier import VERIFIER_VERSION
 from netseer.src.engine import ti
 from netseer.src.engine.constants import BANDS, FACTOR_NAMES
 
@@ -185,6 +186,13 @@ def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int) -> dict:
 def evidence_hash(evidence: dict) -> str:
     """Stable hash of an evidence package (the interpretation cache key)."""
     return hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def cache_key(evidence: dict, intent: str, model: str) -> str:
+    """The interpretation cache key: evidence, system prompt, intent template, model and verifier version."""
+    return hashlib.sha256(json.dumps(
+        {"evidence": evidence, "system": SYSTEM_PROMPT, "intent": INTENTS[intent], "model": model,
+         "verifier": VERIFIER_VERSION}, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def messages(evidence: dict, intent: str) -> tuple[str, str]:

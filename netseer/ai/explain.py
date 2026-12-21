@@ -1,7 +1,8 @@
 """Generate, verify and cache explanations (brief §7).
 
-An explanation is cached per (case, intent, evidence hash) in `interpretations`; a changed evidence package
-(re-scored, new device type, rebuilt KB) gets a new one. Jobs run in the background, one model call at a time.
+An explanation is cached per (case, intent, evidence, prompt, model, verifier version) in `interpretations`;
+a changed evidence package (re-scored, new device type, rebuilt KB), model, prompt or verifier gets a new one.
+Jobs run in the background, one model call at a time.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import time
 from pathlib import Path
 
 from netseer.ai import prompt_maker
-from netseer.ai.llm_caller import LLMBackend, Stopped, backend_for
+from netseer.ai.llm_caller import LLMBackend, LLMError, Stopped, backend_for
 from netseer.ai.verifier import parse, verify
 from netseer.src.database import db
 
@@ -35,11 +36,11 @@ def evidence_for(conn: sqlite3.Connection, case_id: int, intent: str) -> dict:
     return prompt_maker.build_evidence(conn, case_id)
 
 
-def cached(conn: sqlite3.Connection, evidence: dict, intent: str) -> sqlite3.Row | None:
-    """The stored interpretation for this exact evidence, if any."""
+def cached(conn: sqlite3.Connection, evidence: dict, intent: str, model: str) -> sqlite3.Row | None:
+    """The stored interpretation for this exact evidence, prompt, model and verifier version, if any."""
     return conn.execute(
         "SELECT * FROM interpretations WHERE case_id = ? AND intent = ? AND evidence_hash = ? ORDER BY id DESC",
-        (evidence["case_id"], intent, prompt_maker.evidence_hash(evidence))).fetchone()
+        (evidence["case_id"], intent, prompt_maker.cache_key(evidence, intent, model))).fetchone()
 
 
 def generate(conn: sqlite3.Connection, case_id: int, intent: str, backend: LLMBackend | None = None,
@@ -49,10 +50,10 @@ def generate(conn: sqlite3.Connection, case_id: int, intent: str, backend: LLMBa
     evidence = evidence_for(conn, case_id, intent)
     if evidence["case_id"] is None:
         raise ValueError("This analysis has no cases to summarise.")
-    hit = cached(conn, evidence, intent)
+    backend = backend or backend_for(conn)
+    hit = cached(conn, evidence, intent, backend.model)
     if hit is not None:
         return hit["id"]
-    backend = backend or backend_for(conn)
     system, user = prompt_maker.messages(evidence, intent)
     schema = prompt_maker.output_schema()
     with _llm_lock:
@@ -75,7 +76,7 @@ def generate(conn: sqlite3.Connection, case_id: int, intent: str, backend: LLMBa
     cur = conn.execute(
         "INSERT INTO interpretations(case_id, intent, model, evidence_hash, output_json, verification_json, "
         "created_at, latency_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (evidence["case_id"], intent, backend.model, prompt_maker.evidence_hash(evidence),
+        (evidence["case_id"], intent, backend.model, prompt_maker.cache_key(evidence, intent, backend.model),
          json.dumps({"output": output, "evidence": evidence}), json.dumps(verification), db.utcnow(), latency))
     return cur.lastrowid
 
@@ -129,7 +130,11 @@ def start(db_path: Path, case_id: int, intent: str) -> None:
 def status(conn: sqlite3.Connection, case_id: int, intent: str) -> dict:
     """{"state": "done", "interpretation": id} | {"state": "running", "percent"} | {"state": "failed", "error"} |
     {"state": "none"}. A running job's percent is an estimate from the last 10 timed runs, held at 95 until done."""
-    hit = cached(conn, evidence_for(conn, case_id, intent), intent)
+    try:
+        model = backend_for(conn).model
+    except LLMError:                         # cloud selected without a key: nothing can match, show the job state
+        model = None
+    hit = cached(conn, evidence_for(conn, case_id, intent), intent, model) if model else None
     if hit is not None:
         return {"state": "done", "interpretation": hit["id"]}
     with _jobs_lock:

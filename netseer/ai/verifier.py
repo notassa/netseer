@@ -14,6 +14,8 @@ from pydantic import ValidationError
 
 from netseer.ai.schemas import TEXT_FIELDS, ExplainOutput
 
+VERIFIER_VERSION = "1"  # bump when checks change
+
 IP = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 PORT = re.compile(r"\bports?\s+(\d{1,5})\b", re.I)
 SID = re.compile(r"\bSID\s*:?\s*(\d{4,10})\b", re.I)

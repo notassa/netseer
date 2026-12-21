@@ -8,6 +8,7 @@ import pytest
 
 from netseer.ai import explain, prompt_maker, verifier
 from netseer.ai.schemas import ExplainOutput
+from netseer.src.config import set_setting
 from netseer.src.engine.acp import run_acp
 from netseer.tests.test_auth import admin_client, csrf  # noqa: F401 - fixture
 from netseer.tests.test_cases import scored  # noqa: F401 - fixture
@@ -112,10 +113,11 @@ class StubBackend:
         return self.replies.pop(0)
 
 
-def test_generate_retries_once_verifies_and_caches(case):
+def test_generate_retries_once_verifies_and_caches(case, monkeypatch):
     _, conn, inc = case
     ev = prompt_maker.build_evidence(conn, inc["id"])
     stub = StubBackend(["not json", json.dumps(clean_output(ev))])
+    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
     first = explain.generate(conn, inc["id"], "explain_simple", stub)
     assert stub.calls == 2
     row = conn.execute("SELECT * FROM interpretations WHERE id = ?", (first,)).fetchone()
@@ -126,6 +128,31 @@ def test_generate_retries_once_verifies_and_caches(case):
     assert explain.status(conn, inc["id"], "explain_simple") == {"state": "none"}
 
 
+def test_cache_key_includes_model_and_system_prompt(case, monkeypatch):
+    _, conn, inc = case
+    ev = prompt_maker.build_evidence(conn, inc["id"])
+    stub_a = StubBackend([json.dumps(clean_output(ev))])
+    stub_a.model = "a"
+    first = explain.generate(conn, inc["id"], "explain_simple", stub_a)
+    assert stub_a.calls == 1
+    assert explain.generate(conn, inc["id"], "explain_simple", stub_a) == first and stub_a.calls == 1
+    stub_b = StubBackend([json.dumps(clean_output(ev))])
+    stub_b.model = "b"
+    second = explain.generate(conn, inc["id"], "explain_simple", stub_b)
+    assert stub_b.calls == 1 and second != first
+    stub_changed = StubBackend([json.dumps(clean_output(ev))])
+    stub_changed.model = "a"
+    monkeypatch.setattr(prompt_maker, "SYSTEM_PROMPT", prompt_maker.SYSTEM_PROMPT + "\nChanged.")
+    third = explain.generate(conn, inc["id"], "explain_simple", stub_changed)
+    assert stub_changed.calls == 1 and third not in (first, second)
+
+
+def test_status_without_a_cloud_key_is_none_not_an_error(case):
+    _, conn, inc = case
+    set_setting(conn, "llm_backend", "cloud")
+    assert explain.status(conn, inc["id"], "explain_simple") == {"state": "none"}
+
+
 def test_analysis_summary_evidence(case):
     _, conn, inc = case
     ev = explain.evidence_for(conn, inc["id"], "summarise_analysis")
@@ -133,10 +160,11 @@ def test_analysis_summary_evidence(case):
     assert sum(f["kind"] == "case" for f in ev["facts"]) >= 1
 
 
-def test_ai_page_shows_explanation_with_badge_and_flags(case):
+def test_ai_page_shows_explanation_with_badge_and_flags(case, monkeypatch):
     client, conn, inc = case
     ev = prompt_maker.build_evidence(conn, inc["id"])
     stub = StubBackend([json.dumps(clean_output(ev) | {"summary": "The server was compromised."})])
+    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
     explain.generate(conn, inc["id"], "explain_simple", stub)
     page = client.get(f"/ai?case={inc['id']}&intent=explain_simple")
     assert page.status_code == 200

@@ -195,7 +195,7 @@ MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Mediu
 - **Tailer:**
   - Every *live processing interval*, read eve.json from `analyses.eve_offset` and handle log rotation (inode change → offset 0).
   - Run logger on the new lines, then `run_discovery` (alert counts per host pair + networks, A17; the session's `NetEvidence` is merged across ticks in memory, Reprocess rebuilds it after a restart), then contextor + scorer over the session (incremental: new groups merge into open groups inside the windows).
-  - Save the offset.
+  - Logger writes (alerts, devices, statistics) and the new offset commit in one transaction (`EveLogger(own_tx=False)`); a failure rolls all of it back, so the retry reads the same lines with no duplicates. Discovery and ACP run after the commit.
 - New internal devices raise the attribution prompt (a non-blocking banner and modal).
 - **Auto-update:** while the selected analysis is a `running` live session, the top bar shows "Update in N s" (from `live_interval_s`, `layout_context` → `live_refresh_s`) and at 0 `app.js` fetches the same URL, swaps the innerHTML of every `[data-live][id]` element whose content changed (tables re-apply their sort and Show-all), then fires `live:updated` so charts refetch their API (traffic, packets/alerts, protocol pies, network map diffed by element id, existing nodes keep their positions) or read swapped JSON (alert classes); row clicks are delegated so swapped rows keep working; it reloads instead when the fetch fails or redirects, the session is no longer running, or the page has no `[data-live]` region besides `#live-flash`; it shows "Update paused" and restarts the count while a modal is open, a form field has focus, text is selected, an AI explanation is generating or the tab is hidden.
 - **One record per session:** every start creates a new `analyses` row named `Live — <mirror NIC> — <start time>`; Stop sets `stopped_at`.
@@ -222,7 +222,7 @@ MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Mediu
   - Restate (don't re-score) the band.
   - About 250 words or fewer.
 - **verifier.py:** checks 1–5 inline (CONCEPTS A8) → `verification_json = {passed, flags[]}`.
-- Cache interpretations by `(case, intent, evidence_hash)`. Generate in the background; `cli.py pregen <id> --top 5` pre-generates for demos.
+- Cache interpretations by `prompt_maker.cache_key` (evidence package, system prompt, intent template, model, `verifier.VERIFIER_VERSION`; stored in the `evidence_hash` column). `explain.status` treats a cloud backend without a key as no cache hit. Generate in the background; `cli.py pregen <id> --top 5` pre-generates for demos.
 
 ## 8. Auth, accounts & security (`src/api/auth.py`, C1)
 - **First launch:** middleware checks `SELECT 1 FROM users WHERE role='admin'`. If absent, redirect everything (except static) to `/setup`. `/setup` creates the admin, then returns 404 forever.
