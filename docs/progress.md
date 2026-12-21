@@ -1,9 +1,10 @@
 # NetSeer — progress
 
-Last updated: 2026-12-16
+Last updated: 2026-12-21
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/RAD-PLAN.md` (Build record, decisions to confirm), `docs/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-21] Orchestrator rules shared by Codex and Claude Code: AGENTS.override.md (Codex reads it; CLAUDE.md imports it), workers keep AGENTS.md, Codex sandbox in .codex/config.toml
 - [2026-12-16] Devices: Networks and External sources rows open pop-ups; external pop-up shows TI reputation (cache, else on-demand lookup, A9 amended); Alerts packets/alerts charts scroll sideways; fixed short-table pager bar showing
 - [2026-12-16] Live pages update in place each interval (fetch + swap of data-live regions, charts and map refetch) instead of reloading
 - [2026-12-16] Checked TI enrichment (AbuseIPDB + VirusTotal) end to end on live session 12: cached, scored as L5, shown on the case page; no code change

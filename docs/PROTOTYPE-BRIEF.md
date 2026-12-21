@@ -1,6 +1,6 @@
-# NetSeer — Development Brief (for the Claude Code session on the Ubuntu server)
+# NetSeer — Development Brief (for the orchestrator session (Claude Code or Codex) on the Ubuntu server)
 
-> Give this file and `docs/CONCEPTS.md` to Claude Code on the server: "Read docs/PROTOTYPE-BRIEF.md and docs/CONCEPTS.md, then build cycle C1." Build **one RAD cycle at a time** (§10). Each cycle ends at a checkpoint, a demo and a commit. `CONCEPTS.md` is the source of truth; this brief is how to build it. The schedule is in `docs/RAD-PLAN.md`.
+> Give this file and `docs/CONCEPTS.md` to the orchestrator (Claude Code or Codex) on the server: "Read docs/PROTOTYPE-BRIEF.md and docs/CONCEPTS.md, then build cycle C1." Build **one RAD cycle at a time** (§10). Each cycle ends at a checkpoint, a demo and a commit. `CONCEPTS.md` is the source of truth; this brief is how to build it. The schedule is in `docs/RAD-PLAN.md`.
 
 ## 1. What NetSeer is (one paragraph)
 NetSeer is an AI-assisted alert interpretation layer for small flat networks. Suricata detects. NetSeer runs **Alert-Context Processing (ACP)**: a deterministic pipeline that normalises, enriches, aggregates, correlates and risk-scores Suricata alerts into *cases*. It then builds a structured evidence package that a **local LLM (Ollama)** explains in plain language for non-expert admins. A **verifier** checks every explanation against the evidence. There is **no machine learning**; the LLM never detects, scores or confirms a compromise. NetSeer works on **uploaded pcaps (offline)** and on **live traffic from a switch mirror port (real-time)**.

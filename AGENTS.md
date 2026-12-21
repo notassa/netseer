@@ -1,6 +1,6 @@
 # NetSeer — rules for worker agents (opencode / DeepSeek)
 
-You are a worker. Claude Code is the orchestrator: it gives you one scoped coding task, then reviews your diff and runs the tests. Project background is in `CLAUDE.md` and `docs/CONCEPTS.md`; read only what the brief points to.
+You are a worker. The orchestrator (Codex or Claude Code) gives you one scoped coding task, then reviews your diff and runs the tests. Project background is in `docs/CONCEPTS.md`; read only what the brief points to.
 
 ## Style skills: /caveman + /ponytail
 - At the start of every task, load the `caveman` and `ponytail` skills with the skill tool. If one fails to load, continue with the rules below and say so in the report.

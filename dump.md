@@ -1,8 +1,8 @@
 # dump.md — owner's idea inbox
 
-How it works (see CLAUDE.md "dump.md: idea inbox"):
+How it works (see AGENTS.override.md "dump.md: idea inbox"):
 - Write new ideas under **Inbox**, one bullet each. Rough wording is fine.
-- Claude reviews each idea against `docs/` (new / conflicts / duplicate / already done) and waits for your go-ahead before building it.
+- The orchestrator reviews each idea against `docs/` (new / conflicts / duplicate / already done) and waits for your go-ahead before building it.
 - Reviewed ideas move to **Reviewed** as `[YYYY-MM-DD] idea → verdict → commit`.
 - Prompt "read dump.md #Inbox"
 

@@ -1,6 +1,6 @@
-# Kickoff prompts for Claude Code on the server
+# Kickoff prompts for the orchestrator on the server (Claude Code or Codex)
 
-Open `~/FYP2_netseer` in VS Code (Remote-SSH), start Claude Code, and paste one of these.
+Open `~/FYP2_netseer` in VS Code (Remote-SSH), start Claude Code (`claude`) or Codex (`codex`) from the repo root, and paste one of these.
 
 ## First session
 ```
