@@ -16,6 +16,7 @@
     <div class="stat"><div class="value">{{ counts.cases }}</div><div class="label">Cases</div></div>
     <div class="stat"><div class="value">{{ counts.devices }}</div><div class="label">Devices</div></div>
   </div>
+  <p class="row-actions" style="margin:.75rem 0 0"><a class="btn" href="/api/analyses/{{ selected.id }}/report.pdf">Generate PDF Report</a></p>
   {% if analysis.error %}<p class="muted" style="margin-bottom:0">{{ analysis.error }}</p>{% endif %}
 </div>
 

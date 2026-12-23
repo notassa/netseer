@@ -217,6 +217,8 @@ The UI shows "Verified" or "N flagged claims" and highlights flagged sentences.
 
 Every table column head shows what it holds as a tooltip. The account name and **Log out** are in the top bar. The left panel is fixed to the screen height (only its links scroll on short screens) and can collapse to a narrow icon rail (remembered per browser). Every page except Login, Information and Settings is scoped to the **selected analysis** (selector in the header). Frontend: Jinja2 + vanilla JS + Chart.js (+ Cytoscape.js for the network map), served locally. No build step. Every table shows 20 rows with **Show all / Hide**, sorts by clicking a column head and has a **Reset** button; every search box is a type-or-pick list of values from the data.
 
+Home offers **Generate PDF Report** when an analysis is selected. The one-page A4 download follows the network report sample layout and uses a snapshot of the selected analysis at export time. It shows the UTC reporting period, counts, recorded traffic and capture warnings, up to five at-risk devices ranked by device risk, up to five cases ranked by band then score, and transport and application protocol shares by observed bytes. Live results are current through the latest committed update. The export uses existing case scores and device risk and requires no model call.
+
 ### A11. Report alignment
 Done in report revision 2 (`report/REVISION-NOTES.md`):
 - hybrid risk model (§2.3.4, §4.4.6, Tables 4.4–4.7)

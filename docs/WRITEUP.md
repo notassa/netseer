@@ -269,7 +269,7 @@ On the real database (2026-12-21, "What should I do now?", 267 cases), exact-plu
 |---|---|
 | Setup / Login | First launch creates the admin; then `/setup` is gone. Lockout after 5 failures |
 | Network | Traffic Source: upload into a named session or pick network adapters; upload into a session (files merged; a file already uploaded or with a broken header is refused), delete single files, progress per stage, **Stop**, Re-analyse, capture checks (gaps, loss, truncation), notes |
-| Home | Traffic Volume (stacked total), devices at risk, top cases |
+| Home | Traffic Volume (stacked total), devices at risk, top cases, and **Generate PDF Report** for the selected analysis. The one-page export includes the UTC period, observed traffic, capture warnings when available, ranked devices and cases, and protocol shares. |
 | Alerts | Packets and alerts per *x* minutes (each its own bin size), top 5 devices by alerts, "Detected Alert Classes" bar chart (shares, not risk), filter frame with tick boxes, alert detail pop-up with copyable raw eve.json. Hover a column head to see what it holds |
 | Cases | Ranked by band then score → detail: Attack → Victim, timeline, groups, factor table, raw alerts |
 | Devices | Inventory (MAC, vendor, hostname, services, type, risk), attribution prompt, external sources, network map |
