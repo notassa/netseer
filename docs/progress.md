@@ -4,6 +4,8 @@ Last updated: 2026-12-23
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/RAD-PLAN.md` (Build record, decisions to confirm), `docs/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-23] Audit desktop and mobile card layouts and propose shared sizing and scrolling standards in UI-STANDARDS.md
+- [2026-12-23] Cap Home's Devices at Risk at ten using the existing risk ranking
 - [2026-12-23] Add Generate PDF Report on Home for the selected analysis using the one-page network report layout
 - [2026-12-23] Add Generate Overall Summary above the AI Case picker with a cited, analysis-wide triage prompt
 - [2026-12-21] `eval/rag_bundles.py`: LLM-free export of bundles and prompts for one intent, three methods; C5 added to RAD-PLAN

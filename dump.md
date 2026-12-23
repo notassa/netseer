@@ -7,8 +7,10 @@ How it works (see AGENTS.override.md "dump.md: idea inbox"):
 - Prompt "read dump.md #Inbox"
 
 ## Inbox
+- Standardize card sizing across the web app to reduce page scrolling. Review the proposed standards in docs/UI-STANDARDS.md before applying them.
 
 ## Reviewed
+- [2026-12-23] in Home, make Devices At Risk table as Top 10 Devices at Risk. → new, approved and implemented as a Home-only cap using the existing ranking → this commit
 - [2026-12-23] in Home, add "Generate PDF Report" button section. Use docs\network-report-template.pdf as template. → new, approved and implemented as a one-page export for the selected analysis → this commit
 - [2026-12-23] In AI page, add "Generate Overall Summary" above "Case" section. Recommend me the best prompt format for it. → new button, existing analysis summary reused with a cited triage prompt, approved → this commit
 - [2026-12-21] Analyse docs/UPDATE.md (outside review of d8b0b5e) → mixed: items 1–2 (bundle metadata, 0–3 retrieval confidence) new, conflicted with CONCEPTS A7 (intents changed only the instruction), owner approved; 4 (live tick duplicates on retry) and 8a (cache key ignored model/prompt) real bugs; 6 already true in code + docs (I1 out of I since A5-1.2), report-only; 3, 5, 7, 8b, 8c, 9, GET rebuild, indexed membership (schema) not built by owner's choice; references unverified → new cycle C5, CONCEPTS A6/A7, brief §6c/§7, RAD-PLAN, WRITEUP §5.2/§8/§10 → 00b861f, cde0100, b2ec0eb, this commit

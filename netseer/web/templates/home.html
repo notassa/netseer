@@ -24,7 +24,7 @@
 
 <div class="grid">
   <div class="card">
-    <h2 style="margin-top:0">Devices at risk</h2>
+    <h2 style="margin-top:0">Top 10 Devices at Risk</h2>
     <ul class="list-plain" id="home-at-risk" data-live>
     {% for d in at_risk %}
       <li><span class="band {{ d.label | lower }}">{{ '%.0f' | format(100 * d.risk) }}%</span> {{ d.ip }}

@@ -42,7 +42,7 @@ def test_home_shows_top_cases(scored):
     conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('half_life_days', '7')")
     page = client.get("/")
     assert page.status_code == 200
-    assert "Top cases" in page.text and "Devices at risk" in page.text
+    assert "Top cases" in page.text and "Top 10 Devices at Risk" in page.text
     assert "Network health" not in page.text
 
 

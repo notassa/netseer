@@ -146,6 +146,7 @@ One row per brief §10 step or change request, with the evidence that its Check 
 | C5 (2026-12-21): UPDATE.md items 1, 2, 4, 8a | Done | ✅ `pytest netseer/tests`: 346 passed (one earlier full run had `test_read_position_follows_an_open_file` fail; it passed alone, on the clean tree and in the next two full runs). `rag_bundles` on a DB copy, intent what_to_do, cases 1757/1697/1820: 18 files, scores both 3/2/1, BM25-only 2/2/0, exact-only 2/1/1; no connection to 11434 after the run | Over 267 real cases: what_to_do 3: 3, 2: 263, 1: 1. Rubric not validated against independent labels. Not built: AIT benchmark, ACP false-merge fixtures, TI outcome types, per-claim verifier, deterministic summary, GET rebuild |
 | C5 (2026-12-23): overall analysis summary | Done | `pytest netseer/tests`: 352 passed. Playwright on an isolated database with synthetic cases checked button placement, header selection, saved summary reopening and the zero-case state. Local `llama3.2:3b` produced a summary with the Verified badge. | Uses existing case-keyed explanation storage. |
 | Home PDF export (2026-12-23) | Done | `pytest netseer/tests` passed all 358 tests. Playwright downloaded one offline and one live analysis from Home on a cleaned database copy. Both PDFs opened as one A4 page and matched their source analysis name, totals, case ranking and leading protocol shares. | Case rows show NetSeer band, score, alert count and last seen. Protocol shares use bytes from flows with a LAN endpoint. |
+| Home Top 10 Devices at Risk (2026-12-23) | Done | `pytest netseer/tests` passed all 358 tests. Playwright on a cleaned database copy checked the new heading and ten rows in descending risk order. | Home applies the cap after filtering and ranking. The PDF uses its five-device limit. |
 
 ## Decisions to confirm at the demo
 Moved from `docs/progress.md` (2026-11-18). Rules that the owner confirmed belong in CONCEPTS.md; remove them here once confirmed.
@@ -251,6 +252,10 @@ Moved from `docs/progress.md` (2026-11-18). Rules that the owner confirmed belon
 ### dump.md ideas (2026-12-16)
 - **Live discovery scan** (owner decision, CONCEPTS A13 amended): NetSeer is no longer purely passive in live mode: one `arp-scan` + `nmap -sS --top-ports 100` from the LAN NIC at session start, in a second capability-only unit through sudoers; own-scan alerts dropped; setting `live_discovery_scan` default on. Not verified on hardware until the owner installs arp-scan/nmap, the unit and the sudoers line.
 - **Devices grouped by MAC** is a view only; the schema stays per IP (A14).
+
+### Dashboard layout (2026-12-23)
+
+- Review the measured layout audit and proposed [card sizing and scrolling standards](UI-STANDARDS.md) before applying them. Start with the shared grid and Network Analyses preview, then review Alerts and Devices.
 
 ### C5 (2026-12-21)
 - **Overall summary** (approved 2026-12-23). From AI, generate a summary for the analysis selected in the header. Check cited totals, the case bands and the first case to review. An analysis with zero cases makes no model call.

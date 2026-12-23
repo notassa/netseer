@@ -84,7 +84,7 @@ def home(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     return render(request, "home.html", {
         **ctx,
         "top_cases": case_rows(conn, aid, limit=5),
-        "at_risk": at_risk_devices(conn, aid),
+        "at_risk": at_risk_devices(conn, aid)[:10],
         "traffic": traffic_series(conn, aid),
         "data_unit": get_setting(conn, "data_unit"),
         "total_traffic": format_total(nbytes, packets, get_setting(conn, "data_unit")),
