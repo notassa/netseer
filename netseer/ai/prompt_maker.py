@@ -31,20 +31,38 @@ INTENTS = {
     "technical": ("Explain technically",
                   "Explain for an IT technician: signatures, ports, ATT&CK techniques and the scoring factors."),
     "summarise_analysis": ("Summarise this analysis",
-                           "Summarise the whole analysis: the most important cases, "
-                           "and what to look at first."),
+                           "Summarise the whole analysis in plain language, about 200 words or fewer in total.\n"
+                           "- summary: the exact alert, case and internal-device counts.\n"
+                           "- what_happened: the main patterns across the listed cases.\n"
+                           "- why_it_matters: which listed case to review first, and why, if any are listed.\n"
+                           "- risk_explanation: report the band breakdown and treat each band as a rating of the "
+                           "cases in it, never an overall analysis risk rating.\n"
+                           "- uncertainty: sample coverage and the unconfirmed outcome.\n"
+                           "- recommended_actions: up to 3 defensive checks in priority order.\n"
+                           "- claims: facts with their evidence IDs.\n"
+                           "Use E# for observations and K# for background or guidance. Do not claim success or "
+                           "compromise without an E# fact."),
 }
 
-SYSTEM_PROMPT = """You explain network security alerts to non-experts for NetSeer.
+_SYSTEM_PROMPT = """You explain network security alerts to non-experts for NetSeer.
 Rules:
 - Use ONLY the facts in the evidence package. Do not invent IP addresses, ports, numbers, dates or names.
 - Every claim and every recommended action must cite the IDs it relies on (E# or K#) in "refs".
 - Never say a device was compromised, hacked, infected or that an attack succeeded unless an E# fact says so.
   Alerts show attempts and suspicious traffic, not proof.
 - Put what is not known in "uncertainty" (see "unknowns").
-- In "risk_explanation", restate NetSeer's band exactly as given ({band}); do not re-score it.
-- Plain language, about 250 words or fewer in total.
+- {risk_rule}
+- Plain language, about {max_words} words or fewer in total.
 Reply with JSON only, matching the schema."""
+
+SYSTEM_PROMPT = _SYSTEM_PROMPT.format(
+    risk_rule='In "risk_explanation", restate NetSeer\'s band exactly as given ({band}); do not re-score it.',
+    max_words=250,
+)
+ANALYSIS_SYSTEM_PROMPT = _SYSTEM_PROMPT.format(
+    risk_rule='In "risk_explanation", report the case-band breakdown. Keep each band tied to its cases.',
+    max_words=200,
+)
 
 
 def _ts(value: str | None) -> str:
@@ -165,7 +183,12 @@ def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int, intent: 
         raise KeyError(analysis_id)
     incs = conn.execute("SELECT * FROM cases WHERE analysis_id = ? AND band != 'Note' ORDER BY score DESC, first_seen, id "
                         "LIMIT ?", (analysis_id, MAX_CASES)).fetchall()
+    anchor = incs[0] if incs else conn.execute(
+        "SELECT * FROM cases WHERE analysis_id = ? ORDER BY score DESC, first_seen, id LIMIT 1",
+        (analysis_id,)).fetchone()
     total = conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ?", (analysis_id,)).fetchone()[0]
+    non_note = conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ? AND band != 'Note'",
+                            (analysis_id,)).fetchone()[0]
     n_dev = conn.execute("SELECT COUNT(*) FROM devices WHERE analysis_id = ?", (analysis_id,)).fetchone()[0]
     p = _Package()
     p.fact(f"Analysis \"{a['name']}\": {a['n_alerts']} alerts, {total} cases, {n_dev} internal devices.",
@@ -184,18 +207,22 @@ def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int, intent: 
         for c, n in (ev.get("classtypes") or {}).items():
             classes[c] = classes.get(c, 0) + n
         sids += [s["sid"] for s in ev.get("signatures", [])[:1]]
-    if total > len(incs):
-        p.unknowns.append(f"{total - len(incs)} lower-ranked cases are not listed.")
+    if non_note > len(incs):
+        p.unknowns.append(f"{non_note - len(incs)} lower-ranked cases are not listed.")
+    note_cases = total - non_note
+    if note_cases:
+        p.unknowns.append(f"{note_cases} note case{'s' if note_cases != 1 else ''} "
+                          f"{'are' if note_cases != 1 else 'is'} not listed.")
     p.unknowns.append("Whether any attempt succeeded: network alerts alone do not show it.")
     bundle = rag.retrieve_bundle(sids, sorted(classes, key=classes.get, reverse=True)[:3], method=method)
     p.know(bundle["items"])
     conf = confidence.score(bundle["items"], intent, bundle["missing_sids"])
     for gap in conf["gaps"]:
         p.unknowns.append(f"Evidence gap: {gap}")
-    top = incs[0]["band"] if incs else "Note"
-    return p.done(top, retrieval={"method": bundle["method"], "kb_version": bundle["kb_version"],
-                                  "score": conf["score"], "reasons": conf["reasons"]},
-                  scope="analysis", case_id=incs[0]["id"] if incs else None, analysis_id=analysis_id,
+    return p.done(anchor["band"] if anchor else "Note",
+                  retrieval={"method": bundle["method"], "kb_version": bundle["kb_version"],
+                             "score": conf["score"], "reasons": conf["reasons"]},
+                  scope="analysis", case_id=anchor["id"] if anchor else None, analysis_id=analysis_id,
                   success_signal=False)
 
 
@@ -206,8 +233,9 @@ def evidence_hash(evidence: dict) -> str:
 
 def cache_key(evidence: dict, intent: str, model: str) -> str:
     """The interpretation cache key: evidence, system prompt, intent template, model and verifier version."""
+    system = ANALYSIS_SYSTEM_PROMPT if evidence["scope"] == "analysis" else SYSTEM_PROMPT
     return hashlib.sha256(json.dumps(
-        {"evidence": evidence, "system": SYSTEM_PROMPT, "intent": INTENTS[intent], "model": model,
+        {"evidence": evidence, "system": system, "intent": INTENTS[intent], "model": model,
          "verifier": VERIFIER_VERSION}, sort_keys=True).encode()).hexdigest()[:16]
 
 
@@ -217,9 +245,8 @@ def messages(evidence: dict, intent: str) -> tuple[str, str]:
     package = {"facts": evidence["facts"], "unknowns": evidence["unknowns"],
                "knowledge": [{k: item[k] for k in ("id", "kind", "key", "title", "text")}
                              for item in evidence["knowledge"]]}
-    band = f"{evidence['band']} (the worst band among the cases)" if evidence["scope"] == "analysis" else evidence["band"]
-    return (SYSTEM_PROMPT.format(band=band),
-            f"{instruction}\n\nEvidence package:\n{json.dumps(package, ensure_ascii=False)}")
+    system = ANALYSIS_SYSTEM_PROMPT if evidence["scope"] == "analysis" else SYSTEM_PROMPT.format(band=evidence["band"])
+    return system, f"{instruction}\n\nEvidence package:\n{json.dumps(package, ensure_ascii=False)}"
 
 
 def output_schema() -> dict:

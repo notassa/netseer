@@ -250,11 +250,11 @@ On the real database (2026-12-21, "What should I do now?", 267 cases), exact-plu
 ### 5.3 Model and checks
 - `llama3.2:3b` on Ollama, CPU only, with a JSON schema that forces 1–4 citations per claim and action. An optional
   cloud model (OpenAI, Claude or DeepSeek) can be used with the owner's own key for that provider.
-- **Prompt Maker** buttons change only the instruction: Explain simply · What should I do now? · Is this serious? ·
-  Explain technically · Summarise this analysis.
+- **Prompt Maker** buttons use the same case facts with different instructions and retrieval requirements.
+- **Generate Overall Summary** uses analysis totals, the case-band breakdown and up to five non-Note case examples. The prompt asks for a cited triage summary, the first case to review and evidence limits.
 - **Verifier** before display: (1) schema, retried once; (2) every claim cites an existing E#/K#; (3) every IP, port,
   SID, CVE, ATT&CK ID, count and time exists in the evidence; (4) overclaim: "was compromised" is flagged unless the
-  evidence confirms it, while hedged wording ("may have") is not; (5) the stated band equals ACP's band.
+  evidence confirms it, while hedged wording ("may have") is not; (5) for a case explanation, the stated band equals ACP's band.
   The checks do not block the output: the UI shows "Verified" or "N flagged claims" and highlights the flagged
   sentences, so the reader sees exactly which statements are not supported.
 - Explanations are cached per case, question and evidence hash. A progress % (an estimate from past runs) shows
@@ -273,7 +273,7 @@ On the real database (2026-12-21, "What should I do now?", 267 cases), exact-plu
 | Alerts | Packets and alerts per *x* minutes (each its own bin size), top 5 devices by alerts, "Detected Alert Classes" bar chart (shares, not risk), filter frame with tick boxes, alert detail pop-up with copyable raw eve.json. Hover a column head to see what it holds |
 | Cases | Ranked by band then score → detail: Attack → Victim, timeline, groups, factor table, raw alerts |
 | Devices | Inventory (MAC, vendor, hostname, services, type, risk), attribution prompt, external sources, network map |
-| AI | Explanation with the verifier badge, viewable and copyable prompt, ref chips, progress % and Stop, saved explanations (admin can clear) |
+| AI | **Generate Overall Summary** above the Case picker, explanation with the verifier badge, viewable and copyable prompt, ref chips, progress % and Stop, saved explanations (admin can clear) |
 | Information | Admin audit log (account activity and process log, with IP and MAC) and NetSeer details (the box's CPU, memory, temperatures, network cards) |
 | Settings | Theme, accounts and the auto-logout toggle, configuration (windows, half-life, LAN, inside-LAN rules), AI keys, KB rebuild, vendor list, Detonate (factory reset: password + typed word) |
 
@@ -305,7 +305,7 @@ Updated after every change that moves a number. How each step was checked: `docs
 | C2 | ACP & risk (steps 5–7) | Completed (awaiting owner demo) |
 | C3 | Interpretation (steps 8–10) | Completed (awaiting owner demo) |
 | C4 | Real-time mode (steps 11–12) | Completed (awaiting owner demo) |
-| C5 | RAG evidence & evaluation (UPDATE.md items 1, 2, 4, 8a) | Completed (awaiting owner demo) |
+| C5 | RAG evidence & evaluation (UPDATE.md items 1, 2, 4, 8a), overall analysis summary | Completed (awaiting owner demo) |
 
 **Demo numbers (Table 4.13):**
 
@@ -319,7 +319,7 @@ Updated after every change that moves a number. How each step was checked: `docs
 | Processing time | ACP 3–6: 0.15 s for 1,349 alerts; whole analysis 137 s for 7,629 MB (55.8 MB/s) ("big"). `sys_metrics run` on a DB copy (2026-12-06, "unsw" = same 4 pcaps, LAN adoption kept): 171.4 s (44.5 MB/s), CPU mean 25.6% / peak 86.5% (6 cores), memory used peak 3,026 MB of 15.4 GB, largest child (Suricata) peak RSS 1,410 MB |
 | LLM seconds per explanation | 91 s mean (46–117 s, 5 cases, `llama3.2:3b`, CPU, 4 threads, ~2,300-token prompt) |
 | Verified explanations | 4 / 5 (the fifth flagged correctly: band mismatch; measured before C3 change request 2) |
-| Tests passed | 303 / 303 (2026-12-09) |
+| Tests passed | 352 / 352 (2026-12-23) |
 
 ---
 

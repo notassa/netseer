@@ -10,17 +10,29 @@
 <div class="card"><p>No cases yet. {% if selected %}This analysis has none.{% else %}Pick an analysis in the header first.{% endif %}</p></div>
 {% else %}
 <div class="card">
+  <div class="row-actions" style="align-items:center; margin-bottom:.6rem">
+    <form method="post" action="/ai/summary" style="display:inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn small primary" type="submit" {{ 'disabled' if not summary_case }}>
+        Generate Overall Summary</button>
+    </form>
+    {% if not summary_case %}<span class="muted">{% if selected %}This analysis has no cases yet.{% else %}Pick an analysis in the header first.{% endif %}</span>{% endif %}
+  </div>
   <form method="get" action="/ai" class="row-actions" style="align-items:center">
     <label for="ai-case" class="muted">Case</label>
     <select id="ai-case" name="case" onchange="this.form.submit()" style="max-width:100%">
       {% for c in choices %}<option value="{{ c.id }}" {{ 'selected' if c.id == inc.id }}>{{ c.band }} · {{ '%.1f' | format(c.score or 0) }} · {{ c.title }}</option>{% endfor %}
     </select>
-    <input type="hidden" name="intent" value="{{ intent }}">
+    <input type="hidden" name="intent" value="{{ 'explain_simple' if intent == 'summarise_analysis' else intent }}">
     <noscript><button class="btn small" type="submit">Open</button></noscript>
   </form>
+  {% if intent == 'summarise_analysis' %}
+  <p style="margin:.6rem 0" class="muted">Summary of the whole analysis{% if summary_subject %}: {{ summary_subject }}{% endif %}</p>
+  {% else %}
   <p style="margin:.6rem 0">{{ band_chip(inc.band) }} <a href="/cases/{{ inc.id }}">{{ inc.title }}</a></p>
+  {% endif %}
   <div class="row-actions" aria-label="Prompt Maker">
-    {% for key, (label, _) in intents.items() %}
+    {% for key, (label, _) in intents.items() if key != 'summarise_analysis' %}
     <a class="btn small {{ 'primary' if key == intent }}" href="/ai?case={{ inc.id }}&intent={{ key }}">{{ label }}</a>
     {% endfor %}
   </div>

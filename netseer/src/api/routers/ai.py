@@ -49,10 +49,23 @@ def _intent(intent: str) -> str:
     return intent
 
 
+def _summary_anchor(conn: sqlite3.Connection, analysis_id: int | None) -> sqlite3.Row | None:
+    """The case that anchors a whole-analysis summary: the best-scoring non-Note case, else the best case (Note fallback)."""
+    if analysis_id is None:
+        return None
+    row = conn.execute("SELECT * FROM cases WHERE analysis_id = ? AND band != 'Note' "
+                       "ORDER BY score DESC, first_seen, id LIMIT 1", (analysis_id,)).fetchone()
+    if row is None:
+        row = conn.execute("SELECT * FROM cases WHERE analysis_id = ? "
+                           "ORDER BY score DESC, first_seen, id LIMIT 1", (analysis_id,)).fetchone()
+    return row
+
+
 @router.get("/ai")
 def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     """Explanation of one case (default: the selected analysis's top case) for one Prompt Maker intent."""
     ctx = layout_context(request, conn, "ai")
+    summary_case = _summary_anchor(conn, ctx["selected"]["id"]) if ctx["selected"] else None
     params = request.query_params
     intent = _intent(params.get("intent", "explain_simple"))
     case_id = params.get("case", "")
@@ -94,7 +107,9 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     return render(request, "ai.html", {
         **ctx, "inc": inc, "intent": intent, "intents": INTENTS, "choices": choices, "state": state,
         "result": result, "history": history, "sections": SECTIONS, "marked": marked, "check_names": CHECK_NAMES,
-        "prompt_text": prompt_text,
+        "prompt_text": prompt_text, "summary_case": summary_case,
+        "summary_subject": conn.execute("SELECT name FROM analyses WHERE id = ?", (inc["analysis_id"],)).fetchone()["name"]
+        if inc is not None and intent == "summarise_analysis" else None,
     })
 
 
@@ -113,6 +128,20 @@ def stop_explain(case_id: int, intent: str = Form(...), conn: sqlite3.Connection
     """Stop a running explanation (the model stops generating; nothing is saved)."""
     _case(conn, case_id)
     return {"stopped": explain.stop_job(case_id, _intent(intent))}
+
+
+@router.post("/ai/summary", dependencies=[Depends(verify_csrf)])
+def start_summary(request: Request, conn: sqlite3.Connection = Depends(get_db)):
+    """Start (or reuse) the selected analysis's whole-analysis summary; redirect to it for the existing polling."""
+    selected = layout_context(request, conn, "ai")["selected"]
+    anchor = _summary_anchor(conn, selected["id"]) if selected else None
+    if anchor is None:
+        return (redirect("/ai", "error", "Choose an analysis first.") if selected is None
+                else redirect("/ai", "error", "This analysis has no cases to summarise."))
+    intent = "summarise_analysis"
+    if explain.status(conn, anchor["id"], intent)["state"] != "done":
+        explain.start(request.app.state.db_path, anchor["id"], intent)
+    return redirect(f"/ai?case={anchor['id']}&intent={intent}")
 
 
 @router.post("/ai/history/clear", dependencies=[Depends(verify_csrf)])
