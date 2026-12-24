@@ -217,6 +217,7 @@ MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Mediu
 - **rag.py + kb/build_kb.py:** keyed lookup (SID → rule → ATT&CK → mitigations) plus FTS5/BM25 over playbooks (CONCEPTS A6).
   - `rag.retrieve_bundle(..., method)` (`exact` | `bm25` | `both`, app uses `both`) → `{method, kb_version, items, missing_sids}`; items carry `method`, `rank`, raw `bm25` (playbooks), `source`. `rag.retrieve` = `both` items.
 - **confidence.py:** `REQUIRED[intent]` knowledge kinds and `score(items, intent, missing_sids)` → `{score 0–3, reasons, gaps}` (CONCEPTS A6). `build_evidence` / `build_analysis_evidence(…, intent, method)` add `retrieval {method, kb_version, score, reasons}` and one `Evidence gap: …` unknown per gap; the prompt sends knowledge as id, kind, key, title, text only.
+- **K1 evaluator:** `python -m netseer.eval.rag_bundles --db <snapshot.db> --case <id> --intent <intent> --eve <snapshot.json> --out <private-directory>`. Supply the offline case and the corresponding pinned EVE file from one Suricata run. The evaluator exports candidate evidence and prompts for exact, BM25 and combined retrieval with generation disabled. Retain the files privately because the mandatory case facts contain network identifiers. Omitting `--eve` selects the baseline exporter.
 - **System prompt rules:**
   - Plain language; use ONLY the evidence.
   - Cite `E#`/`K#` in `refs`.

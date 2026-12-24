@@ -308,6 +308,8 @@ The report-first revision maps current cycle evidence to Chapter 4, reserves Cha
 
 **RF-1 local model baseline.** For one fixed RUSSEL explanation request, `llama3.2:3b` took 168.75 s with the model unloaded. The three consecutive resident-model requests took 90.01–121.49 s (median 101.38 s). All four returned valid JSON on the first try with zero automated verifier flags. Use Chapter 5 for this timing baseline and `report/REVISION-NOTES.md` for settings and scope.
 
+**K1 offline retrieval candidate.** The pinned RUSSEL case exported five flow observations and the same 19 mandatory facts under exact, BM25 and combined reference retrieval. Each observation links to its source line and alert anchor. The export labels rule revisions as unconfirmed where applicable. Chapter 5 records this as an engineering check. Independent relevance and intent sufficiency are pending.
+
 **Correlation provenance.** Case detail shows which groups contributed to each qualifying R1–R4 run, with its scope, reason and time range. On the pinned RUSSEL replay, A2 recorded 26 qualifying runs across 14 linked cases and matched P1's group rows, case membership, titles, factors and scores. See `report/REVISION-NOTES.md` for the replay and the separate synthetic time-window check.
 
 **Owner-reported SSDP case.** A capture trace found local discovery requests that triggered an ET Open signature. The case now uses an observation title and source/destination wording, with the original signature visible in the alert evidence. The verifier flags unsupported attack claims and disruptive advice that match its SSDP checks, including in the saved explanation. Verification ran on a database copy for this development regression. See `report/REVISION-NOTES.md`.

@@ -19,6 +19,7 @@ P3 bounded linking, if run |  | Pairwise metrics, false splits and merges, paire
 Risk and TI comparison |  | Factor mismatches, band changes, provenance gaps and paired cases
 @endtable
 @h2 5.3 Retrieval, Generation and Guidance
+In an engineering check on pinned RUSSEL replay case 1, all three reference methods preserved the same 19 mandatory facts and included five flow observations. Exact, BM25 and combined retrieval returned 4, 2 and 6 reference items respectively. The check used one intent and no model calls. Independent relevance and sufficiency results remain pending.
 @table Table 5.3: Evidence and Guidance Results | 31,16,53
 Comparison | Result | Evidence to Record
 Exact, BM25 and combined |  | Returned count, relevant IDs, precision@k, recall@k and correct empty results
