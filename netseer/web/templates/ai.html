@@ -4,112 +4,77 @@
 {% macro refs(ids) -%}
 {% for r in ids %}<details class="ref"><summary>{{ r }}</summary><span>{{ result.facts.get(r, 'This ID is not in the evidence.') }}</span></details>{% endfor %}
 {%- endmacro %}
-{% block content %}
-<h1>AI explanation</h1>
-{% if history %}<p class="muted"><a href="#saved-explanations">Jump to saved explanations</a></p>{% endif %}
-{% if not inc %}
-<div class="card"><p>No cases yet. {% if selected %}This analysis has none.{% else %}Pick an analysis in the header first.{% endif %}</p></div>
-{% else %}
-<div class="card">
-  <div class="row-actions" style="align-items:center; margin-bottom:.6rem">
-    <form method="post" action="/ai/summary" style="display:inline">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button class="btn small primary" type="submit" {{ 'disabled' if not summary_case }}>
-        Generate Overall Summary</button>
-    </form>
-    {% if not summary_case %}<span class="muted">{% if selected %}This analysis has no cases yet.{% else %}Pick an analysis in the header first.{% endif %}</span>{% endif %}
-  </div>
-  <form method="get" action="/ai" class="row-actions" style="align-items:center">
-    <label for="ai-case" class="muted">Case</label>
-    <select id="ai-case" name="case" onchange="this.form.submit()" style="max-width:100%">
-      {% for c in choices %}<option value="{{ c.id }}" {{ 'selected' if c.id == inc.id }}>{{ c.band }} · {{ '%.1f' | format(c.score or 0) }} · {{ c.title }}</option>{% endfor %}
-    </select>
-    <input type="hidden" name="intent" value="{{ 'explain_simple' if intent == 'summarise_analysis' else intent }}">
-    <noscript><button class="btn small" type="submit">Open</button></noscript>
-  </form>
-  {% if intent == 'summarise_analysis' %}
-  <p style="margin:.6rem 0" class="muted">Summary of the whole analysis{% if summary_subject %}: {{ summary_subject }}{% endif %}</p>
-  {% else %}
-  <p style="margin:.6rem 0">{{ band_chip(inc.band) }} <a href="/cases/{{ inc.id }}">{{ inc.title }}</a></p>
-  {% endif %}
-  <div class="row-actions" aria-label="Prompt Maker">
-    {% for key, (label, _) in intents.items() if key != 'summarise_analysis' %}
-    <a class="btn small {{ 'primary' if key == intent }}" href="/ai?case={{ inc.id }}&intent={{ key }}">{{ label }}</a>
-    {% endfor %}
-  </div>
-  <details id="prompt-section" style="margin-top:.75rem">
-    <summary>Prompt</summary>
-    <label for="prompt-text">Prompt sent to the AI for this button</label>
-    <textarea id="prompt-text" readonly rows="12" style="width:100%;box-sizing:border-box">{{ prompt_text }}</textarea>
-    <div class="field-hint">Contains IP addresses and hostnames from this analysis. Pasting it into an outside AI service sends them off this network.</div>
-    <p class="row-actions" style="align-items:center"><button class="btn small" type="button" id="prompt-copy">Copy prompt</button> <span class="muted" id="prompt-copy-status" role="status"></span></p>
-  </details>
-  <script>
-  (function () {
-    const section = document.getElementById("prompt-section");
-    const status = document.getElementById("prompt-copy-status");
-    try { if (localStorage.getItem("netseer.aiPrompt") === "1") section.open = true; } catch (e) { /* storage off */ }
-    section.addEventListener("toggle", () => {
-      try { localStorage.setItem("netseer.aiPrompt", section.open ? "1" : "0"); } catch (e) { /* storage off */ }
-    });
-    document.getElementById("prompt-copy").addEventListener("click", async () => {
-      const t = document.getElementById("prompt-text");
-      t.focus(); t.select();
-      let ok = false;
-      if (navigator.clipboard) {
-        try { await navigator.clipboard.writeText(t.value); ok = true; }
-        catch (e) { ok = document.execCommand("copy"); }
-      } else {
-        ok = document.execCommand("copy");
-      }
-      status.textContent = ok ? "Copied." : "Press Ctrl+C to copy.";
-    });
-  })();
-  </script>
-</div>
-
-{% if result %}
-{% set v = result.verification %}
-<div class="card">
-  {% if result.outdated %}<p class="flash info" style="margin-top:0">Saved explanation. The evidence has changed since it was written (re-scored, new device type or rebuilt knowledge base); ask again for a fresh one.</p>{% endif %}
-  <p>
-    {% if v.passed %}<span class="badge ok">Verified</span>{% else %}<span class="badge warn">{{ result.flags | length }} flagged</span>{% endif %}
-    <span class="muted">{{ result.row.model }} · {{ '%.0f' | format(result.row.latency_s or 0) }} s · {{ result.row.created_at[:16] | replace('T', ' ') }} UTC{% if v.schema_retry %} · reply repaired once{% endif %}</span>
-  </p>
-  {% if result.out.raw is defined %}
-  <p>The model's reply could not be read as an explanation, even after one retry.</p>
-  <pre class="raw">{{ result.out.raw }}</pre>
-  {% else %}
-  {% for key, heading in sections %}
-  <h2>{{ heading }}</h2>
-  <p>{{ marked(result.out[key], result.flags) }}</p>
+{% macro actions_block() -%}
+<h2>What to do</h2>
+<ol>
+  {% for a in result.out.recommended_actions %}
+  <li><strong>{{ marked(a.action, result.flags) }}</strong> {{ marked(a.reason, result.flags) }} {{ refs(a.refs) }}</li>
   {% endfor %}
-  <h2>What to do</h2>
-  <ol>
-    {% for a in result.out.recommended_actions %}
-    <li><strong>{{ marked(a.action, result.flags) }}</strong> {{ marked(a.reason, result.flags) }} {{ refs(a.refs) }}</li>
-    {% endfor %}
-  </ol>
-  <h2>Claims and their evidence</h2>
+</ol>
+{%- endmacro %}
+{% macro claims_block() -%}
+<h2>Claims and their evidence</h2>
+<ul>
+  {% for c in result.out.claims %}<li>{{ marked(c.text, result.flags) }} {{ refs(c.refs) }}</li>{% endfor %}
+</ul>
+{%- endmacro %}
+{% macro result_badge() -%}
+{% set v = result.verification %}
+{% if result.outdated %}<p class="flash info" style="margin-top:0">{% if summary_analysis %}Saved summary. Generate it again for the current analysis data and AI settings.{% else %}Saved explanation. The evidence has changed since it was written (re-scored, new device type or rebuilt knowledge base); ask again for a fresh one.{% endif %}</p>{% endif %}
+<p>
+  {% if v.passed %}<span class="badge ok">Verified</span>{% else %}<span class="badge warn">{{ result.flags | length }} flagged</span>{% endif %}
+  <span class="muted">{{ result.row.model }} · {{ '%.0f' | format(result.row.latency_s or 0) }} s · {{ result.row.created_at[:16] | replace('T', ' ') }} UTC{% if v.schema_retry %} · reply repaired once{% endif %}</span>
+</p>
+{%- endmacro %}
+{% macro verifier_flags() -%}
+{% if result.flags %}
+<h2>Verifier flags</h2>
+<ul>{% for f in result.flags %}<li><strong>{{ check_names[f.check] }}:</strong> {{ f.detail }}{% if f.text %} — <span class="muted">“{{ f.text }}”</span>{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+{%- endmacro %}
+{% macro evidence_block() -%}
+<details>
+  <summary>Evidence package ({{ result.evidence.facts | length }} facts, {{ result.evidence.knowledge | length }} knowledge items)</summary>
   <ul>
-    {% for c in result.out.claims %}<li>{{ marked(c.text, result.flags) }} {{ refs(c.refs) }}</li>{% endfor %}
+    {% for f in result.evidence.facts %}<li><strong>{{ f.id }}</strong> {{ f.text }}</li>{% endfor %}
+    {% for k in result.evidence.knowledge %}<li><strong>{{ k.id }}</strong> {{ k.title }}: {{ k.text }}{% if k.url %} <a href="{{ k.url }}" rel="noopener noreferrer" target="_blank">source</a>{% endif %}</li>{% endfor %}
   </ul>
-  {% endif %}
-  {% if result.flags %}
-  <h2>Verifier flags</h2>
-  <ul>{% for f in result.flags %}<li><strong>{{ check_names[f.check] }}:</strong> {{ f.detail }}{% if f.text %} — <span class="muted">“{{ f.text }}”</span>{% endif %}</li>{% endfor %}</ul>
-  {% endif %}
-  <details>
-    <summary>Evidence package ({{ result.evidence.facts | length }} facts, {{ result.evidence.knowledge | length }} knowledge items)</summary>
-    <ul>
-      {% for f in result.evidence.facts %}<li><strong>{{ f.id }}</strong> {{ f.text }}</li>{% endfor %}
-      {% for k in result.evidence.knowledge %}<li><strong>{{ k.id }}</strong> {{ k.title }}: {{ k.text }}{% if k.url %} <a href="{{ k.url }}" rel="noopener noreferrer" target="_blank">source</a>{% endif %}</li>{% endfor %}
-    </ul>
-    {% if result.evidence.unknowns %}<p class="muted">Unknown: {{ result.evidence.unknowns | join(' ') }}</p>{% endif %}
-  </details>
-</div>
-{% else %}
-<div class="card" id="ai-job" data-case="{{ inc.id }}" data-intent="{{ intent }}" data-state="{{ state.state }}">
+  {% if result.evidence.unknowns %}<p class="muted">Unknown: {{ result.evidence.unknowns | join(' ') }}</p>{% endif %}
+</details>
+{%- endmacro %}
+{% macro prompt_section() -%}
+<details id="prompt-section" style="margin-top:.75rem">
+  <summary>Prompt</summary>
+  <label for="prompt-text">Prompt sent to the AI for this button</label>
+  <textarea id="prompt-text" readonly rows="12" style="width:100%;box-sizing:border-box">{{ prompt_text }}</textarea>
+  <div class="field-hint">Contains IP addresses and hostnames from this analysis. Pasting it into an outside AI service sends them off this network.</div>
+  <p class="row-actions" style="align-items:center"><button class="btn small" type="button" id="prompt-copy">Copy prompt</button> <span class="muted" id="prompt-copy-status" role="status"></span></p>
+</details>
+<script>
+(function () {
+  const section = document.getElementById("prompt-section");
+  const status = document.getElementById("prompt-copy-status");
+  try { if (localStorage.getItem("netseer.aiPrompt") === "1") section.open = true; } catch (e) { /* storage off */ }
+  section.addEventListener("toggle", () => {
+    try { localStorage.setItem("netseer.aiPrompt", section.open ? "1" : "0"); } catch (e) { /* storage off */ }
+  });
+  document.getElementById("prompt-copy").addEventListener("click", async () => {
+    const t = document.getElementById("prompt-text");
+    t.focus(); t.select();
+    let ok = false;
+    if (navigator.clipboard) {
+      try { await navigator.clipboard.writeText(t.value); ok = true; }
+      catch (e) { ok = document.execCommand("copy"); }
+    } else {
+      ok = document.execCommand("copy");
+    }
+    status.textContent = ok ? "Copied." : "Press Ctrl+C to copy.";
+  });
+})();
+</script>
+{%- endmacro %}
+{% macro job_card() -%}
+<div class="card" id="ai-job" data-case="{{ inc.id if inc else '' }}" data-analysis="{{ summary_analysis.id if summary_analysis else '' }}" data-intent="{{ intent }}" data-state="{{ state.state }}">
   <p id="ai-status">
     {% if state.state == 'running' %}Generating… on this CPU it takes about a minute or two.
     {% elif state.state == 'failed' %}The explanation failed: {{ state.error }}
@@ -129,7 +94,9 @@
   const status = document.getElementById("ai-status");
   const btn = document.getElementById("ai-start");
   const progress = document.getElementById("ai-progress");
-  const url = `/api/cases/${box.dataset.case}/explain`;
+  const url = box.dataset.analysis
+    ? `/api/analyses/${box.dataset.analysis}/explain`
+    : `/api/cases/${box.dataset.case}/explain`;
   let running = box.dataset.state === "running";
   const show = pct => { progress.hidden = false; document.getElementById("ai-pct").textContent = `${pct}%`;
                         document.getElementById("ai-bar").style.width = `${pct}%`; };
@@ -172,22 +139,152 @@
   if (running) poll();
 })();
 </script>
+{%- endmacro %}
+{% block content %}
+<h1>AI explanation</h1>
+{% if history %}<p class="muted"><a href="#saved-explanations">Jump to saved explanations</a></p>{% endif %}
+{% if summary_analysis %}
+<div class="card">
+  <div class="row-actions" style="align-items:center; margin-bottom:.6rem">
+    <form method="post" action="/ai/summary" style="display:inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn small primary" type="submit" {{ 'disabled' if not summary_available }}>
+        Generate Overall Summary</button>
+    </form>
+    {% if not summary_available %}<span class="muted">{% if selected %}This analysis has no cases yet.{% else %}Pick an analysis in the header first.{% endif %}</span>{% endif %}
+  </div>
+  {% if choices %}
+  <form method="get" action="/ai" class="row-actions" style="align-items:center">
+    <label for="ai-case" class="muted">Case</label>
+    <select id="ai-case" name="case" onchange="this.form.submit()" style="max-width:100%">
+      <option value="" selected disabled>Choose a case</option>
+      {% for c in choices %}<option value="{{ c.id }}">{{ c.band }} · {{ '%.1f' | format(c.score or 0) }} · {{ c.title }}</option>{% endfor %}
+    </select>
+    <input type="hidden" name="intent" value="explain_simple">
+    <noscript><button class="btn small" type="submit">Open</button></noscript>
+  </form>
+  {% endif %}
+  <h2>Overall Summary</h2>
+  <p class="muted">{{ summary_analysis.name }} · Summary of the whole analysis</p>
+  {{ prompt_section() }}
+</div>
+
+{% if result %}
+<div class="card">
+  {{ result_badge() }}
+  {% if result.out.raw is defined %}
+  <p>The model's reply could not be read as an explanation, even after one retry.</p>
+  <pre class="raw">{{ result.out.raw }}</pre>
+  {% else %}
+  <h2>Summary</h2>
+  <p>{{ marked(result.out.summary, result.flags) }}</p>
+  {{ actions_block() }}
+  <p>If you do not recognize the activity or it keeps happening, send IT the relevant case link and when the alerts appeared.</p>
+  {% for key, heading in sections[1:] %}
+  <h2>{{ heading }}</h2>
+  <p>{{ marked(result.out[key], result.flags) }}</p>
+  {% endfor %}
+  {{ claims_block() }}
+  {% if sampled_cases %}
+  <h2>Cases sampled</h2>
+  <ul>
+    {% for c in sampled_cases %}<li>{{ band_chip(c.band) }} <a href="/cases/{{ c.id }}">{{ c.title }}</a></li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+  {{ verifier_flags() }}
+  {{ evidence_block() }}
+</div>
+{% else %}
+{{ job_card() }}
+{% endif %}
+
+{% elif not inc %}
+<div class="card"><p>No cases yet. {% if selected %}This analysis has none.{% else %}Pick an analysis in the header first.{% endif %}</p></div>
+{% else %}
+<div class="card">
+  <div class="row-actions" style="align-items:center; margin-bottom:.6rem">
+    <form method="post" action="/ai/summary" style="display:inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn small primary" type="submit" {{ 'disabled' if not summary_available }}>
+        Generate Overall Summary</button>
+    </form>
+    {% if not summary_available %}<span class="muted">{% if selected %}This analysis has no cases yet.{% else %}Pick an analysis in the header first.{% endif %}</span>{% endif %}
+  </div>
+  <form method="get" action="/ai" class="row-actions" style="align-items:center">
+    <label for="ai-case" class="muted">Case</label>
+    <select id="ai-case" name="case" onchange="this.form.submit()" style="max-width:100%">
+      {% for c in choices %}<option value="{{ c.id }}" {{ 'selected' if c.id == inc.id }}>{{ c.band }} · {{ '%.1f' | format(c.score or 0) }} · {{ c.title }}</option>{% endfor %}
+    </select>
+    <input type="hidden" name="intent" value="{{ intent }}">
+    <noscript><button class="btn small" type="submit">Open</button></noscript>
+  </form>
+  <p style="margin:.6rem 0">{{ band_chip(inc.band) }} <a href="/cases/{{ inc.id }}">{{ inc.title }}</a></p>
+  <div class="row-actions" aria-label="Prompt Maker">
+    {% for key, (label, _) in intents.items() if key != 'summarise_analysis' %}
+    <a class="btn small {{ 'primary' if key == intent }}" href="/ai?case={{ inc.id }}&intent={{ key }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+  {{ prompt_section() }}
+</div>
+
+{% if result %}
+<div class="card">
+  {{ result_badge() }}
+  {% if result.out.raw is defined %}
+  <p>The model's reply could not be read as an explanation, even after one retry.</p>
+  <pre class="raw">{{ result.out.raw }}</pre>
+  {% else %}
+  {% for key, heading in sections %}
+  <h2>{{ heading }}</h2>
+  <p>{{ marked(result.out[key], result.flags) }}</p>
+  {% endfor %}
+  {{ actions_block() }}
+  {{ claims_block() }}
+  {% endif %}
+  {{ verifier_flags() }}
+  {{ evidence_block() }}
+</div>
+{% else %}
+{{ job_card() }}
 {% endif %}
 {% endif %}
 
 {% if history %}
 <div class="table-tools"><h2 id="saved-explanations">Saved explanations</h2>
-{% if user.role == "admin" %}
+{% if user.role == "admin" and history_is_selected %}
 <form method="post" action="/ai/history/clear" onsubmit="return confirm('Delete every saved explanation of this analysis?')">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <button class="btn small danger" type="submit">Clear saved explanations</button>
 </form>{% endif %}</div>
 <p class="muted">Every explanation generated for this analysis is kept until cleared. Open one to read it again.</p>
+{% if summary_history %}
+<h3>Overall Summary</h3>
+<div class="table-wrap">
+<table class="data">
+  <thead><tr><th>Time (UTC)</th><th>Question</th><th>Model</th><th>Seconds</th><th>Check</th><th></th></tr></thead>
+  <tbody>
+  {% for h in summary_history %}
+  <tr>
+    <td>{{ h.created_at[:16] | replace('T', ' ') }}</td>
+    <td>{{ intents[h.intent][0] if h.intent in intents else h.intent }}</td>
+    <td>{{ h.model }}</td>
+    <td>{{ '%.0f' | format(h.latency_s or 0) }}</td>
+    <td>{% if h.flags %}<span class="badge warn">{{ h.flags }} flagged</span>{% else %}<span class="badge ok">Verified</span>{% endif %}</td>
+    <td><a class="btn small" href="/ai?interpretation={{ h.id }}">Open</a></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% if case_history %}
+<h3>Cases</h3>
 <div class="table-wrap">
 <table class="data">
   <thead><tr><th>Time (UTC)</th><th>Case</th><th>Question</th><th>Model</th><th>Seconds</th><th>Check</th><th></th></tr></thead>
   <tbody>
-  {% for h in history %}
+  {% for h in case_history %}
   <tr>
     <td>{{ h.created_at[:16] | replace('T', ' ') }}</td>
     <td>{{ band_chip(h.band) }} {{ h.title }}</td>
@@ -201,5 +298,6 @@
   </tbody>
 </table>
 </div>
+{% endif %}
 {% endif %}
 {% endblock %}

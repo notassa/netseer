@@ -250,13 +250,13 @@ On the real database (2026-12-21, "What should I do now?", 267 cases), exact-plu
 - `llama3.2:3b` on Ollama, CPU only, with a JSON schema that forces 1–4 citations per claim and action. An optional
   cloud model (OpenAI, Claude or DeepSeek) can be used with the owner's own key for that provider.
 - **Prompt Maker** buttons use the same case facts with different instructions and retrieval requirements.
-- **Generate Overall Summary** uses analysis totals, the case-band breakdown and up to five non-Note case examples. The prompt asks for a cited triage summary, the first case to review and evidence limits.
+- **Generate Overall Summary** uses analysis totals, the case-band breakdown and up to five non-Note case examples. The summary gives a plain-language overview, the first case to review when one is listed, safe next steps, when to contact IT, and evidence limits. It appears under **Overall Summary** in the saved history for that analysis.
 - **Verifier** before display: (1) schema, retried once; (2) every claim cites an existing E#/K#; (3) every IP, port,
   SID, CVE, ATT&CK ID, count and time exists in the evidence; (4) overclaim: "was compromised" is flagged unless the
   evidence confirms it, while hedged wording ("may have") is not; (5) for a case explanation, the stated band equals ACP's band.
   The checks do not block the output: the UI shows "Verified" or "N flagged claims" and highlights the flagged
   sentences, so the reader sees exactly which statements are not supported.
-- Explanations are cached per case, question and evidence hash. A progress % (an estimate from past runs) shows
+- Case explanations are cached by case, question and evidence hash. Overall summaries use the analysis instead of the case in that lookup. A progress % (an estimate from past runs) shows
   while one is generating, with a **Stop** button that closes the stream to Ollama (nothing is saved). The admin can
   clear an analysis's saved explanations.
 
@@ -272,7 +272,7 @@ On the real database (2026-12-21, "What should I do now?", 267 cases), exact-plu
 | Alerts | Alert overview opens above the paginated table and filters. It shows packets and alerts per *x* minutes (each its own bin size), top 5 devices by alerts, and the "Detected Alert Classes" bar chart. Jump to the table for tick-box filters and alert details with copyable raw eve.json. Cancel a slow in-app Alerts load from the loading dialog. Hover a column head to see what it holds |
 | Cases | Ranked by band then score → detail: case summary, timeline, factor table, Attack → Victim, groups, raw alerts |
 | Devices | Expandable network map first, with jump links to the internal inventory (MAC, vendor, hostname, services, type, risk), Networks and External sources. Attribution prompt |
-| AI | **Generate Overall Summary** above the Case picker, explanation with the verifier badge, viewable and copyable prompt, ref chips, progress % and Stop, saved explanations (admin can clear) |
+| AI | **Generate Overall Summary** above the Case picker, dedicated summary view and history for the selected analysis, explanation with the verifier badge, viewable and copyable prompt, ref chips, progress % and Stop, saved explanations (admin can clear) |
 | Information | Admin audit log (account activity and process log, with IP and MAC) and NetSeer details (the box's CPU, memory, temperatures, network cards) |
 | Settings | Theme, accounts and the auto-logout toggle, configuration (windows, half-life, LAN, inside-LAN rules), AI keys, KB rebuild, vendor list, Detonate (factory reset: password + typed word) |
 

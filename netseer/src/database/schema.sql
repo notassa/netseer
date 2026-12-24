@@ -165,16 +165,20 @@ CREATE INDEX IF NOT EXISTS idx_case_groups_case ON case_groups(case_id);
 
 CREATE TABLE IF NOT EXISTS interpretations (
     id                 INTEGER PRIMARY KEY,
-    case_id            INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+    case_id            INTEGER REFERENCES cases(id) ON DELETE CASCADE,
+    analysis_id        INTEGER REFERENCES analyses(id) ON DELETE CASCADE,
     intent             TEXT NOT NULL,
     model              TEXT NOT NULL,
     evidence_hash      TEXT NOT NULL,
     output_json        TEXT,
     verification_json  TEXT,
     created_at         TEXT NOT NULL,
-    latency_s          REAL
+    latency_s          REAL,
+    CHECK ((case_id IS NULL) != (analysis_id IS NULL)),
+    CHECK ((intent = 'summarise_analysis') = (analysis_id IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS idx_interpretations_case ON interpretations(case_id, intent, evidence_hash);
+CREATE INDEX IF NOT EXISTS idx_interpretations_analysis ON interpretations(analysis_id, intent, evidence_hash);
 
 CREATE TABLE IF NOT EXISTS packet_stats (
     analysis_id  INTEGER NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,

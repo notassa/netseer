@@ -104,7 +104,8 @@ alert_groups(id PK, analysis_id, src_ip, dest_ip, sid, signature, classtype, pro
 cases(id PK, analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, n_alerts,
           likelihood REAL, impact REAL, band, score REAL, factors_json, evidence_json)
 case_groups(case_id, group_id)
-interpretations(id PK, case_id, intent, model, evidence_hash, output_json, verification_json, created_at, latency_s)
+interpretations(id PK, case_id NULL, analysis_id NULL, intent, model, evidence_hash,
+                output_json, verification_json, created_at, latency_s)   -- one owner per row
 packet_stats(analysis_id, minute, packets, bytes)            -- per minute; flows spread over their duration
 traffic_stats(analysis_id, second, ii_packets, ii_bytes, ie_packets, ie_bytes, ei_packets, ei_bytes)  -- per 5 s (UTC epoch); ii = INT>INT, ie = INT>EXT, ei = EXT>INT
 proto_stats(analysis_id, ip, kind, name, flows, packets, bytes, PK(analysis_id, ip, kind, name))  -- ip '' = whole network; kind 'proto' (TCP/UDP/ICMP…) or 'app' (app_proto, 'unknown' when missing/failed)
@@ -115,7 +116,7 @@ analysis_info(id PK, analysis_id, kind, level CHECK(level IN('info','warning')),
                                                            -- kind 'capture' (A16) or 'network' (A17)
 host_links(analysis_id, a, b, flows, bytes, alerts, first_seen, last_seen, PRIMARY KEY(analysis_id, a, b))   -- a < b; map edges
 ```
-Index every `analysis_id` column. All pages read through `analysis_id`.
+Index every `analysis_id` column. All pages read through `analysis_id`. Interpretations use the case foreign key for case prompts and the analysis foreign key for Overall Summary. Startup migrates existing Overall Summary rows through their former case's analysis, keeping interpretation IDs and outputs.
 
 ## 6. Pipeline (`src/engine/`)
 ### 6a. Offline (C1)
@@ -212,7 +213,7 @@ MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Mediu
   - Evidence package with `E#` facts: groups, hosts with device type, each A5 factor, band, score, timeline, TI.
   - `K#` knowledge from rag.py.
   - `unknowns[]`.
-  - Intent templates for the case Prompt Maker buttons and **Generate Overall Summary**. The analysis prompt asks for up to 200 words using the existing JSON schema and citations.
+  - Intent templates for the case Prompt Maker buttons and **Generate Overall Summary**. The analysis prompt asks for about 200 words or fewer using the existing JSON schema and citations. It leads with a plain-language overview, prioritizes safe checks and asks what findings warrant contacting IT.
 - **rag.py + kb/build_kb.py:** keyed lookup (SID → rule → ATT&CK → mitigations) plus FTS5/BM25 over playbooks (CONCEPTS A6).
   - `rag.retrieve_bundle(..., method)` (`exact` | `bm25` | `both`, app uses `both`) → `{method, kb_version, items, missing_sids}`; items carry `method`, `rank`, raw `bm25` (playbooks), `source`. `rag.retrieve` = `both` items.
 - **confidence.py:** `REQUIRED[intent]` knowledge kinds and `score(items, intent, missing_sids)` → `{score 0–3, reasons, gaps}` (CONCEPTS A6). `build_evidence` / `build_analysis_evidence(…, intent, method)` add `retrieval {method, kb_version, score, reasons}` and one `Evidence gap: …` unknown per gap; the prompt sends knowledge as id, kind, key, title, text only.
@@ -245,7 +246,7 @@ MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Mediu
 | Alerts | **Alert overview** above the filters and paginated results. It opens by default and links to the alert table. The shared layout shows a cancellable **Loading alerts** dialog after 400 ms of pending same-tab Alerts GET navigation. Packets and alerts per *x* minutes line charts (gear pop-up: 1–1000 s/min/h, whole minutes; widen at 8 px per bin and scroll sideways, opening left, like Traffic Volume), **"Detected Alert Classes"** scrollable horizontal bar chart, filterable table (Alert ID, Time, Source:port, Destination:port, Proto, Class, Severity High…Info; filters: search, IP/prefix/CIDR, SID, port, UTC time range, severity, direction, proto and class ticks, removable chips), row click opens a pop-up with structured details and the raw eve.json + Copy | C1 |
 | Cases | Table: Case ID, band chip, score, title, rule, hosts, span, count. Detail with jump links: group timeline after the case summary (Gantt of group spans, scrollable, steps of 1/5/10/20/40/60 min), then the **factor breakdown table** (factor, value, why, evidence), raw alerts, "Explain with AI" | C2 |
 | Home | Analysis status card (with total traffic) on top, then Traffic Volume (stacked Total only; gear pop-up bin 1–1000 s/min/h, rounded up to 5 s, max 1000 h; widens past the card at 8 px per bin and scrolls sideways, opening at the left; also on Network), followed by **Top 10 Devices at Risk** (Medium or higher, highest device risk first) and top 5 cases. **Generate PDF Report** for the selected analysis | C2 / approved change |
-| AI | **Generate Overall Summary** above the Case picker (uses the header selection and is unavailable with zero cases), sectioned explanation, Prompt Maker buttons, Prompt section (view + copy), verifier badge, flagged sentences highlighted, ref chips that expand to the evidence; jump link to the **Saved explanations** list when available (every generated explanation stays re-openable) | C3 |
+| AI | **Generate Overall Summary** above the Case picker (uses the header selection and is unavailable with zero cases), dedicated Overall Summary view with its own saved history group, sectioned case explanation, Prompt Maker buttons, Prompt section (view + copy), verifier badge, flagged sentences highlighted, ref chips that expand to the evidence; jump link to the **Saved explanations** list when available (every generated explanation stays re-openable) | C3 |
 | Information | Admin only: **NetSeer details** (default, first tab; memory and disk with %), Account activity (time, user, event, IP, MAC, vendor) and Process log (time, level, event, analysis, detail); **Clear log** per tab | C1 |
 | Settings | One page of collapsible `<details>` sections, all closed by default (header click opens; `#tab-<name>` in the URL opens that section); Configuration first (admin), then Theme (all); Accounts, AI (backend + API keys), Knowledge base, MAC vendors (Wireshark list update), **Detonate** factory reset (admin) | C1–C3 |
 

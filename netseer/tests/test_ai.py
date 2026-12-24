@@ -9,6 +9,7 @@ import pytest
 from netseer.ai import explain, prompt_maker, verifier
 from netseer.ai.schemas import ExplainOutput
 from netseer.src.config import set_setting
+from netseer.src.database import db
 from netseer.src.engine.acp import run_acp
 from netseer.tests.test_auth import admin_client, csrf  # noqa: F401 - fixture
 from netseer.tests.test_cases import scored  # noqa: F401 - fixture
@@ -226,8 +227,10 @@ def test_status_without_a_cloud_key_is_none_not_an_error(case):
 
 def test_analysis_summary_evidence(case):
     _, conn, inc = case
-    ev = explain.evidence_for(conn, inc["id"], "summarise_analysis")
-    assert ev["scope"] == "analysis" and ev["facts"][1]["text"].startswith("Bands of the cases")
+    ev = explain.evidence_for(conn, 1, "summarise_analysis")
+    assert ev["scope"] == "analysis" and ev["analysis_id"] == 1 and ev["n_cases"] >= 1
+    assert "case_id" not in ev and "band" not in ev
+    assert ev["facts"][1]["text"].startswith("Bands of the cases")
     assert sum(f["kind"] == "case" for f in ev["facts"]) >= 1
 
 
@@ -320,11 +323,6 @@ def test_clear_saved_explanations_of_the_selected_analysis(case):
     assert [r[0] for r in conn.execute("SELECT case_id FROM interpretations")] == [999]   # other analysis kept
 
 
-def _anchor_id(conn, analysis_id=1):
-    return conn.execute("SELECT id FROM cases WHERE analysis_id = ? AND band != 'Note' "
-                        "ORDER BY score DESC, first_seen, id LIMIT 1", (analysis_id,)).fetchone()["id"]
-
-
 def test_summary_button_shows_above_the_case_picker(case):
     client, conn, inc = case
     page = client.get(f"/ai?case={inc['id']}&intent=explain_simple")
@@ -337,17 +335,16 @@ def test_summary_button_shows_above_the_case_picker(case):
     assert '&intent=summarise_analysis"' not in html     # no longer a visible per-case intent link
 
 
-def test_summary_post_starts_and_redirects_to_the_anchor(case, monkeypatch):
+def test_summary_post_starts_and_redirects(case, monkeypatch):
     client, conn, inc = case
-    anchor = _anchor_id(conn)
     started = []
-    monkeypatch.setattr(explain, "start", lambda db_path, cid, intent: started.append((cid, intent)))
+    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent: started.append((subject_id, intent)))
     assert client.post("/ai/summary").status_code == 400
     assert started == []
     r = client.post("/ai/summary", data={"csrf_token": csrf(client, "/ai")})
     assert r.status_code == 303
-    assert r.headers["location"] == f"/ai?case={anchor}&intent=summarise_analysis"
-    assert started == [(anchor, "summarise_analysis")]
+    assert r.headers["location"] == "/ai?intent=summarise_analysis"
+    assert started == [(1, "summarise_analysis")]
 
 
 def test_summary_uses_selected_analysis_not_the_viewed_case(case, monkeypatch):
@@ -359,7 +356,7 @@ def test_summary_uses_selected_analysis_not_the_viewed_case(case, monkeypatch):
     assert "Generate Overall Summary" in page.text and "This analysis has no cases yet." in page.text
     assert 'type="submit" disabled' in page.text
     started = []
-    monkeypatch.setattr(explain, "start", lambda db_path, cid, intent: started.append((cid, intent)))
+    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent: started.append((subject_id, intent)))
     r = client.post("/ai/summary", data={"csrf_token": csrf(client, "/ai")})
     assert r.status_code == 303 and r.headers["location"] == "/ai" and started == []
 
@@ -368,37 +365,148 @@ def test_summary_post_with_no_selected_analysis_redirects(case, monkeypatch):
     client, conn, inc = case
     client.cookies.delete("netseer_analysis")
     started = []
-    monkeypatch.setattr(explain, "start", lambda db_path, cid, intent: started.append((cid, intent)))
+    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent: started.append((subject_id, intent)))
     r = client.post("/ai/summary", data={"csrf_token": csrf(client, "/ai")})
     assert r.status_code == 303 and r.headers["location"] == "/ai" and started == []
 
 
 def test_cached_summary_reopens_via_history(case, monkeypatch):
     client, conn, inc = case
-    anchor = _anchor_id(conn)
-    ev = explain.evidence_for(conn, anchor, "summarise_analysis")
+    ev = explain.evidence_for(conn, 1, "summarise_analysis")
     stub = StubBackend([json.dumps(clean_summary(ev))])
     monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
-    sid = explain.generate(conn, anchor, "summarise_analysis", stub)
+    sid = explain.generate(conn, 1, "summarise_analysis", stub)
     assert stub.calls == 1
     started = []
-    monkeypatch.setattr(explain, "start", lambda db_path, cid, intent: started.append((cid, intent)))
+    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent: started.append((subject_id, intent)))
     r = client.post("/ai/summary", data={"csrf_token": csrf(client, "/ai")})
     assert r.status_code == 303 and started == []         # cached summary reused, no new job
-    assert r.headers["location"] == f"/ai?case={anchor}&intent=summarise_analysis"
-    page = client.get(f"/ai?case={anchor}&intent=summarise_analysis")
+    assert r.headers["location"] == "/ai?intent=summarise_analysis"
+    page = client.get("/ai?intent=summarise_analysis")
     assert page.status_code == 200 and "Verified" in page.text
     assert f'href="/ai?interpretation={sid}"' in client.get("/ai").text
     assert client.get(f"/ai?interpretation={sid}").status_code == 200
 
 
-def test_all_note_analysis_uses_a_note_case_as_anchor(case):
+def test_all_note_analysis_has_no_case_examples(case):
     _, conn, _ = case
     conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'notes', 'offline', 'done', 'x')")
     conn.execute("INSERT INTO cases(id, analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts, band) "
                  "VALUES (700, 2, 'note case', 'single', '[]', '[]', 1, 'Note')")
     ev = prompt_maker.build_analysis_evidence(conn, 2)
-    assert ev["scope"] == "analysis" and ev["case_id"] == 700
+    assert ev["scope"] == "analysis" and ev["analysis_id"] == 2 and ev["n_cases"] == 1
+    assert "case_id" not in ev and "band" not in ev
     assert sum(f["kind"] == "case" for f in ev["facts"]) == 0     # no Note examples
     assert ev["facts"][0]["text"].startswith('Analysis "notes"')
     assert any("1 note case" in u for u in ev["unknowns"])         # honest uncertainty
+
+
+def test_migration_moves_legacy_summaries_to_analysis(tmp_path):
+    """A legacy interpretations table moves summarise_analysis rows to their case's analysis and clears case_id."""
+    path = tmp_path / "legacy.db"
+    conn = db.connect(path)
+    try:
+        conn.executescript(
+            """
+            CREATE TABLE analyses (id INTEGER PRIMARY KEY, name TEXT, mode TEXT, status TEXT, created_at TEXT);
+            CREATE TABLE cases (id INTEGER PRIMARY KEY, analysis_id INTEGER REFERENCES analyses(id) ON DELETE CASCADE,
+                title TEXT, rule TEXT, src_ips_json TEXT, dest_ips_json TEXT, n_alerts INTEGER);
+            CREATE TABLE interpretations (
+                id INTEGER PRIMARY KEY,
+                case_id INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+                intent TEXT NOT NULL,
+                model TEXT NOT NULL,
+                evidence_hash TEXT NOT NULL,
+                output_json TEXT,
+                verification_json TEXT,
+                created_at TEXT NOT NULL,
+                latency_s REAL);
+            CREATE INDEX idx_interpretations_case ON interpretations(case_id, intent, evidence_hash);
+            INSERT INTO analyses (id, name, mode, status, created_at) VALUES (1, 'a', 'offline', 'done', 'x');
+            INSERT INTO cases (id, analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts)
+                VALUES (10, 1, 'c', 'single', '[]', '[]', 1);
+            INSERT INTO interpretations (id, case_id, intent, model, evidence_hash, output_json, verification_json,
+                created_at, latency_s)
+                VALUES (1, 10, 'summarise_analysis', 'm', 'h1', '{"x":1}', '{"passed":true}', '2026-01-01T00:00:00+00:00', 1.5),
+                       (2, 10, 'explain_simple', 'm', 'h2', '{"x":2}', '{"passed":false}', '2026-01-01T00:00:00+00:00', 2.5);
+            """
+        )
+        db._migrate(conn)
+        s = conn.execute("SELECT * FROM interpretations WHERE id = 1").fetchone()
+        assert s["analysis_id"] == 1 and s["case_id"] is None          # moved to the analysis, case cleared
+        assert s["intent"] == "summarise_analysis" and s["model"] == "m" and s["evidence_hash"] == "h1"
+        assert json.loads(s["output_json"]) == {"x": 1} and json.loads(s["verification_json"]) == {"passed": True}
+        assert s["created_at"] == "2026-01-01T00:00:00+00:00" and s["latency_s"] == 1.5
+        o = conn.execute("SELECT * FROM interpretations WHERE id = 2").fetchone()
+        assert o["case_id"] == 10 and o["analysis_id"] is None          # ordinary case row untouched
+        db._migrate(conn)                                               # repeated init: no second rebuild
+        assert conn.execute("SELECT COUNT(*) FROM interpretations").fetchone()[0] == 2
+        fk = conn.execute("PRAGMA foreign_key_list(interpretations)").fetchall()
+        assert any(r["table"] == "cases" and r["from"] == "case_id" for r in fk)
+        assert any(r["table"] == "analyses" and r["from"] == "analysis_id" for r in fk)
+    finally:
+        conn.close()
+
+
+def test_summary_survives_case_deletion_but_not_analysis_deletion(case, monkeypatch):
+    client, conn, _ = case
+    ev = explain.evidence_for(conn, 1, "summarise_analysis")
+    stub = StubBackend([json.dumps(clean_summary(ev))])
+    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
+    sid = explain.generate(conn, 1, "summarise_analysis", stub)
+    row = conn.execute("SELECT case_id, analysis_id FROM interpretations WHERE id = ?", (sid,)).fetchone()
+    assert row["analysis_id"] == 1 and row["case_id"] is None
+    conn.execute("DELETE FROM cases WHERE analysis_id = 1")
+    assert conn.execute("SELECT COUNT(*) FROM interpretations WHERE id = ?", (sid,)).fetchone()[0] == 1
+    reopened = client.get(f"/ai?interpretation={sid}")
+    assert reopened.status_code == 200 and "Claims and their evidence" in reopened.text
+    conn.execute("DELETE FROM analyses WHERE id = 1")                   # deleting the analysis cascades it
+    assert conn.execute("SELECT COUNT(*) FROM interpretations WHERE id = ?", (sid,)).fetchone()[0] == 0
+
+
+def test_summary_history_is_isolated_per_analysis(case, monkeypatch):
+    client, conn, inc = case
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'other', 'offline', 'done', 'x')")
+    conn.execute("INSERT INTO cases(id, analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts) "
+                 "VALUES (999, 2, 't', 'single', '[]', '[]', 1)")
+    ev1 = explain.evidence_for(conn, 1, "summarise_analysis")
+    ev2 = explain.evidence_for(conn, 2, "summarise_analysis")
+    stub = StubBackend([json.dumps(clean_summary(ev1)), json.dumps(clean_summary(ev2))])
+    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
+    sid1 = explain.generate(conn, 1, "summarise_analysis", stub)
+    sid2 = explain.generate(conn, 2, "summarise_analysis", stub)
+    assert sid1 != sid2
+    page = client.get("/ai").text                                      # selected analysis 1
+    assert f'href="/ai?interpretation={sid1}"' in page
+    assert f'href="/ai?interpretation={sid2}"' not in page
+
+
+def test_summary_view_shows_analysis_and_own_section(case, monkeypatch):
+    client, conn, inc = case
+    ev = explain.evidence_for(conn, 1, "summarise_analysis")
+    stub = StubBackend([json.dumps(clean_summary(ev))])
+    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
+    sid = explain.generate(conn, 1, "summarise_analysis", stub)
+    page = client.get("/ai?intent=summarise_analysis").text
+    assert "Summary of the whole analysis" in page
+    assert "send IT the relevant case link" in page
+    assert "Generate Overall Summary" in page
+    assert f'href="/ai?interpretation={sid}"' in page                 # dedicated saved section link
+    saved = client.get("/ai").text
+    assert "Overall Summary" in saved                                 # its own heading group
+    # the summary group has no Case column: the case table only appears for case rows
+    assert "<th>Case</th>" not in saved
+
+
+def test_summary_generate_stores_analysis_ownership_and_prompt(case, monkeypatch):
+    _, conn, inc = case
+    ev = explain.evidence_for(conn, 1, "summarise_analysis")
+    stub = StubBackend([json.dumps(clean_summary(ev))])
+    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
+    sid = explain.generate(conn, 1, "summarise_analysis", stub)
+    row = conn.execute("SELECT case_id, analysis_id, intent FROM interpretations WHERE id = ?", (sid,)).fetchone()
+    assert row["analysis_id"] == 1 and row["case_id"] is None and row["intent"] == "summarise_analysis"
+    assert explain.generate(conn, 1, "summarise_analysis", stub) == sid and stub.calls == 1   # cached by analysis
+    system, user = prompt_maker.messages(ev, "summarise_analysis")
+    assert "escalate to IT" in user                                     # urgency + escalation guidance
+    assert "one to three safe, concrete checks" in user

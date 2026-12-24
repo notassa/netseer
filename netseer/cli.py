@@ -95,15 +95,18 @@ def cmd_pregen(args: argparse.Namespace) -> int:
     try:
         ids = [r[0] for r in conn.execute("SELECT id FROM cases WHERE analysis_id = ? ORDER BY score DESC LIMIT ?",
                                           (args.analysis, args.top))]
-        for case_id in ids:
+        scope = "Case"
+        if ids and args.intent == "summarise_analysis":
+            ids, scope = [args.analysis], "Analysis"
+        for subject_id in ids:
             try:
                 row = conn.execute("SELECT * FROM interpretations WHERE id = ?",
-                                   (explain.generate(conn, case_id, args.intent),)).fetchone()
+                                   (explain.generate(conn, subject_id, args.intent),)).fetchone()
             except LLMError as exc:
-                print(f"Case {case_id}: {exc}", file=sys.stderr)
+                print(f"{scope} {subject_id}: {exc}", file=sys.stderr)
                 return 1
             flags = json.loads(row["verification_json"])["flags"]
-            print(f"Case {case_id}: {row['latency_s']:.0f} s, "
+            print(f"{scope} {subject_id}: {row['latency_s']:.0f} s, "
                   + ("verified" if not flags else f"{len(flags)} flagged ({', '.join(f['check'] for f in flags)})"))
     finally:
         conn.close()

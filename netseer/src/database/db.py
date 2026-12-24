@@ -60,6 +60,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE incident_groups RENAME TO case_groups")
         conn.execute("ALTER TABLE case_groups RENAME COLUMN incident_id TO case_id")
         conn.execute("ALTER TABLE interpretations RENAME COLUMN incident_id TO case_id")
+    icols = {r[1] for r in conn.execute("PRAGMA table_info(interpretations)")}
+    if "intent" in icols and "analysis_id" not in icols:
+        _rebuild_interpretations(conn)
     cols = {r[1] for r in conn.execute("PRAGMA table_info(cases)")}
     if {"id", "rule", "title", "dest_ips_json", "factors_json"} <= cols:
         from netseer.src.engine.contextor import r2_title
@@ -100,6 +103,51 @@ def _migrate(conn: sqlite3.Connection) -> None:
             "WHERE cg.case_id = cases.id AND is_ssdp_discovery(g.sid, g.proto, g.dest_port))",
             {"new": SSDP_DISCOVERY_TITLE, "prefix": "ET DOS Possible SSDP Amplification Scan in Progress"},
         )
+
+
+def _rebuild_interpretations(conn: sqlite3.Connection) -> None:
+    """Rebuild interpretations with a nullable case_id and a new analysis_id column (single-table ownership).
+
+    Legacy 'summarise_analysis' rows were owned by their anchor case; they move to that case's analysis
+    (clearing case_id) so deleting or rebuilding a case no longer drops the summary. Runs atomically with
+    foreign keys ON: nothing references interpretations, so the table can be swapped in place.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        if any(r[1] == "analysis_id" for r in conn.execute("PRAGMA table_info(interpretations)")):
+            conn.execute("COMMIT")
+            return
+        conn.execute(
+            "CREATE TABLE interpretations_new ("
+            "id INTEGER PRIMARY KEY,"
+            "case_id INTEGER REFERENCES cases(id) ON DELETE CASCADE,"
+            "analysis_id INTEGER REFERENCES analyses(id) ON DELETE CASCADE,"
+            "intent TEXT NOT NULL,"
+            "model TEXT NOT NULL,"
+            "evidence_hash TEXT NOT NULL,"
+            "output_json TEXT,"
+            "verification_json TEXT,"
+            "created_at TEXT NOT NULL,"
+            "latency_s REAL,"
+            "CHECK ((case_id IS NULL) != (analysis_id IS NULL)),"
+            "CHECK ((intent = 'summarise_analysis') = (analysis_id IS NOT NULL)))")
+        conn.execute(
+            "INSERT INTO interpretations_new (id, case_id, analysis_id, intent, model, evidence_hash, "
+            "output_json, verification_json, created_at, latency_s) "
+            "SELECT id, "
+            "CASE WHEN intent = 'summarise_analysis' THEN NULL ELSE case_id END, "
+            "CASE WHEN intent = 'summarise_analysis' "
+            "THEN (SELECT analysis_id FROM cases WHERE cases.id = interpretations.case_id) ELSE NULL END, "
+            "intent, model, evidence_hash, output_json, verification_json, created_at, latency_s "
+            "FROM interpretations")
+        conn.execute("DROP TABLE interpretations")
+        conn.execute("ALTER TABLE interpretations_new RENAME TO interpretations")
+        conn.execute("CREATE INDEX idx_interpretations_case ON interpretations(case_id, intent, evidence_hash)")
+        conn.execute("CREATE INDEX idx_interpretations_analysis ON interpretations(analysis_id, intent, evidence_hash)")
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
 
 
 def audit(conn: sqlite3.Connection, user_id: int | None, action: str, detail: str = "",

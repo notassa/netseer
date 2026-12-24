@@ -45,22 +45,25 @@ def _case(conn: sqlite3.Connection, case_id: int) -> sqlite3.Row:
     return row
 
 
+def _analysis(conn: sqlite3.Connection, analysis_id: int) -> sqlite3.Row:
+    row = conn.execute("SELECT * FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="No such analysis.")
+    return row
+
+
 def _intent(intent: str) -> str:
     if intent not in INTENTS:
         raise HTTPException(status_code=400, detail="Unknown question.")
     return intent
 
 
-def _summary_anchor(conn: sqlite3.Connection, analysis_id: int | None) -> sqlite3.Row | None:
-    """The case that anchors a whole-analysis summary: the best-scoring non-Note case, else the best case (Note fallback)."""
-    if analysis_id is None:
-        return None
-    row = conn.execute("SELECT * FROM cases WHERE analysis_id = ? AND band != 'Note' "
-                       "ORDER BY score DESC, first_seen, id LIMIT 1", (analysis_id,)).fetchone()
-    if row is None:
-        row = conn.execute("SELECT * FROM cases WHERE analysis_id = ? "
-                           "ORDER BY score DESC, first_seen, id LIMIT 1", (analysis_id,)).fetchone()
-    return row
+def _case_intent(intent: str) -> str:
+    """A case-question intent: rejects the whole-analysis summary so a case ID is never read as an analysis ID."""
+    intent = _intent(intent)
+    if intent == "summarise_analysis":
+        raise HTTPException(status_code=400, detail="Use the Overall Summary for this question.")
+    return intent
 
 
 def _recheck_ssdp(stored: dict, verification: dict) -> None:
@@ -79,49 +82,89 @@ def _recheck_ssdp(stored: dict, verification: dict) -> None:
 
 @router.get("/ai")
 def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
-    """Explanation of one case (default: the selected analysis's top case) for one Prompt Maker intent."""
+    """Explanation of one case, or the selected analysis's Overall Summary, for one Prompt Maker intent."""
     ctx = layout_context(request, conn, "ai")
-    summary_case = _summary_anchor(conn, ctx["selected"]["id"]) if ctx["selected"] else None
+    selected = ctx["selected"]
     params = request.query_params
     intent = _intent(params.get("intent", "explain_simple"))
-    case_id = params.get("case", "")
     saved = None
     if params.get("interpretation", "").isdigit():
         saved = conn.execute("SELECT * FROM interpretations WHERE id = ?", (int(params["interpretation"]),)).fetchone()
         if saved is None:
             raise HTTPException(status_code=404, detail="No such saved explanation.")
-        case_id, intent = str(saved["case_id"]), _intent(saved["intent"])
-    if case_id.isdigit():
-        inc = _case(conn, int(case_id))
+        intent = _intent(saved["intent"])
+
+    inc = None
+    summary_analysis = None
+    analysis_id = selected["id"] if selected else None
+    if intent == "summarise_analysis":
+        subject_id = None
+        if saved is not None:
+            subject_id = saved["analysis_id"]
+        elif params.get("case", "").isdigit():          # old summary links carried the anchor case id
+            row = conn.execute("SELECT analysis_id FROM cases WHERE id = ?", (int(params["case"]),)).fetchone()
+            subject_id = row["analysis_id"] if row is not None else None
+        else:
+            subject_id = selected["id"] if selected else None
+        if subject_id is not None:
+            a = conn.execute("SELECT id, name FROM analyses WHERE id = ?", (subject_id,)).fetchone()
+            if a is not None and (saved is not None or conn.execute(
+                    "SELECT 1 FROM cases WHERE analysis_id = ? LIMIT 1", (subject_id,)).fetchone()):
+                summary_analysis = a
+                analysis_id = subject_id
     else:
-        inc = conn.execute("SELECT * FROM cases WHERE analysis_id = ? ORDER BY score DESC, first_seen, id LIMIT 1",
-                           (ctx["selected"]["id"] if ctx["selected"] else -1,)).fetchone()
+        case_id = str(saved["case_id"]) if saved is not None else params.get("case", "")
+        if case_id.isdigit():
+            inc = _case(conn, int(case_id))
+        elif selected is not None:
+            inc = conn.execute("SELECT * FROM cases WHERE analysis_id = ? ORDER BY score DESC, first_seen, id LIMIT 1",
+                               (selected["id"],)).fetchone()
+        if inc is not None:
+            analysis_id = inc["analysis_id"]
+
     choices = conn.execute("SELECT id, title, band, score FROM cases WHERE analysis_id = ? ORDER BY score DESC, first_seen, id "
-                           "LIMIT ?", (inc["analysis_id"] if inc else -1, CASE_CHOICES)).fetchall()
+                           "LIMIT ?", (analysis_id if analysis_id is not None else -1, CASE_CHOICES)).fetchall()
+    summary_available = selected is not None and conn.execute(
+        "SELECT 1 FROM cases WHERE analysis_id = ? LIMIT 1", (selected["id"],)).fetchone() is not None
+
     result = None
     state = {"state": "none"}
     prompt_text = ""
-    if inc is not None:
-        state = explain.status(conn, inc["id"], intent)
-        system, user = prompt_maker.messages(explain.evidence_for(conn, inc["id"], intent), intent)
+    subject_id = summary_analysis["id"] if summary_analysis is not None else (inc["id"] if inc is not None else None)
+    if subject_id is not None:
+        state = explain.status(conn, subject_id, intent)
+        system, user = prompt_maker.messages(explain.evidence_for(conn, subject_id, intent), intent)
         prompt_text = f"SYSTEM:\n{system}\n\nUSER:\n{user}"
         row = saved or (conn.execute("SELECT * FROM interpretations WHERE id = ?", (state["interpretation"],)).fetchone()
                         if state["state"] == "done" else None)
         if row is not None:
             stored = json.loads(row["output_json"])
             verification = json.loads(row["verification_json"])
-            if inc["title"] == SSDP_DISCOVERY_TITLE and intent != "summarise_analysis":
+            if inc is not None and inc["title"] == SSDP_DISCOVERY_TITLE and intent != "summarise_analysis":
                 _recheck_ssdp(stored, verification)
             facts = {f["id"]: f["text"] for f in stored["evidence"]["facts"]}
             facts |= {k["id"]: f"{k['title']}: {k['text']}" for k in stored["evidence"]["knowledge"]}
             result = {"row": row, "out": stored["output"], "evidence": stored["evidence"], "facts": facts,
                       "verification": verification, "flags": verification["flags"],
                       "outdated": state.get("interpretation") != row["id"]}
+
+    sampled_cases = []
+    if summary_analysis is not None and result and not result["outdated"]:
+        sampled_cases = conn.execute(
+            "SELECT id, title, band, score FROM cases WHERE analysis_id = ? AND band != 'Note' "
+            "ORDER BY score DESC, first_seen, id LIMIT ?", (summary_analysis["id"], prompt_maker.MAX_CASES)).fetchall()
+
     history = conn.execute(
-        "SELECT p.id, p.intent, p.model, p.created_at, p.latency_s, p.verification_json, i.id AS case_id, i.title, "
-        "i.band FROM interpretations p JOIN cases i ON i.id = p.case_id WHERE i.analysis_id = ? "
-        "ORDER BY p.id DESC LIMIT ?", (inc["analysis_id"] if inc else -1, HISTORY)).fetchall()
+        "SELECT p.id, p.intent, p.model, p.created_at, p.latency_s, p.verification_json, "
+        "p.analysis_id AS summary_analysis_id, i.id AS case_id, i.title, i.band "
+        "FROM interpretations p LEFT JOIN cases i ON i.id = p.case_id "
+        "WHERE (p.case_id IN (SELECT id FROM cases WHERE analysis_id = ?) OR p.analysis_id = ?) "
+        "ORDER BY p.id DESC LIMIT ?",
+        (analysis_id if analysis_id is not None else -1, analysis_id if analysis_id is not None else -1,
+         HISTORY)).fetchall()
     history = [dict(h) | {"flags": len(json.loads(h["verification_json"])["flags"])} for h in history]
+    summary_history = [h for h in history if h["intent"] == "summarise_analysis"]
+    case_history = [h for h in history if h["intent"] != "summarise_analysis"]
     ssdp_rows = [h for h in history if h["title"] == SSDP_DISCOVERY_TITLE and h["intent"] != "summarise_analysis"]
     if ssdp_rows:
         ids = [h["id"] for h in ssdp_rows]
@@ -135,10 +178,10 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
                 h["flags"] = len(verification["flags"])
     return render(request, "ai.html", {
         **ctx, "inc": inc, "intent": intent, "intents": INTENTS, "choices": choices, "state": state,
-        "result": result, "history": history, "sections": SECTIONS, "marked": marked, "check_names": CHECK_NAMES,
-        "prompt_text": prompt_text, "summary_case": summary_case,
-        "summary_subject": conn.execute("SELECT name FROM analyses WHERE id = ?", (inc["analysis_id"],)).fetchone()["name"]
-        if inc is not None and intent == "summarise_analysis" else None,
+        "result": result, "history": history, "summary_history": summary_history, "case_history": case_history,
+        "sections": SECTIONS, "marked": marked, "check_names": CHECK_NAMES,
+        "prompt_text": prompt_text, "summary_analysis": summary_analysis, "summary_available": summary_available,
+        "sampled_cases": sampled_cases, "history_is_selected": selected is not None and selected["id"] == analysis_id,
     })
 
 
@@ -146,7 +189,7 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
 def start_explain(request: Request, case_id: int, intent: str = Form(...), conn: sqlite3.Connection = Depends(get_db)):
     """Start (or reuse) an explanation in the background; poll the GET for its state."""
     _case(conn, case_id)
-    _intent(intent)
+    intent = _case_intent(intent)
     if explain.status(conn, case_id, intent)["state"] != "done":
         explain.start(request.app.state.db_path, case_id, intent)
     return explain.status(conn, case_id, intent)
@@ -156,21 +199,62 @@ def start_explain(request: Request, case_id: int, intent: str = Form(...), conn:
 def stop_explain(case_id: int, intent: str = Form(...), conn: sqlite3.Connection = Depends(get_db)):
     """Stop a running explanation (the model stops generating; nothing is saved)."""
     _case(conn, case_id)
-    return {"stopped": explain.stop_job(case_id, _intent(intent))}
+    return {"stopped": explain.stop_job(case_id, _case_intent(intent))}
+
+
+@router.get("/api/cases/{case_id}/explain")
+def explain_state(case_id: int, intent: str, conn: sqlite3.Connection = Depends(get_db)):
+    """State of an explanation: done (with its id), running, failed (with the error) or none."""
+    _case(conn, case_id)
+    return explain.status(conn, case_id, _case_intent(intent))
+
+
+@router.get("/api/analyses/{analysis_id}/explain")
+def analysis_explain_state(analysis_id: int, intent: str = "summarise_analysis",
+                           conn: sqlite3.Connection = Depends(get_db)):
+    """State of the selected analysis's Overall Summary."""
+    _analysis(conn, analysis_id)
+    if intent != "summarise_analysis":
+        raise HTTPException(status_code=400, detail="Unknown question.")
+    return explain.status(conn, analysis_id, intent)
+
+
+@router.post("/api/analyses/{analysis_id}/explain", dependencies=[Depends(verify_csrf)])
+def start_analysis_explain(request: Request, analysis_id: int, intent: str = Form("summarise_analysis"),
+                           conn: sqlite3.Connection = Depends(get_db)):
+    """Start (or reuse) the analysis's Overall Summary in the background."""
+    _analysis(conn, analysis_id)
+    if intent != "summarise_analysis":
+        raise HTTPException(status_code=400, detail="Unknown question.")
+    if conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ?", (analysis_id,)).fetchone()[0] == 0:
+        raise HTTPException(status_code=400, detail="This analysis has no cases to summarise.")
+    if explain.status(conn, analysis_id, intent)["state"] != "done":
+        explain.start(request.app.state.db_path, analysis_id, intent)
+    return explain.status(conn, analysis_id, intent)
+
+
+@router.post("/api/analyses/{analysis_id}/explain/stop", dependencies=[Depends(verify_csrf)])
+def stop_analysis_explain(analysis_id: int, intent: str = Form("summarise_analysis"),
+                          conn: sqlite3.Connection = Depends(get_db)):
+    """Stop a running Overall Summary (nothing is saved)."""
+    _analysis(conn, analysis_id)
+    if intent != "summarise_analysis":
+        raise HTTPException(status_code=400, detail="Unknown question.")
+    return {"stopped": explain.stop_job(analysis_id, intent)}
 
 
 @router.post("/ai/summary", dependencies=[Depends(verify_csrf)])
 def start_summary(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     """Start (or reuse) the selected analysis's whole-analysis summary; redirect to it for the existing polling."""
     selected = layout_context(request, conn, "ai")["selected"]
-    anchor = _summary_anchor(conn, selected["id"]) if selected else None
-    if anchor is None:
-        return (redirect("/ai", "error", "Choose an analysis first.") if selected is None
-                else redirect("/ai", "error", "This analysis has no cases to summarise."))
+    if selected is None:
+        return redirect("/ai", "error", "Choose an analysis first.")
+    if conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ?", (selected["id"],)).fetchone()[0] == 0:
+        return redirect("/ai", "error", "This analysis has no cases to summarise.")
     intent = "summarise_analysis"
-    if explain.status(conn, anchor["id"], intent)["state"] != "done":
-        explain.start(request.app.state.db_path, anchor["id"], intent)
-    return redirect(f"/ai?case={anchor['id']}&intent={intent}")
+    if explain.status(conn, selected["id"], intent)["state"] != "done":
+        explain.start(request.app.state.db_path, selected["id"], intent)
+    return redirect(f"/ai?intent={intent}")
 
 
 @router.post("/ai/history/clear", dependencies=[Depends(verify_csrf)])
@@ -180,13 +264,7 @@ def clear_history(request: Request, admin=Depends(require_admin), conn: sqlite3.
     if selected is None:
         return redirect("/ai", "error", "Choose an analysis first.")
     n = conn.execute("DELETE FROM interpretations WHERE case_id IN "
-                     "(SELECT id FROM cases WHERE analysis_id = ?)", (selected["id"],)).rowcount
+                     "(SELECT id FROM cases WHERE analysis_id = ?) OR analysis_id = ?",
+                     (selected["id"], selected["id"])).rowcount
     audit(conn, admin["id"], "explanations_cleared", f"analysis {selected['id']}: {n} explanations", *who(request))
     return redirect("/ai", "ok", f"{n} saved explanation{'s' if n != 1 else ''} cleared.")
-
-
-@router.get("/api/cases/{case_id}/explain")
-def explain_state(case_id: int, intent: str, conn: sqlite3.Connection = Depends(get_db)):
-    """State of an explanation: done (with its id), running, failed (with the error) or none."""
-    _case(conn, case_id)
-    return explain.status(conn, case_id, _intent(intent))

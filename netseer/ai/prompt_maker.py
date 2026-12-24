@@ -33,13 +33,17 @@ INTENTS = {
                   "Explain for an IT technician: signatures, ports, ATT&CK techniques and the scoring factors."),
     "summarise_analysis": ("Summarise this analysis",
                            "Summarise the whole analysis in plain language, about 200 words or fewer in total.\n"
-                           "- summary: the exact alert, case and internal-device counts.\n"
+                           "- summary: the main takeaway in one short sentence, then the exact alert, case and "
+                           "internal-device counts.\n"
                            "- what_happened: the main patterns across the listed cases.\n"
-                           "- why_it_matters: which listed case to review first, and why, if any are listed.\n"
+                           "- why_it_matters: name the single most urgent case to review first and why, if listed. "
+                           "For when to escalate to IT, say to share the case if the activity is unfamiliar or "
+                           "keeps happening. Never give a number as an escalation threshold.\n"
                            "- risk_explanation: report the band breakdown and treat each band as a rating of the "
                            "cases in it, never an overall analysis risk rating.\n"
                            "- uncertainty: sample coverage and the unconfirmed outcome.\n"
-                           "- recommended_actions: up to 3 defensive checks in priority order.\n"
+                           "- recommended_actions: one to three safe, concrete checks in priority order, only "
+                           "those the evidence supports.\n"
                            "- claims: facts with their evidence IDs.\n"
                            "Use E# for observations and K# for background or guidance. Do not claim success or "
                            "compromise without an E# fact."),
@@ -52,17 +56,23 @@ Rules:
 - Never say a device was compromised, hacked, infected or that an attack succeeded unless an E# fact says so.
 - Attribute sensor labels to the sensor. Use separate E# observations to establish attack intent or service impact.
 - R2 alone shows same-signature matches across destinations. Call it a scan only when other cited observations support that.
-- For a case consisting of SSDP discovery, suggest read-only checks such as confirming that the destination offers SSDP/UPnP.
+- {scope_rule}
 - Put what is not known in "uncertainty" (see "unknowns").
 - {risk_rule}
 - Plain language, about {max_words} words or fewer in total.
 Reply with JSON only, matching the schema."""
 
 SYSTEM_PROMPT = _SYSTEM_PROMPT.format(
+    scope_rule="For a case consisting of SSDP discovery, suggest read-only checks such as confirming that the "
+               "destination offers SSDP/UPnP.",
     risk_rule='In "risk_explanation", restate NetSeer\'s band exactly as given ({band}); do not re-score it.',
     max_words=250,
 )
 ANALYSIS_SYSTEM_PROMPT = _SYSTEM_PROMPT.format(
+    scope_rule="Make actions things a non-technical reader can do in NetSeer or ask IT to review. Start by opening "
+               "the named case and checking its listed alerts, or by checking the Alerts page if there are no "
+               "examples. Name the evidence to share. Avoid protocol-specific checks, hypothetical devices or "
+               "settings changes based on titles or counts alone.",
     risk_rule='In "risk_explanation", report the case-band breakdown. Keep each band tied to its cases.',
     max_words=200,
 )
@@ -102,10 +112,13 @@ class _Package:
                                    "method": it["method"], "rank": it["rank"], "bm25": it.get("bm25"),
                                    "source": it["source"]})
 
-    def done(self, band: str, **head) -> dict:
+    def done(self, band: str | None, **head) -> dict:
         if not rag.kb_ready():
             self.unknowns.append("The knowledge base is not built, so no background knowledge (K#) is included.")
-        return {**head, "band": band, "facts": self.facts, "knowledge": self.knowledge, "unknowns": self.unknowns}
+        result = {**head, "facts": self.facts, "knowledge": self.knowledge, "unknowns": self.unknowns}
+        if band is not None:
+            result["band"] = band
+        return result
 
 
 def build_evidence(conn: sqlite3.Connection, case_id: int, intent: str = "explain_simple",
@@ -198,9 +211,6 @@ def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int, intent: 
         raise KeyError(analysis_id)
     incs = conn.execute("SELECT * FROM cases WHERE analysis_id = ? AND band != 'Note' ORDER BY score DESC, first_seen, id "
                         "LIMIT ?", (analysis_id, MAX_CASES)).fetchall()
-    anchor = incs[0] if incs else conn.execute(
-        "SELECT * FROM cases WHERE analysis_id = ? ORDER BY score DESC, first_seen, id LIMIT 1",
-        (analysis_id,)).fetchone()
     total = conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ?", (analysis_id,)).fetchone()[0]
     non_note = conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ? AND band != 'Note'",
                             (analysis_id,)).fetchone()[0]
@@ -238,10 +248,10 @@ def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int, intent: 
     conf = confidence.score(bundle["items"], intent, bundle["missing_sids"])
     for gap in conf["gaps"]:
         p.unknowns.append(f"Evidence gap: {gap}")
-    return p.done(anchor["band"] if anchor else "Note",
+    return p.done(None,
                   retrieval={"method": bundle["method"], "kb_version": bundle["kb_version"],
                              "score": conf["score"], "reasons": conf["reasons"]},
-                  scope="analysis", case_id=anchor["id"] if anchor else None, analysis_id=analysis_id,
+                  scope="analysis", analysis_id=analysis_id, n_cases=total,
                   success_signal=False)
 
 

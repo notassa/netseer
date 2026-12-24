@@ -24,31 +24,38 @@ JOBS: dict[tuple[int, str], dict] = {}        # (case, intent) → {"state": "ru
 EXPECTED_S = 90.0                            # assumed length of a run before any explanation has been timed
 
 
-def evidence_for(conn: sqlite3.Connection, case_id: int, intent: str) -> dict:
-    """The evidence package an intent needs: the case's, or its analysis's for "Summarise this analysis"."""
+def _subject(intent: str, subject_id: int) -> str:
+    """The audit label for a job's subject: an analysis for the summary intent, otherwise a case."""
+    return f"{'analysis' if intent == 'summarise_analysis' else 'case'} {subject_id}"
+
+
+def evidence_for(conn: sqlite3.Connection, subject_id: int, intent: str) -> dict:
+    """The evidence package an intent needs: the case's, or the whole analysis's for "Summarise this analysis"."""
     if intent not in prompt_maker.INTENTS:
         raise ValueError(f"Unknown intent {intent!r}.")
     if intent == "summarise_analysis":
-        row = conn.execute("SELECT analysis_id FROM cases WHERE id = ?", (case_id,)).fetchone()
-        if row is None:
-            raise KeyError(case_id)
-        return prompt_maker.build_analysis_evidence(conn, row["analysis_id"], intent=intent)
-    return prompt_maker.build_evidence(conn, case_id, intent=intent)
+        return prompt_maker.build_analysis_evidence(conn, subject_id, intent=intent)
+    return prompt_maker.build_evidence(conn, subject_id, intent=intent)
 
 
 def cached(conn: sqlite3.Connection, evidence: dict, intent: str, model: str) -> sqlite3.Row | None:
     """The stored interpretation for this exact evidence, prompt, model and verifier version, if any."""
+    key = prompt_maker.cache_key(evidence, intent, model)
+    if evidence["scope"] == "analysis":
+        return conn.execute(
+            "SELECT * FROM interpretations WHERE analysis_id = ? AND intent = ? AND evidence_hash = ? ORDER BY id DESC",
+            (evidence["analysis_id"], intent, key)).fetchone()
     return conn.execute(
         "SELECT * FROM interpretations WHERE case_id = ? AND intent = ? AND evidence_hash = ? ORDER BY id DESC",
-        (evidence["case_id"], intent, prompt_maker.cache_key(evidence, intent, model))).fetchone()
+        (evidence["case_id"], intent, key)).fetchone()
 
 
-def generate(conn: sqlite3.Connection, case_id: int, intent: str, backend: LLMBackend | None = None,
+def generate(conn: sqlite3.Connection, subject_id: int, intent: str, backend: LLMBackend | None = None,
              stop: threading.Event | None = None) -> int:
     """Explain, verify and store (or reuse) one interpretation; returns its id. Raises LLMError when the model fails
     and Stopped once `stop` is set (also while waiting for the model)."""
-    evidence = evidence_for(conn, case_id, intent)
-    if evidence["case_id"] is None:
+    evidence = evidence_for(conn, subject_id, intent)
+    if evidence["scope"] == "analysis" and evidence["n_cases"] == 0:
         raise ValueError("This analysis has no cases to summarise.")
     backend = backend or backend_for(conn)
     hit = cached(conn, evidence, intent, backend.model)
@@ -74,9 +81,11 @@ def generate(conn: sqlite3.Connection, case_id: int, intent: str, backend: LLMBa
         output = out.model_dump()
     verification["schema_retry"] = retried
     cur = conn.execute(
-        "INSERT INTO interpretations(case_id, intent, model, evidence_hash, output_json, verification_json, "
-        "created_at, latency_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (evidence["case_id"], intent, backend.model, prompt_maker.cache_key(evidence, intent, backend.model),
+        "INSERT INTO interpretations(case_id, analysis_id, intent, model, evidence_hash, output_json, "
+        "verification_json, created_at, latency_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (evidence.get("case_id") if evidence["scope"] == "case" else None,
+         evidence.get("analysis_id") if evidence["scope"] == "analysis" else None,
+         intent, backend.model, prompt_maker.cache_key(evidence, intent, backend.model),
          json.dumps({"output": output, "evidence": evidence}), json.dumps(verification), db.utcnow(), latency))
     return cur.lastrowid
 
@@ -90,19 +99,19 @@ def _chat(backend: LLMBackend, system: str, user: str, schema: dict, stop: threa
     return raw
 
 
-def stop_job(case_id: int, intent: str) -> bool:
+def stop_job(subject_id: int, intent: str) -> bool:
     """Stop a running explanation; True if one was running."""
     with _jobs_lock:
-        job = JOBS.get((case_id, intent))
+        job = JOBS.get((subject_id, intent))
     if job is None or job["state"] != "running":
         return False
     job["stop"].set()
     return True
 
 
-def start(db_path: Path, case_id: int, intent: str) -> None:
+def start(db_path: Path, subject_id: int, intent: str) -> None:
     """Generate in a background thread unless the same job is already running."""
-    key = (case_id, intent)
+    key = (subject_id, intent)
     with _jobs_lock:
         if JOBS.get(key, {}).get("state") == "running":
             return
@@ -111,36 +120,36 @@ def start(db_path: Path, case_id: int, intent: str) -> None:
     def job() -> None:
         conn = db.connect(db_path)
         try:
-            generate(conn, case_id, intent, stop=job_state["stop"])
+            generate(conn, subject_id, intent, stop=job_state["stop"])
             with _jobs_lock:
                 JOBS.pop(key, None)
         except Stopped:
             try:
-                db.audit(conn, None, "explanation_stopped", f"case {case_id} ({intent})")
+                db.audit(conn, None, "explanation_stopped", f"{_subject(intent, subject_id)} ({intent})")
             finally:
                 with _jobs_lock:
                     JOBS.pop(key, None)
         except Exception as exc:  # noqa: BLE001 - shown on the AI page and in the process log
             with _jobs_lock:
                 JOBS[key] = {"state": "failed", "error": str(exc)[:300]}
-            db.audit(conn, None, "explanation_failed", f"case {case_id} ({intent}): {exc}"[:1000])
+            db.audit(conn, None, "explanation_failed", f"{_subject(intent, subject_id)} ({intent}): {exc}"[:1000])
         finally:
             conn.close()
     threading.Thread(target=job, daemon=True).start()
 
 
-def status(conn: sqlite3.Connection, case_id: int, intent: str) -> dict:
+def status(conn: sqlite3.Connection, subject_id: int, intent: str) -> dict:
     """{"state": "done", "interpretation": id} | {"state": "running", "percent"} | {"state": "failed", "error"} |
     {"state": "none"}. A running job's percent is an estimate from the last 10 timed runs, held at 95 until done."""
     try:
         model = backend_for(conn).model
     except LLMError:                         # cloud selected without a key: nothing can match, show the job state
         model = None
-    hit = cached(conn, evidence_for(conn, case_id, intent), intent, model) if model else None
+    hit = cached(conn, evidence_for(conn, subject_id, intent), intent, model) if model else None
     if hit is not None:
         return {"state": "done", "interpretation": hit["id"]}
     with _jobs_lock:
-        job = dict(JOBS.get((case_id, intent), {"state": "none"}))
+        job = dict(JOBS.get((subject_id, intent), {"state": "none"}))
     started = job.pop("started", None)
     job.pop("stop", None)
     if job["state"] == "running" and started is not None:
