@@ -148,6 +148,7 @@ Settings | White or black theme; for the administrator, account management, API 
 @figure ../docs/screenshots/06-case-detail.png | Figure 4.7: Case Detail with Risk Factor Breakdown | 6.2
 @figure ../docs/screenshots/07-devices.png | Figure 4.8: Devices Page with Device Attribution | 6.2
 @figure ../docs/screenshots/08-ai.png | Figure 4.9: AI Explanation with Verification Result | 6.2
+Figure 4.9 shows local generation on synthetic demo data. The automated verifier accepted this example. The explanation misattributes alert generation to the device and incorrectly attributes part of the case risk to device criticality. These are examples for evidence review.
 @figure ../docs/screenshots/09-settings-users.png | Figure 4.10: User Management (Administrator) | 6.2
 @figure ../docs/screenshots/12-setup.png | Figure 4.11: First-Launch Administrator Setup | 5.8
 @figure ../docs/screenshots/13-network-live.png | Figure 4.12: Real-Time Mode with Interface Status | 6.2

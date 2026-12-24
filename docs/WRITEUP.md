@@ -296,13 +296,15 @@ On the real database (2026-12-21, "What should I do now?", 267 cases), exact-plu
 
 Updated after every change that moves a number. How each step was checked: `docs/RAD-PLAN.md` → Build record.
 
-The report-first revision maps current cycle evidence to Chapter 4, reserves Chapter 5 for RF-1 measurements and maps the three objectives to Chapter 6. The requirements register and synthetic R2 reproduction are in `report/REVISION-NOTES.md`. Use the DOCX preview to inspect the current report structure. Windows Word finalisation and six missing screenshots remain pending.
+The report-first revision maps current cycle evidence to Chapter 4, reserves Chapter 5 for RF-1 measurements and maps the three objectives to Chapter 6. The requirements register and synthetic R2 reproduction are in `report/REVISION-NOTES.md`. Use the DOCX preview to inspect the current report structure. Windows Word finalisation and the hardware live-mode screenshot remain pending.
 
 **AIT replay baseline.** `RUSSEL` (analysis 15) matches one webserver capture rotation from AIT V2.1 `russellmitchell`. The B0 snapshot has 973,273 EVE alerts, 973,274 stored alerts, 26,086 groups and 673 cases. It awaits device attribution. The 53,172 matching flow anchors agree exactly on UTC start times with the publisher's webserver EVE. This supports same-sensor alignment. Independent episode labels and a frozen holdout are pending. See `report/REVISION-NOTES.md` for the separate A1 inventory and baseline limits.
 
 **Controlled ACP comparison.** P0 and P1 ran on separate copies of the same pinned EVE ingestion. Alert rows, group and case memberships, factors and scores matched. Three case titles changed. The archive's publisher labels resolve to source logs on other hosts. Cross-host clock bounds, adjudicated episode labels, the held-out split and model resource limits remain open. See `report/REVISION-NOTES.md` for stage measurements and the review procedure.
 
 **Owner-reported SSDP case.** A capture trace found local discovery requests that triggered an ET Open signature. The case now uses an observation title and source/destination wording, with the original signature visible in the alert evidence. The verifier flags unsupported attack claims and disruptive advice that match its SSDP checks, including in the saved explanation. Verification ran on a database copy for this development regression. See `report/REVISION-NOTES.md`.
+
+**Expert-session rehearsal.** The browser uploaded and processed the small demonstration capture in 26.12 s to Awaiting attribution. It showed the case and raw EVE, generated a fresh local explanation in 95.69 s, and exported a one-page PDF. These are single rehearsal measurements on an isolated database copy. The fresh and historical explanations provide scoped verifier examples. Use the review worksheet to record the expert’s independent judgment. [Readiness and scope](forme/Readiness%20and%20scope.md)
 
 **Cycles (Table 4.12):**
 
@@ -373,6 +375,8 @@ The report-first revision maps current cycle evidence to Chapter 4, reserves Cha
 ---
 
 ## 10. Demo script (about 10 minutes)
+
+Use the [supervisor demo and expert-session guide](forme/Facilitator%20guide.md) for the upcoming review. It gives the rehearsed offline workflow and two scoped evidence examples.
 
 1. **Login** as admin. Point out the session countdown and Extend button.
 2. **Network:** show the analyses list. Open "big" (UNSW-NB15). Show the capture checks: the 25-minute gap where a

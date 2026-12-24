@@ -115,9 +115,11 @@ def start(db_path: Path, case_id: int, intent: str) -> None:
             with _jobs_lock:
                 JOBS.pop(key, None)
         except Stopped:
-            with _jobs_lock:
-                JOBS.pop(key, None)
-            db.audit(conn, None, "explanation_stopped", f"case {case_id} ({intent})")
+            try:
+                db.audit(conn, None, "explanation_stopped", f"case {case_id} ({intent})")
+            finally:
+                with _jobs_lock:
+                    JOBS.pop(key, None)
         except Exception as exc:  # noqa: BLE001 - shown on the AI page and in the process log
             with _jobs_lock:
                 JOBS[key] = {"state": "failed", "error": str(exc)[:300]}

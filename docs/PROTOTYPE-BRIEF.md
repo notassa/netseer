@@ -293,6 +293,6 @@ Run: `uvicorn netseer.src.api.main:app --host 0.0.0.0 --port 8000` (behind Nginx
 Save to `docs/screenshots/` with exactly these names (the report builder embeds them):
 `01-login.png, 02-home.png, 03-network-upload.png, 04-alerts.png, 05-cases.png, 06-case-detail.png, 07-devices.png, 08-ai.png, 09-settings-users.png, 10-lockout.png, 11-tests.png`. Add later: `12-setup.png, 13-network-live.png`.
 
-The 2026-12-24 Home, Network, Alerts, case detail and Devices screenshots use synthetic demo data from the A5.6 fixture. Use Table 4.13 for measured evaluation results.
+The Home, Network, Alerts, Cases, case detail, Devices and AI screenshots use synthetic demo data from the A5.6 fixture. Login, account management and first-launch setup use a throwaway environment. Capture the real-time screenshot during an approved hardware session. Use Table 4.13 for measured evaluation results.
 
 Also record: alerts → groups → cases (reduction %), processing time per pcap, LLM latency per explanation, and the live alert delay.
