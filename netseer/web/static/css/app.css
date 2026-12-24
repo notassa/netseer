@@ -166,6 +166,12 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 #attribution-modal .table-wrap { flex: 1; min-height: 0; overflow: auto; }
 #attribution-modal thead th { position: sticky; top: 0; z-index: 1; }
 #attribution-modal form > p { flex-shrink: 0; }
+/* Native "Loading alerts" dialog: compact, themed, reuses .modal for the surface. */
+.loading-dialog { padding: 0; border: 0; background: transparent; color: var(--text); }
+.loading-dialog .modal { width: min(340px, 92vw); padding: 1.25rem; }
+.loading-dialog .modal h2 { margin: 0 0 .5rem; }
+.loading-dialog .modal p { margin: 0 0 1rem; color: var(--muted); }
+.loading-dialog::backdrop { background: rgba(0,0,0,.45); }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(640px, 94vw); background: var(--surface); border-left: 1px solid var(--border); transform: translateX(100%); transition: transform .2s; z-index: 40; display: flex; flex-direction: column; }
 .drawer.open { transform: none; }
 .drawer header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }

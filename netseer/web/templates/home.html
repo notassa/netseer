@@ -20,6 +20,8 @@
   {% if analysis.error %}<p class="muted" style="margin-bottom:0">{{ analysis.error }}</p>{% endif %}
 </div>
 
+{{ traffic_card(traffic) }}
+
 <div class="grid">
   <div class="card">
     <h2 style="margin-top:0">Top 10 Devices at Risk</h2>
@@ -50,8 +52,6 @@
     </div>
   </div>
 </div>
-
-{{ traffic_card(traffic) }}
 {% endif %}
 {% endblock %}
 

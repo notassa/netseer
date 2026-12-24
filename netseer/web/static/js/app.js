@@ -21,6 +21,81 @@ async function getJSON(url) {
   return r.json();
 }
 
+// Pending /alerts navigation: after 400 ms show a "Loading alerts" dialog so a slow same-origin
+// GET to /alerts can be cancelled with window.stop(). Native navigation is never prevented.
+const ALERTS_NAV_DELAY = 400;
+let alertsNavTimer = 0;
+let alertsNavPending = false;
+let alertsNavVersion = 0;
+let alertsNavRestore = null;
+
+function armPendingAlerts(initiator) {
+  const dialog = document.getElementById("loading-alerts-dialog");
+  if (!dialog) return;
+  alertsNavRestore = initiator || document.activeElement;
+  alertsNavPending = true;
+  alertsNavVersion++;
+  clearTimeout(alertsNavTimer);
+  alertsNavTimer = setTimeout(() => {
+    if (alertsNavPending && !dialog.open) dialog.showModal();
+  }, ALERTS_NAV_DELAY);
+}
+
+function cancelPendingAlerts() {
+  if (!alertsNavPending) return;
+  alertsNavPending = false;
+  window.stop();
+  const restore = alertsNavRestore;
+  alertsNavRestore = null;
+  clearTimeout(alertsNavTimer);
+  const dialog = document.getElementById("loading-alerts-dialog");
+  if (dialog && dialog.open) dialog.close();
+  if (restore && restore.isConnected) restore.focus({ preventScroll: true });
+}
+
+(function () {
+  const dialog = document.getElementById("loading-alerts-dialog");
+  if (!dialog) return;
+  // Escape and the Cancel button both close the dialog; the close event aborts the navigation.
+  dialog.addEventListener("close", cancelPendingAlerts);
+  // Back/Forward cache: never restore a stale open dialog or a live timer.
+  window.addEventListener("pagehide", () => {
+    alertsNavPending = false;
+    alertsNavRestore = null;
+    clearTimeout(alertsNavTimer);
+    if (dialog.open) dialog.close();
+  });
+
+  const isAlerts = href => {
+    try {
+      const u = new URL(href, location.href);
+      return u.origin === location.origin && u.pathname === "/alerts";
+    } catch (e) { return false; }
+  };
+
+  // Normal left-clicks on same-origin /alerts links (not fragment jumps, new-tab, downloads).
+  document.addEventListener("click", e => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest("a[href]");
+    if (!a) return;
+    const raw = a.getAttribute("href") || "";
+    if (raw.startsWith("#")) return;              // same-page fragment jump
+    if (a.target && a.target !== "_self") return; // targeted link (new tab/window)
+    if (a.hasAttribute("download")) return;       // download
+    if (isAlerts(a.href)) armPendingAlerts(a);
+  });
+
+  // GET form submissions to /alerts (the filter form); POSTs such as analysis select are untouched.
+  document.addEventListener("submit", e => {
+    const form = e.target.closest("form");
+    if (!form || e.defaultPrevented) return;
+    if ((form.method || "get").toLowerCase() !== "get") return;
+    if (form.target && form.target !== "_self") return;
+    const u = new URL(form.action || location.href, location.href);
+    if (isAlerts(u.href)) armPendingAlerts(document.activeElement);
+  });
+})();
+
 // Sidebar: toggle the narrow icon rail and remember it per browser.
 // Narrow screens keep their own preference so a mobile toggle never changes the desktop one.
 (function () {
@@ -77,15 +152,21 @@ async function getJSON(url) {
     || document.activeElement && document.activeElement.matches("input, select, textarea")
     || window.getSelection().toString() !== ""
     || document.querySelector("#ai-progress:not([hidden])")
-    || document.visibilityState === "hidden";
+    || document.visibilityState === "hidden"
+    || alertsNavPending;
   const update = async () => {
+    const navVersion = alertsNavVersion;
+    // An Alerts navigation supersedes this refresh even when the user cancels it.
+    const superseded = () => navVersion !== alertsNavVersion;
+    const reload = () => { if (!superseded()) location.reload(); };
     running = true;
     try {
       const r = await fetch(location.href, { headers: { Accept: "text/html" } });
-      if (!r.ok || r.redirected) return location.reload();
+      if (!r.ok || r.redirected) return reload();
       const doc = new DOMParser().parseFromString(await r.text(), "text/html");
-      if (!doc.getElementById("live-refresh")) return location.reload();
-      if (!document.querySelector("[data-live]:not(#live-flash)")) return location.reload();
+      if (superseded()) return;
+      if (!doc.getElementById("live-refresh")) return reload();
+      if (!document.querySelector("[data-live]:not(#live-flash)")) return reload();
       // A keyed row keeps a stable identity across live swaps (aria-label or a data-* id).
       const rowKey = tr => tr.getAttribute("aria-label") || tr.getAttribute("data-id")
         || tr.getAttribute("data-alert") || tr.getAttribute("data-network")
@@ -106,7 +187,7 @@ async function getJSON(url) {
       });
       document.dispatchEvent(new CustomEvent("live:updated", { detail: { doc } }));
     } catch (e) {
-      location.reload();
+      reload();
     } finally {
       running = false;
       deadline = Date.now() + interval;
@@ -161,15 +242,21 @@ async function getJSON(url) {
       th.tabIndex = 0;
       th.title = "Sort by this column";
       const sort = () => {
-        dir = key === th.dataset.key && dir === "asc" ? "desc" : "asc";
-        key = th.dataset.key;
+        const nextDir = key === th.dataset.key && dir === "asc" ? "desc" : "asc";
+        const nextKey = th.dataset.key;
         if (server) {
-          url.searchParams.set("sort", key);
-          url.searchParams.set("dir", dir);
-          url.searchParams.delete("page");
-          location.href = url;
+          // Build from the live URL each click so a cancelled sort leaves the key, direction and URL
+          // untouched (the page reloads on success and re-reads them from the URL).
+          const u = new URL(location.href);
+          u.searchParams.set("sort", nextKey);
+          u.searchParams.set("dir", nextDir);
+          u.searchParams.delete("page");
+          if (table.id === "alerts-table") armPendingAlerts(th);
+          location.href = u.href;
           return;
         }
+        dir = nextDir;
+        key = nextKey;
         order();
       };
       th.addEventListener("click", sort);
@@ -182,9 +269,11 @@ async function getJSON(url) {
     });
     document.querySelectorAll(`[data-reset-sort="${table.id}"]`).forEach(btn => btn.addEventListener("click", () => {
       if (server) {
-        url.searchParams.delete("sort");
-        url.searchParams.delete("dir");
-        location.href = url;
+        const u = new URL(location.href);
+        u.searchParams.delete("sort");
+        u.searchParams.delete("dir");
+        if (table.id === "alerts-table" && u.href !== location.href) armPendingAlerts(btn);
+        location.href = u.href;
         return;
       }
       key = null;

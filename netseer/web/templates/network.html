@@ -5,6 +5,11 @@
 {% block content %}
 <h1>Network</h1>
 
+{% if selected and traffic %}
+<div class="card"><h2 style="margin-top:0">Protocols</h2><div id="network-protos"></div></div>
+{{ traffic_card(traffic, subtitle=selected.name) }}
+{% endif %}
+
 <div class="grid">
   <div class="card">
     <h2 style="margin-top:0">Traffic Source</h2>
@@ -92,10 +97,6 @@
     {% endif %}
   </div>
 </div>
-{% if selected and traffic %}
-<div class="card"><h2 style="margin-top:0">Protocols</h2><div id="network-protos"></div></div>
-{{ traffic_card(traffic, subtitle=selected.name) }}
-{% endif %}
 {% endblock %}
 
 {% block modals %}

@@ -19,11 +19,26 @@
 </div>
 {% endif %}
 <nav class="section-links" aria-label="Devices sections">
-  <a href="#inventory">Internal devices</a>
   <a href="#map">Network map</a>
+  <a href="#inventory">Internal devices</a>
   <a href="#networks">Networks</a>
   <a href="#external">External sources</a>
 </nav>
+
+<h2 id="map">Network map</h2>
+<div class="card netmap-card">
+  <div class="row-actions" style="margin-bottom:.6rem">
+    <button class="btn small" type="button" id="map-expand" aria-controls="netmap" aria-expanded="false">Expand map</button>
+    <button class="btn small" type="button" id="map-fit">Fit</button>
+    <button class="btn small" type="button" id="map-reset">Reset layout</button>
+    <span class="muted" id="map-summary"></span>
+  </div>
+  <div class="netmap-wrap">
+    <div id="netmap" class="netmap" aria-label="Network map"></div>
+    <aside class="netmap-panel" id="map-panel"><p class="muted">Internet → networks → gateway → hosts. Left-click a host to select it and see its alert links (red); left-click empty space to hide them. Hold the right button and drag to move the map. Left-drag a node to move it with everything under it. Scroll to zoom. Click Internet to show or hide outside sources; while hidden, their links go to Internet.</p></aside>
+  </div>
+  <div class="field-hint">Coloured circles are your devices (by risk), grey circles hosts of networks found in the traffic, diamonds outside sources; red links (shown for the clicked host) carried alerts, thicker ones more data.</div>
+</div>
 
 <div class="table-tools"><h2 id="inventory">Internal devices</h2>{{ reset_sort("devices-table") }}</div>
 <p class="muted">Internal hosts that sent traffic or answered a connection. Values NetSeer could not observe are shown as <span class="unknown">unknown</span>.</p>
@@ -61,21 +76,6 @@
   {% endfor %}
   </tbody>
 </table>
-</div>
-
-<h2 id="map">Network map</h2>
-<div class="card netmap-card">
-  <div class="row-actions" style="margin-bottom:.6rem">
-    <button class="btn small" type="button" id="map-expand" aria-controls="netmap" aria-expanded="false">Expand map</button>
-    <button class="btn small" type="button" id="map-fit">Fit</button>
-    <button class="btn small" type="button" id="map-reset">Reset layout</button>
-    <span class="muted" id="map-summary"></span>
-  </div>
-  <div class="netmap-wrap">
-    <div id="netmap" class="netmap" aria-label="Network map"></div>
-    <aside class="netmap-panel" id="map-panel"><p class="muted">Internet → networks → gateway → hosts. Left-click a host to select it and see its alert links (red); left-click empty space to hide them. Hold the right button and drag to move the map. Left-drag a node to move it with everything under it. Scroll to zoom. Click Internet to show or hide outside sources; while hidden, their links go to Internet.</p></aside>
-  </div>
-  <div class="field-hint">Coloured circles are your devices (by risk), grey circles hosts of networks found in the traffic, diamonds outside sources; red links (shown for the clicked host) carried alerts, thicker ones more data.</div>
 </div>
 
 <div class="table-tools"><h2 id="networks">Networks</h2>{{ reset_sort("networks-table") }}</div>

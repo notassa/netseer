@@ -66,6 +66,13 @@
     </main>
   </div>
 </div>
+<dialog id="loading-alerts-dialog" class="loading-dialog" aria-labelledby="loading-alerts-title" aria-describedby="loading-alerts-status">
+  <form method="dialog" class="modal">
+    <h2 id="loading-alerts-title">Loading alerts</h2>
+    <p id="loading-alerts-status">Still loading…</p>
+    <button class="btn" type="submit" autofocus>Cancel</button>
+  </form>
+</dialog>
 {% block modals %}{% endblock %}
 <script src="/static/js/app.js"></script>
 <script>

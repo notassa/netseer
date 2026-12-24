@@ -10,6 +10,9 @@ How it works (see AGENTS.override.md "dump.md: idea inbox"):
 
 ## Reviewed
 
+- [2026-12-24] Open Alert overview and put visualizations above tables → conflicts with the previous A10 layout, owner approved and implemented → this commit
+- [2026-12-24] Slow Alerts navigation → owner chose a cancellable loading dialog for in-app navigation → this commit
+
 - [2026-12-24] Standardize card sizing across the web app to reduce page scrolling → approved and applied using docs/UI-STANDARDS.md → this commit
 - [2026-12-23] in Home, make Devices At Risk table as Top 10 Devices at Risk. → new, approved and implemented as a Home-only cap using the existing ranking → this commit
 - [2026-12-23] in Home, add "Generate PDF Report" button section. Use docs\network-report-template.pdf as template. → new, approved and implemented as a one-page export for the selected analysis → this commit

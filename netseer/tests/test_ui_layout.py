@@ -1,5 +1,7 @@
 """UI layout changes: log out in the topbar, severity chips, and the alert-class bar chart markup."""
 
+import re
+
 from netseer.tests.test_devices import analysed  # noqa: F401
 
 
@@ -50,3 +52,21 @@ def test_live_refresh_shown_only_for_running_live(analysed):
     conn.execute("UPDATE analyses SET status='stopped' WHERE id=1")
     page = client.get("/alerts").text
     assert 'id="live-refresh"' not in page
+
+
+def test_alerts_overview_open_ahead_of_alert_table(analysed):
+    client, _ = analysed
+    page = client.get("/alerts").text
+    assert re.search(r'<details id="alerts-overview"[^>]*\bopen\b', page)
+    assert page.index('id="alerts-overview"') < page.index('id="alerts-table-heading"')
+    assert 'href="#alerts-table-heading"' in page
+
+
+def test_loading_alerts_dialog_on_originating_page(analysed):
+    client, _ = analysed
+    dialog = client.get("/devices").text.split('id="loading-alerts-dialog"', 1)[1]
+    assert 'aria-labelledby="loading-alerts-title"' in dialog
+    assert 'id="loading-alerts-title">Loading alerts' in dialog
+    assert 'id="loading-alerts-status"' in dialog
+    assert 'method="dialog"' in dialog
+    assert 'autofocus>Cancel<' in dialog

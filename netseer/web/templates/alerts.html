@@ -16,9 +16,48 @@
   </div>
 {% endmacro %}
 
+<details id="alerts-overview" class="section-disclosure" open>
+<summary>Alert overview</summary>
+<p class="row-actions"><a href="#alerts-table-heading">Jump to alert table</a></p>
+<div class="grid alert-overview">
+{{ series_card("packets", "Packets", packets, "No flow records yet.") }}
+{{ series_card("alerts", "Alerts", alert_counts, "No alerts in this analysis.") }}
+  <div class="card">
+    <h2 style="margin-top:0">Detected Alert Classes</h2>
+    {% if total or mix.classtype %}
+    <div class="row-actions" style="margin-bottom:.5rem">
+      <button class="btn small primary" data-mix="classtype">By classtype</button>
+      <button class="btn small" data-mix="priority">By severity</button>
+    </div>
+    <div class="mix-scroll" tabindex="0" role="region" aria-label="Alert classes, scrollable"><div class="chart-box" id="mix-box"><canvas id="mix-chart"></canvas></div></div>
+    <div class="field-hint">How the alerts divide up (not risk). A large share does not mean high risk; risk is scored per case.</div>
+    {% else %}<p class="muted">No alerts in this analysis.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">Top 5 devices by alerts</h2>
+    <div id="alerts-top-devices" data-live>
+    {% if top_devices %}
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Device</th>
+        <th>Type</th>
+        <th>Sent</th>
+        <th>Received</th>
+        <th>Total</th></tr></thead>
+      <tbody>{% for d in top_devices %}
+        <tr><td>{{ d.ip }}{% if d.hostname %} <span class="muted">{{ d.hostname }}</span>{% endif %}</td>
+          <td>{{ device_types.get(d.type, d.type) }}</td>
+          <td><a href="/alerts?src_ip={{ d.ip | urlencode }}">{{ d.sent }}</a></td>
+          <td><a href="/alerts?dest_ip={{ d.ip | urlencode }}">{{ d.received }}</a></td><td>{{ d.total }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="muted">No device is involved in an alert.</p>{% endif %}
+    </div>
+  </div>
+</div>
+</details>
+
 <div class="table-tools">
-  <h2>Alert table <span class="muted" id="alerts-count" data-live style="font-weight:normal">({{ total }} matching)</span></h2>
-  <a href="#alerts-overview">Alert overview</a>
+  <h2 id="alerts-table-heading">Alert table <span class="muted" id="alerts-count" data-live style="font-weight:normal">({{ total }} matching)</span></h2>
 </div>
 {% if chips %}
 <p class="row-actions">{% for c in chips %}<a class="badge info" href="/alerts?{{ c.qs }}" aria-label="Remove filter {{ c.label }}" title="Remove filter">{{ c.label }} ×</a>{% endfor %}</p>
@@ -69,44 +108,6 @@
 </div>
 {{ pager(pg, qs, noun="alerts") }}
 
-<details id="alerts-overview" class="section-disclosure">
-<summary>Alert overview</summary>
-<div class="grid alert-overview">
-{{ series_card("packets", "Packets", packets, "No flow records yet.") }}
-{{ series_card("alerts", "Alerts", alert_counts, "No alerts in this analysis.") }}
-  <div class="card">
-    <h2 style="margin-top:0">Detected Alert Classes</h2>
-    {% if total or mix.classtype %}
-    <div class="row-actions" style="margin-bottom:.5rem">
-      <button class="btn small primary" data-mix="classtype">By classtype</button>
-      <button class="btn small" data-mix="priority">By severity</button>
-    </div>
-    <div class="mix-scroll" tabindex="0" role="region" aria-label="Alert classes, scrollable"><div class="chart-box" id="mix-box"><canvas id="mix-chart"></canvas></div></div>
-    <div class="field-hint">How the alerts divide up (not risk). A large share does not mean high risk; risk is scored per case.</div>
-    {% else %}<p class="muted">No alerts in this analysis.</p>{% endif %}
-  </div>
-  <div class="card">
-    <h2 style="margin-top:0">Top 5 devices by alerts</h2>
-    <div id="alerts-top-devices" data-live>
-    {% if top_devices %}
-    <div class="table-wrap"><table class="data">
-      <thead><tr><th>Device</th>
-        <th>Type</th>
-        <th>Sent</th>
-        <th>Received</th>
-        <th>Total</th></tr></thead>
-      <tbody>{% for d in top_devices %}
-        <tr><td>{{ d.ip }}{% if d.hostname %} <span class="muted">{{ d.hostname }}</span>{% endif %}</td>
-          <td>{{ device_types.get(d.type, d.type) }}</td>
-          <td><a href="/alerts?src_ip={{ d.ip | urlencode }}">{{ d.sent }}</a></td>
-          <td><a href="/alerts?dest_ip={{ d.ip | urlencode }}">{{ d.received }}</a></td><td>{{ d.total }}</td></tr>
-      {% endfor %}</tbody>
-    </table></div>
-    {% else %}<p class="muted">No device is involved in an alert.</p>{% endif %}
-    </div>
-  </div>
-</div>
-</details>
 {% endif %}
 {% endblock %}
 
@@ -230,7 +231,7 @@
     resizers.push(() => chart.resize());
   }
 
-  // The overview starts collapsed, so its canvases measure 0 wide until first opened.
+  // The overview starts open but can be collapsed, so resize its canvases when reopened.
   const overview = document.getElementById("alerts-overview");
   if (overview) {
     overview.addEventListener("toggle", () => {

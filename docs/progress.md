@@ -7,6 +7,7 @@ Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details
 - [2027-02-22] Describe single-group SSDP matches as discovery and flag unsupported attack claims and disruptive advice in their explanations
 - [2027-02-22] Trace the owner-reported SSDP case from capture and sensor signature to case title and saved explanation
 - [2027-02-22] Pin the RUSSEL replay artifacts and measure timestamp agreement with the AIT webserver sensor
+- [2026-12-24] Put visualizations above dashboard tables and add a cancellable loading dialog for slow in-app Alerts navigation
 - [2026-12-24] Rehearse offline upload, local AI and PDF export, prepare expert review materials, capture five report screenshots and fix AI Stop audit ordering
 - [2026-12-24] Compare P0 and P1 on the pinned RUSSEL EVE and prepare source-log review inputs for the RF-1 holdout
 - [2026-12-24] Use neutral R2 titles and factor wording, update legacy cases at startup, and record the existing RUSSEL replay baseline
