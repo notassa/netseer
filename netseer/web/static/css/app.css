@@ -90,6 +90,10 @@ button.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 .sidebar-collapsed .brand-mini { display: inline; }
 .sidebar-collapsed .brand-mini span { color: var(--accent); }
 .sidebar-collapsed .nav a { justify-content: center; padding: .6rem 0; }
+@media (max-width: 899px) {
+  html:not(.sidebar-collapsed) .sidebar { position: fixed; left: 0; z-index: 20; }
+  html:not(.sidebar-collapsed) .main { margin-left: 56px; }
+}
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar {
   display: flex; align-items: center; gap: 1rem; padding: .6rem 1.5rem;
@@ -99,10 +103,13 @@ button.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: -
 #analysis-select-form { display: flex; align-items: center; min-width: 0; max-width: 100%; }
 #analysis-select { flex: 1; min-width: 0; max-width: 100%; }
 .content { padding: 1.5rem; width: 100%; }
+.content h1, .content h2 { overflow-wrap: anywhere; }
 
 /* Components */
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; }
-.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+.grid { display: grid; gap: 1rem; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+.grid > .card { margin-bottom: 0; }
+.grid + .card { margin-top: 1rem; }
 .muted { color: var(--muted); }
 .unknown { color: var(--muted); font-style: italic; }
 .btn {
@@ -131,6 +138,9 @@ table.data th { font-size: 12px; text-transform: uppercase; letter-spacing: .04e
 table.data tr.clickable { cursor: pointer; }
 table.data tr.clickable:hover td { background: var(--surface-2); }
 .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.table-preview { overflow-y: auto; max-height: clamp(200px, 38dvh, 320px); }
+.table-preview thead th { position: sticky; top: 0; z-index: 1; }
+#analyses td:first-child { min-width: 8rem; overflow-wrap: anywhere; }
 
 .badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); }
 .badge.ok { color: var(--ok); border-color: var(--ok); }
@@ -148,6 +158,8 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 50; }
 .modal-backdrop.open { display: flex; }
 .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; width: min(900px, 94vw); max-height: 88vh; overflow: auto; padding: 1.5rem; }
+.modal > header { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.modal > header h2 { min-width: 0; overflow-wrap: anywhere; }
 #attribution-modal .modal { display: flex; flex-direction: column; overflow: hidden; }
 #attribution-modal .modal > h1, #attribution-modal .modal > p { flex-shrink: 0; }
 #attribution-modal form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -168,9 +180,10 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 .tick-groups fieldset { border: 1px solid var(--border); border-radius: 6px; padding: .3rem .6rem; margin: 0; max-height: 9rem; overflow-y: auto; }
 .tick-groups legend { font-size: 12px; padding: 0 .3rem; }
 .tick-groups label { display: block; font-weight: normal; margin: .1rem 0; white-space: nowrap; }
-.pager { display: flex; gap: .5rem; align-items: center; margin-top: .75rem; }
-.chart-box { position: relative; height: 260px; }
+.pager { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .75rem; }
+.chart-box { position: relative; height: clamp(180px, 30dvh, 240px); }
 .chart-scroll { height: 100%; overflow-x: auto; overflow-y: hidden; }
+.table-wrap:focus-visible, .chart-scroll:focus-visible, .mix-scroll:focus-visible, .gantt-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .chart-inner { position: relative; height: calc(100% - 12px); min-width: 100%; }
 .chart-settings { position: absolute; left: .25rem; bottom: .25rem; padding: .25rem; line-height: 1; z-index: 1; display: inline-flex; align-items: center; justify-content: center; }
 .mix-scroll { max-height: 260px; overflow-y: auto; }
@@ -222,12 +235,20 @@ table.data tr.child-row td { border-top: none; padding-top: 0; }
 
 /* Devices network map */
 .netmap-wrap { display: flex; gap: .75rem; }
-.netmap { flex: 1; height: 560px; min-width: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
-.netmap-panel { flex: 0 0 260px; font-size: 12.5px; overflow: auto; max-height: 560px; }
+.netmap { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+.netmap-panel { flex: 0 0 260px; font-size: 12.5px; overflow: auto; }
+.netmap-card .netmap { height: clamp(320px, 44dvh, 440px); }
+.netmap-card .netmap-panel { max-height: clamp(320px, 44dvh, 440px); }
+.netmap-card.netmap-expanded .netmap { height: clamp(440px, 72dvh, 760px); }
+.netmap-card.netmap-expanded .netmap-panel { max-height: clamp(440px, 72dvh, 760px); }
 .netmap-panel h3 { margin: 0 0 .4rem; font-size: 14px; word-break: break-all; }
 .netmap-panel ul { padding-left: 1rem; }
 table.kv th { text-align: left; padding: .15rem .6rem .15rem 0; color: var(--muted); font-weight: normal; }
-@media (max-width: 760px) { .netmap-wrap { flex-direction: column; } .netmap { height: 420px; } .netmap-panel { flex-basis: auto; } }
+@media (max-width: 760px) {
+  .netmap-wrap { flex-direction: column; }
+  .netmap-card .netmap { flex: none; height: clamp(240px, 40dvh, 320px); }
+  .netmap-card .netmap-panel { flex-basis: auto; max-height: clamp(240px, 40dvh, 320px); }
+}
 
 /* AI page: flagged sentences and expandable evidence references */
 mark.flagged { background: color-mix(in srgb, var(--warn) 22%, transparent); color: inherit; border-bottom: 2px solid var(--warn); }
@@ -254,3 +275,22 @@ details.more[open] > summary { display: block; }
 .field-error, .field-error:focus { border-color: var(--danger) !important; outline-color: var(--danger); animation: field-flash .35s 3; }
 @keyframes field-flash { 50% { box-shadow: 0 0 0 3px var(--danger); } }
 @media (prefers-reduced-motion: reduce) { .field-error { animation: none; } }
+
+/* Section links: a wrapping row of anchors using the existing line layout. */
+.section-links { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin: .5rem 0 .75rem; }
+
+/* Collapsible secondary sections (Alerts overview): native summary with readable focus and spacing. */
+.section-disclosure { border: 1px solid var(--border); border-radius: 8px; padding: .5rem .75rem; margin-bottom: .75rem; }
+.section-disclosure > summary { cursor: pointer; font-weight: 600; padding: .25rem 0; border-radius: 4px; }
+.section-disclosure > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.section-disclosure[open] > summary { margin-bottom: .5rem; }
+
+/* Alert overview: at most two columns, stacked to one when two 320px columns cannot fit. */
+.alert-overview { display: grid; gap: 1rem; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 939px) { .alert-overview { grid-template-columns: minmax(0, 1fr); } }
+
+/* Touch layouts: keep controls and nav targets at least 44px tall; keep the selector visible. */
+@media (hover: none) and (pointer: coarse) {
+  .btn, button.brand, .nav a, select, input[type=text], input[type=password], input[type=number] { min-height: 44px; }
+  .btn.link { min-height: 0; }
+}

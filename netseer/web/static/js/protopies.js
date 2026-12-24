@@ -67,7 +67,6 @@ window.protoPies = function (container, analysisId, ip, dataUnit) {
       h.textContent = title;
       const box = document.createElement("div");
       box.className = "chart-box";
-      box.style.height = "220px";
       const canvas = document.createElement("canvas");
       box.appendChild(canvas);
       part.append(h, box);

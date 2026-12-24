@@ -7,9 +7,10 @@ How it works (see AGENTS.override.md "dump.md: idea inbox"):
 - Prompt "read dump.md #Inbox"
 
 ## Inbox
-- Standardize card sizing across the web app to reduce page scrolling. Review the proposed standards in docs/UI-STANDARDS.md before applying them.
 
 ## Reviewed
+
+- [2026-12-24] Standardize card sizing across the web app to reduce page scrolling → approved and applied using docs/UI-STANDARDS.md → this commit
 - [2026-12-23] in Home, make Devices At Risk table as Top 10 Devices at Risk. → new, approved and implemented as a Home-only cap using the existing ranking → this commit
 - [2026-12-23] in Home, add "Generate PDF Report" button section. Use docs\network-report-template.pdf as template. → new, approved and implemented as a one-page export for the selected analysis → this commit
 - [2026-12-23] In AI page, add "Generate Overall Summary" above "Case" section. Recommend me the best prompt format for it. → new button, existing analysis summary reused with a cited triage prompt, approved → this commit

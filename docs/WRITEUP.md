@@ -268,11 +268,11 @@ On the real database (2026-12-21, "What should I do now?", 267 cases), exact-plu
 | Page | What to point out |
 |---|---|
 | Setup / Login | First launch creates the admin; then `/setup` is gone. Lockout after 5 failures |
-| Network | Traffic Source: upload into a named session or pick network adapters; upload into a session (files merged; a file already uploaded or with a broken header is refused), delete single files, progress per stage, **Stop**, Re-analyse, capture checks (gaps, loss, truncation), notes |
-| Home | Traffic Volume (stacked total), **Top 10 Devices at Risk**, top cases, and **Generate PDF Report** for the selected analysis. The one-page export includes the UTC period, observed traffic, capture warnings when available, ranked devices and cases, and protocol shares. |
-| Alerts | Packets and alerts per *x* minutes (each its own bin size), top 5 devices by alerts, "Detected Alert Classes" bar chart (shares, not risk), filter frame with tick boxes, alert detail pop-up with copyable raw eve.json. Hover a column head to see what it holds |
+| Network | Traffic Source and the vertically scrolling Analyses table. Traffic Source lets you upload into a named session or pick network adapters; upload into a session (files merged; a file already uploaded or with a broken header is refused), delete single files, progress per stage, **Stop**, Re-analyse, capture checks (gaps, loss, truncation), notes |
+| Home | Analysis counts and **Generate PDF Report**, then **Top 10 Devices at Risk**, top cases, and Traffic Volume. The one-page export includes the UTC period, observed traffic, capture warnings when available, ranked devices and cases, and protocol shares. |
+| Alerts | Paginated alerts and filters first. Open Alert overview for packets and alerts per *x* minutes (each its own bin size), top 5 devices by alerts, "Detected Alert Classes" bar chart (shares, not risk), filter frame with tick boxes, alert detail pop-up with copyable raw eve.json. Hover a column head to see what it holds |
 | Cases | Ranked by band then score → detail: Attack → Victim, timeline, groups, factor table, raw alerts |
-| Devices | Inventory (MAC, vendor, hostname, services, type, risk), attribution prompt, external sources, network map |
+| Devices | Internal inventory first (MAC, vendor, hostname, services, type, risk), with jump links to the expandable map, Networks and External sources. Attribution prompt |
 | AI | **Generate Overall Summary** above the Case picker, explanation with the verifier badge, viewable and copyable prompt, ref chips, progress % and Stop, saved explanations (admin can clear) |
 | Information | Admin audit log (account activity and process log, with IP and MAC) and NetSeer details (the box's CPU, memory, temperatures, network cards) |
 | Settings | Theme, accounts and the auto-logout toggle, configuration (windows, half-life, LAN, inside-LAN rules), AI keys, KB rebuild, vendor list, Detonate (factory reset: password + typed word) |
@@ -319,7 +319,7 @@ Updated after every change that moves a number. How each step was checked: `docs
 | Processing time | ACP 3–6: 0.15 s for 1,349 alerts; whole analysis 137 s for 7,629 MB (55.8 MB/s) ("big"). `sys_metrics run` on a DB copy (2026-12-06, "unsw" = same 4 pcaps, LAN adoption kept): 171.4 s (44.5 MB/s), CPU mean 25.6% / peak 86.5% (6 cores), memory used peak 3,026 MB of 15.4 GB, largest child (Suricata) peak RSS 1,410 MB |
 | LLM seconds per explanation | 91 s mean (46–117 s, 5 cases, `llama3.2:3b`, CPU, 4 threads, ~2,300-token prompt) |
 | Verified explanations | 4 / 5 (the fifth flagged correctly: band mismatch; measured before C3 change request 2) |
-| Tests passed | 352 / 352 (2026-12-23) |
+| Tests passed | 358 / 358 (2026-12-24) |
 
 ---
 
@@ -370,8 +370,8 @@ Updated after every change that moves a number. How each step was checked: `docs
 1. **Login** as admin. Point out the session countdown and Extend button.
 2. **Network:** show the analyses list. Open "big" (UNSW-NB15). Show the capture checks: the 25-minute gap where a
    file is missing. Optionally start a small upload and press **Stop** to show the clean-up.
-3. **Home:** Traffic Volume, Top 10 Devices at Risk, top cases.
-4. **Alerts:** packets chart, alert mix ("not risk"), tick-box filters (e.g. severity High + Medium), one raw JSON record.
+3. **Home:** Top 10 Devices at Risk, top cases, then Traffic Volume.
+4. **Alerts:** apply tick-box filters (e.g. severity High + Medium), open one raw JSON record, then open Alert overview for the packets chart and alert mix.
 5. **Cases:** sort by band. Open a Critical one: Attack → Victim, timeline, factor table. Explain one factor
    end to end, e.g. L3 = 5 because R2 fired.
 6. **Devices:** change a device's type (e.g. Server → Guest) and show I1 change in the case's factor table at once.

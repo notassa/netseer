@@ -6,6 +6,7 @@
 {%- endmacro %}
 {% block content %}
 <h1>AI explanation</h1>
+{% if history %}<p class="muted"><a href="#saved-explanations">Jump to saved explanations</a></p>{% endif %}
 {% if not inc %}
 <div class="card"><p>No cases yet. {% if selected %}This analysis has none.{% else %}Pick an analysis in the header first.{% endif %}</p></div>
 {% else %}
@@ -175,7 +176,7 @@
 {% endif %}
 
 {% if history %}
-<div class="table-tools"><h2>Saved explanations</h2>
+<div class="table-tools"><h2 id="saved-explanations">Saved explanations</h2>
 {% if user.role == "admin" %}
 <form method="post" action="/ai/history/clear" onsubmit="return confirm('Delete every saved explanation of this analysis?')">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

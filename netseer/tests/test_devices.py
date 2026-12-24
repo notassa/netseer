@@ -46,7 +46,7 @@ def test_modal_lists_internal_hosts_after_upload(analysed):
     modal = page.split('id="attribution-modal"', 1)[1]
     for ip in INTERNAL_HOSTS:
         assert ip in modal
-    internal = page.split('id="devices-table"', 1)[1].split("External sources", 1)[0]
+    internal = page.split('id="devices-table"', 1)[1].split("</table>", 1)[0]
     assert "203.0.113.10" not in internal and "192.168.100.255" not in page
     assert "203.0.113.10" not in modal
     assert "alice-laptop" in modal and "Apple, Inc." in modal
@@ -425,7 +425,7 @@ def test_network_has_protocol_pies(analysed):
 
 
 def _clickable_rows(page: str) -> list[str]:
-    internal = page.split('id="devices-table"', 1)[1].split("External sources", 1)[0]
+    internal = page.split('id="devices-table"', 1)[1].split("</table>", 1)[0]
     return re.findall(r'<tr class="clickable"[^>]*>.*?</tr>', internal, re.S)
 
 

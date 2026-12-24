@@ -18,9 +18,55 @@
   {% else %}The administrator can set device types.{% endif %}
 </div>
 {% endif %}
-<h2>Network map</h2>
+<nav class="section-links" aria-label="Devices sections">
+  <a href="#inventory">Internal devices</a>
+  <a href="#map">Network map</a>
+  <a href="#networks">Networks</a>
+  <a href="#external">External sources</a>
+</nav>
+
+<div class="table-tools"><h2 id="inventory">Internal devices</h2>{{ reset_sort("devices-table") }}</div>
+<p class="muted">Internal hosts that sent traffic or answered a connection. Values NetSeer could not observe are shown as <span class="unknown">unknown</span>.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Internal devices table">
+<table class="data sortable" id="devices-table">
+  <thead><tr><th data-key="ip">IP</th><th data-key="mac">MAC</th><th data-key="vendor">Vendor</th><th data-key="hostname">Hostname</th><th data-key="services">Services</th><th data-key="data">Data</th><th data-key="type">Type</th><th data-key="risk">Risk</th><th data-key="seen">Seen (UTC)</th></tr></thead>
+  <tbody id="devices-rows" data-live>
+  {% for d in device_rows %}
+  <tr class="clickable" data-device="{{ d.id }}" data-ip="{{ d.ip }}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Open details for device {{ d.ip }}" title="Show device details">
+    <td data-sort="{{ d.members[0].ip }}">{% for m in d.members %}{{ m.ip }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+    <td>{{ unk(d.mac) }}</td>
+    <td>{{ unk(d.vendor) }}</td>
+    <td>{{ unk(d.hostname) }}</td>
+    <td>{{ services(d.services) }}</td>
+    <td data-sort="{{ d.volume_sort }}">{{ d.volume or "—" }}</td>
+    <td data-sort="{{ types[d.type] }}">
+      {% if user.role == "admin" %}
+      <form method="post" action="/devices/{{ d.id }}/type">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% for m in d.members if m.id != d.id %}<input type="hidden" name="also" value="{{ m.id }}">{% endfor %}
+        <select name="type" style="max-width:13rem" onchange="this.form.submit()" aria-label="Device type for {{ d.ip }}">
+          {% for key, label in types.items() %}<option value="{{ key }}" {{ 'selected' if d.type == key }}>{{ label }}</option>{% endfor %}
+        </select>
+        {% if d.members | length > 1 %}<br><span class="muted">applies to all {{ d.members | length }} addresses</span>{% endif %}
+      </form>
+      {% else %}{{ types[d.type] }}{% endif %}
+      {% if d.randomised %}<br><span class="muted">Randomized MAC</span>{% endif %}
+      {% if not d.attributed %}<span class="badge warn">not attributed</span>{% endif %}
+    </td>
+    <td data-sort="{{ '%.4f' | format(d.risk) }}"><span class="band {{ d.risk_label | lower }}" title="Combined risk from the scored cases that involve this device">{{ '%.0f' | format(100 * d.risk) }}%</span></td>
+    <td data-sort="{{ d.first_seen or '' }}" style="white-space:nowrap">{{ (d.first_seen or '')[:19] | replace('T', ' ') }}<br><span class="muted">to {{ (d.last_seen or '')[:19] | replace('T', ' ') }}</span></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="9" class="muted">No internal devices were seen in this analysis.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2 id="map">Network map</h2>
 <div class="card netmap-card">
   <div class="row-actions" style="margin-bottom:.6rem">
+    <button class="btn small" type="button" id="map-expand" aria-controls="netmap" aria-expanded="false">Expand map</button>
     <button class="btn small" type="button" id="map-fit">Fit</button>
     <button class="btn small" type="button" id="map-reset">Reset layout</button>
     <span class="muted" id="map-summary"></span>
@@ -32,9 +78,9 @@
   <div class="field-hint">Coloured circles are your devices (by risk), grey circles hosts of networks found in the traffic, diamonds outside sources; red links (shown for the clicked host) carried alerts, thicker ones more data.</div>
 </div>
 
-<div class="table-tools"><h2>Networks</h2>{{ reset_sort("networks-table") }}</div>
+<div class="table-tools"><h2 id="networks">Networks</h2>{{ reset_sort("networks-table") }}</div>
 <p class="muted">Probable subnets and VLANs, with the evidence for each. "Looks local" means the traffic shows hosts there talking to other networks outside your LAN CIDRs, so the capture was taken inside that network; add it under Settings → NetSeer configuration → LAN CIDRs and re-analyse to score it as your own.</p>
-<div class="table-wrap">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Networks table">
 <table class="data sortable" id="networks-table">
   <thead><tr><th data-key="prefix">Network</th><th data-key="confidence">Confidence</th><th data-key="vlan">VLAN</th><th data-key="gateway">Gateway</th><th data-key="hosts">Hosts</th><th>Evidence</th></tr></thead>
   <tbody id="networks-rows" data-live>
@@ -54,51 +100,13 @@
 </table>
 </div>
 
-<div class="table-tools"><h2>Internal devices</h2>{{ reset_sort("devices-table") }}</div>
-<p class="muted">Internal hosts that sent traffic or answered a connection. Values NetSeer could not observe are shown as <span class="unknown">unknown</span>.</p>
-<div class="table-wrap">
-<table class="data sortable" id="devices-table">
-  <thead><tr><th data-key="ip">IP</th><th data-key="mac">MAC</th><th data-key="vendor">Vendor</th><th data-key="hostname">Hostname</th><th data-key="services">Services</th><th data-key="data">Data</th><th data-key="type">Type</th><th data-key="risk">Risk</th><th data-key="seen">Seen (UTC)</th></tr></thead>
-  <tbody id="devices-rows" data-live>
-  {% for d in device_rows %}
-  <tr class="clickable" data-device="{{ d.id }}" data-ip="{{ d.ip }}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Open details for device {{ d.ip }}" title="Show device details">
-    <td data-sort="{{ d.members[0].ip }}">{% for m in d.members %}{{ m.ip }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
-    <td>{{ unk(d.mac) }}</td>
-    <td>{{ unk(d.vendor) }}</td>
-    <td>{{ unk(d.hostname) }}</td>
-    <td>{{ services(d.services) }}</td>
-    <td data-sort="{{ d.volume_sort }}">{{ d.volume or "—" }}</td>
-    <td data-sort="{{ types[d.type] }}">
-      {% if user.role == "admin" %}
-      <form method="post" action="/devices/{{ d.id }}/type">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        {% for m in d.members if m.id != d.id %}<input type="hidden" name="also" value="{{ m.id }}">{% endfor %}
-        <select name="type" onchange="this.form.submit()" aria-label="Device type for {{ d.ip }}">
-          {% for key, label in types.items() %}<option value="{{ key }}" {{ 'selected' if d.type == key }}>{{ label }}</option>{% endfor %}
-        </select>
-        {% if d.members | length > 1 %}<br><span class="muted">applies to all {{ d.members | length }} addresses</span>{% endif %}
-      </form>
-      {% else %}{{ types[d.type] }}{% endif %}
-      {% if d.randomised %}<br><span class="muted">Randomized MAC</span>{% endif %}
-      {% if not d.attributed %}<span class="badge warn">not attributed</span>{% endif %}
-    </td>
-    <td data-sort="{{ '%.4f' | format(d.risk) }}"><span class="band {{ d.risk_label | lower }}" title="Combined risk from the scored cases that involve this device">{{ '%.0f' | format(100 * d.risk) }}%</span></td>
-    <td data-sort="{{ d.first_seen or '' }}">{{ (d.first_seen or '')[:19] | replace('T', ' ') }}<br><span class="muted">to {{ (d.last_seen or '')[:19] | replace('T', ' ') }}</span></td>
-  </tr>
-  {% else %}
-  <tr><td colspan="9" class="muted">No internal devices were seen in this analysis.</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
-
-<h2>External sources <span class="muted" style="font-weight:normal" id="external-count" data-live>({{ ext_total }})</span></h2>
+<h2 id="external">External sources <span class="muted" style="font-weight:normal" id="external-count" data-live>({{ ext_total }})</span></h2>
 <p class="muted">Every address outside your network that appeared in this analysis. Hostnames come from DNS answers, TLS server names and HTTP hosts seen in the traffic.</p>
 <form method="get" action="/devices" class="filters">
   <div><label for="ext-q">Search</label>{{ search_input("ext-q", "ext_q", ext_q, ext_options, "IP or hostname") }}</div>
   <div><button class="btn primary" type="submit">Filter</button> <a class="btn" href="/devices">Clear</a> {{ reset_sort("external-table") }}</div>
 </form>
-<div class="table-wrap">
+<div class="table-wrap" tabindex="0" role="region" aria-label="External sources table">
 <table class="data sortable" id="external-table" data-server-sort>
   <thead><tr><th data-key="ip">IP</th><th data-key="hostname">Hostname</th><th data-key="direction">Direction</th><th data-key="first">First seen (UTC)</th><th data-key="last">Last seen (UTC)</th><th data-key="flows">Flows</th><th data-key="bytes">Data</th><th data-key="alerts">Alerts</th><th>Ports</th><th>Talked to</th></tr></thead>
   <tbody id="external-rows" data-live>
@@ -520,6 +528,14 @@
 
   document.getElementById("map-fit").addEventListener("click", () => cy && cy.fit(undefined, 20));
   document.getElementById("map-reset").addEventListener("click", () => cy && run());
+  const mapCard = document.querySelector(".netmap-card");
+  const expandBtn = document.getElementById("map-expand");
+  expandBtn.addEventListener("click", () => {
+    const expanded = mapCard.classList.toggle("netmap-expanded");
+    expandBtn.textContent = expanded ? "Collapse map" : "Expand map";
+    expandBtn.setAttribute("aria-expanded", String(expanded));
+    if (cy) { cy.resize(); cy.fit(undefined, 20); }
+  });
 })();
 </script>
 {% endif %}

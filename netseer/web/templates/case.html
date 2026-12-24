@@ -7,6 +7,13 @@
 <p><a href="/cases">← All cases</a></p>
 <h1>{{ band_chip(inc.band) }} {{ inc.title }}</h1>
 
+<nav class="section-links" aria-label="Case sections">
+  <a href="#why-this-band">Why this band</a>
+  <a href="#timeline">Timeline</a>
+  <a href="#alert-groups">Alert groups</a>
+  <a href="#raw-alerts">Raw alerts</a>
+</nav>
+
 <div class="card">
   <div class="stats">
     <div class="stat"><div class="value">{{ '%.2f' | format(inc.score or 0) }}</div><div class="label">Score R (0–10)</div></div>
@@ -26,24 +33,9 @@
   <p style="margin-bottom:0"><a class="btn primary" href="/ai?case={{ inc.id }}">Explain with AI</a></p>
 </div>
 
-<h2>Attack → Victim</h2>
-<p class="muted">Source and destination as Suricata saw them{% if n_pairs > attack_pairs | length %} (top {{ attack_pairs | length }} of {{ n_pairs }} pairs){% endif %}.</p>
-{% macro host(ip, dev) %}<strong>{{ unk(ip) }}</strong>{% if dev %} <span class="muted">{{ dev.hostname or '' }} · {{ device_types.get(dev.type, dev.type) }}</span>{% elif ip %} <span class="muted">outside the LAN</span>{% endif %}{% endmacro %}
-<div class="table-wrap">
-<table class="data">
-  <thead><tr><th>Attacker (source)</th><th></th><th>Victim (destination)</th><th>Alerts</th><th>Main signature</th></tr></thead>
-  <tbody>
-  {% for p in attack_pairs %}
-  <tr><td>{{ host(p.src, p.src_dev) }}</td><td aria-hidden="true">→</td><td>{{ host(p.dest, p.dest_dev) }}</td>
-      <td>{{ p.alerts }}</td><td>{{ p.top }}</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
-
-<h2>Why this band</h2>
+<h2 id="why-this-band">Why this band</h2>
 <p class="muted">L is the mean of the likelihood factors that are present; I = I3 × (0.5 + 0.5 × I2 / 9). I1 (asset criticality) is shown for context and is not part of I. The band comes from the OWASP matrix of their levels (Low &lt; 3 ≤ Medium &lt; 6 ≤ High).</p>
-<div class="table-wrap">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Why this band table">
 <table class="data">
   <thead><tr><th>Factor</th><th>Value (0–9)</th><th>Why</th><th>Evidence</th></tr></thead>
   <tbody>
@@ -62,7 +54,22 @@
 </div>
 {% if meta %}<p class="muted">Model {{ meta.model_version }}{% if meta.data_quality.unattributed_devices %} · device type not confirmed: {{ meta.data_quality.unattributed_devices | join(', ') }}{% endif %}{% if meta.data_quality.no_internal_device %} · no internal device involved{% endif %}{% if not meta.data_quality.ti_checked %} · threat intelligence not checked{% endif %}</p>{% endif %}
 
-<h2>Timeline</h2>
+<h2>Attack → Victim</h2>
+<p class="muted">Source and destination as Suricata saw them{% if n_pairs > attack_pairs | length %} (top {{ attack_pairs | length }} of {{ n_pairs }} pairs){% endif %}.</p>
+{% macro host(ip, dev) %}<strong>{{ unk(ip) }}</strong>{% if dev %} <span class="muted">{{ dev.hostname or '' }} · {{ device_types.get(dev.type, dev.type) }}</span>{% elif ip %} <span class="muted">outside the LAN</span>{% endif %}{% endmacro %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Attack to victim table">
+<table class="data">
+  <thead><tr><th>Attacker (source)</th><th></th><th>Victim (destination)</th><th>Alerts</th><th>Main signature</th></tr></thead>
+  <tbody>
+  {% for p in attack_pairs %}
+  <tr><td>{{ host(p.src, p.src_dev) }}</td><td aria-hidden="true">→</td><td>{{ host(p.dest, p.dest_dev) }}</td>
+      <td>{{ p.alerts }}</td><td>{{ p.top }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2 id="timeline">Timeline</h2>
 <div class="card">
   <div class="row-actions" style="margin-bottom:.6rem">
     <span class="muted">Step</span>
@@ -73,8 +80,8 @@
   <div class="field-hint">One bar per alert group, from its first to its last alert, rounded out to the step. Scroll sideways for long cases; hover a bar for exact times.</div>
 </div>
 
-<h2>Alert groups</h2>
-<div class="table-wrap">
+<h2 id="alert-groups">Alert groups</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Alert groups table">
 <table class="data">
   <thead><tr><th>First seen (UTC)</th><th>Last seen</th><th>Source</th><th>Destination</th><th>Signature</th><th>Class</th><th>Priority</th><th>Alerts</th></tr></thead>
   <tbody>
@@ -94,8 +101,8 @@
 </table>
 </div>
 
-<h2>Raw alerts <span class="muted" style="font-weight:normal">({% if inc.n_alerts > raw_limit %}first {{ raw_limit }} of {% endif %}{{ inc.n_alerts }})</span></h2>
-<div class="table-wrap">
+<h2 id="raw-alerts">Raw alerts <span class="muted" style="font-weight:normal">({% if inc.n_alerts > raw_limit %}first {{ raw_limit }} of {% endif %}{{ inc.n_alerts }})</span></h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Raw alerts table">
 <table class="data">
   <thead><tr><th>Time (UTC)</th><th>Source</th><th>Destination</th><th>Signature</th><th>Severity</th><th>Direction</th></tr></thead>
   <tbody>
@@ -180,6 +187,9 @@
 
     const scroll = document.createElement("div");
     scroll.className = "gantt-scroll";
+    scroll.tabIndex = 0;
+    scroll.setAttribute("role", "region");
+    scroll.setAttribute("aria-label", "Timeline (scroll sideways)");
     scroll.append(svg);
     box.replaceChildren(labels, scroll);
     box.dataset.start = start; box.dataset.step = step;

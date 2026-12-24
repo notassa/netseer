@@ -8,7 +8,7 @@
   <script>
     // Apply the remembered sidebar state before first paint (default: collapsed on narrow screens).
     try {
-      const v = localStorage.getItem("netseer.sidebar");
+      const v = localStorage.getItem(innerWidth < 900 ? "netseer.sidebar.mobile" : "netseer.sidebar");
       if (v === "collapsed" || (v === null && innerWidth < 900)) document.documentElement.classList.add("sidebar-collapsed");
     } catch (e) { if (innerWidth < 900) document.documentElement.classList.add("sidebar-collapsed"); }
   </script>

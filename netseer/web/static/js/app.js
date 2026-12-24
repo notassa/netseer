@@ -22,15 +22,17 @@ async function getJSON(url) {
 }
 
 // Sidebar: toggle the narrow icon rail and remember it per browser.
+// Narrow screens keep their own preference so a mobile toggle never changes the desktop one.
 (function () {
   const btn = document.getElementById("sidebar-toggle");
   if (!btn) return;
+  const key = () => (innerWidth < 900 ? "netseer.sidebar.mobile" : "netseer.sidebar");
   const sync = () => btn.setAttribute("aria-expanded", String(!document.documentElement.classList.contains("sidebar-collapsed")));
   sync();
   btn.addEventListener("click", () => {
     const collapsed = document.documentElement.classList.toggle("sidebar-collapsed");
     sync();
-    try { localStorage.setItem("netseer.sidebar", collapsed ? "collapsed" : "open"); } catch (e) { /* private mode */ }
+    try { localStorage.setItem(key(), collapsed ? "collapsed" : "open"); } catch (e) { /* private mode */ }
   });
 })();
 
@@ -84,12 +86,23 @@ async function getJSON(url) {
       const doc = new DOMParser().parseFromString(await r.text(), "text/html");
       if (!doc.getElementById("live-refresh")) return location.reload();
       if (!document.querySelector("[data-live]:not(#live-flash)")) return location.reload();
+      // A keyed row keeps a stable identity across live swaps (aria-label or a data-* id).
+      const rowKey = tr => tr.getAttribute("aria-label") || tr.getAttribute("data-id")
+        || tr.getAttribute("data-alert") || tr.getAttribute("data-network")
+        || tr.getAttribute("data-device") || tr.getAttribute("data-external");
       document.querySelectorAll("[data-live][id]").forEach(el => {
         const fresh = doc.getElementById(el.id);
         if (!fresh || fresh.innerHTML === el.innerHTML) return;
+        const focused = document.activeElement;
+        const focusRow = focused && el.contains(focused) ? focused.closest("tr") : null;
+        const key = focusRow ? rowKey(focusRow) : null;
         el.innerHTML = fresh.innerHTML;
         const table = el.closest("table");
         if (table) table.dispatchEvent(new Event("rows-swapped"));
+        if (key) {
+          const next = [...el.querySelectorAll("tr")].find(tr => rowKey(tr) === key);
+          if (next) next.focus({ preventScroll: true });
+        }
       });
       document.dispatchEvent(new CustomEvent("live:updated", { detail: { doc } }));
     } catch (e) {

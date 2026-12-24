@@ -17,7 +17,7 @@
 <div class="card">
   <h2 style="margin-top:0">Traffic Volume{% if subtitle %} <span class="muted">{{ subtitle }}</span>{% endif %}</h2>
   {% if traffic.points %}
-  <div class="chart-box" style="height:240px"><div class="chart-scroll"><div class="chart-inner"><canvas id="traffic-chart"></canvas></div></div></div>
+  <div class="chart-box"><div class="chart-scroll" tabindex="0" role="region" aria-label="Traffic Volume chart, scrollable"><div class="chart-inner"><canvas id="traffic-chart"></canvas></div></div></div>
   <span class="muted" id="traffic-bin-note" role="status"></span>
   {% elif traffic.needs_reanalysis %}
     <p class="muted">Re-analyse this analysis to see traffic volume.</p>
