@@ -288,7 +288,7 @@ Run: `uvicorn netseer.src.api.main:app --host 0.0.0.0 --port 8000` (behind Nginx
 ## 11. Demo data
 - **Lab pcap:** `sudo tcpdump -i <nic> -w demo.pcap` for about 2 minutes while running, from another LAN host, `nmap -sV <server>`; on a host, `curl http://testmynids.org/uid/index.html`; optionally a few failed SSH logins.
 - **Multi-file test:** split it with `editcap -c 500 demo.pcap part.pcap` and upload the parts together.
-- **Evaluation:** selected UNSW-NB15 pcaps + `UNSW-NB15_GT.csv`.
+- **Evaluation:** RF-1 uses the pinned AIT V2.1 `russellmitchell` webserver rotation for descriptive replay. Held-out scoring requires independently linked and labelled episodes and a disjoint split. UNSW-NB15 pcaps and `UNSW-NB15_GT.csv` support preliminary checks. See `report/REVISION-NOTES.md`.
 
 ## 12. Screenshots for the report (Chapter 4)
 Save to `docs/screenshots/` with exactly these names (the report builder embeds them):

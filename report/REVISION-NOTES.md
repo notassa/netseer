@@ -90,6 +90,31 @@ Ingested the pinned EVE once with P0 in a fresh scratch database. The comparison
 
 All 973,273 EVE alert records matched the stored raw JSON in source order after trimming line whitespace. The EVE had zero malformed lines and NetSeer added one separately identified port-scan check alert. The ordered alert, group, case-membership and score digests matched across revisions. Three titles changed from Sweep to the neutral wording. All factor payloads matched, including the stored L3 reasons on this replay. The separate synthetic fixture below exercises the R2 L3 wording change. Relative to stored alerts, the group and case reductions were 97.32% and 99.93% respectively. Ingestion took 98.41 s with peak RSS of 59,936 KiB. The timings are single stage measurements on the project host. They do not establish latency percentiles or a performance difference between revisions. The script, configuration and outputs are private under `/tmp/netseer-scratch/report-first/b0/comparison.hejpSg/`.
 
+### B0 · Source-log coverage decision
+
+Used the first webserver rotation to screen three publisher-labelled sources. Joins excluded time. Source data and identifiers stay in the private checkpoint artifacts.
+
+| Source | Publisher-labelled rows screened | Join key | Rows with a candidate |
+|---|---:|---|---:|
+| Firewall DNS queries | 17,978 | Client address, DNS type and normalised query name against original and replay webserver EVE DNS queries | 0 |
+| Intranet Apache access | 7,695 | Virtual host, client address, method, request target and status against the pinned webserver replay HTTP records | 0 |
+| OpenVPN application log | 28 | Logged peer endpoint or assigned tunnel address against the 10,419 VPN/webserver candidate flows | 0 |
+
+The DNS screen covers labelled query records. Each webserver EVE file contained 658 DNS queries in the pinned window. The original EVE stores `query` records and the replay stores DNS v3 `request` records. All 28 VPN rows have a peer address and port and a matching assignment record in the OpenVPN logs. None of their assigned tunnel addresses appear as endpoints in the candidate flows. The VPN application timestamps carry no explicit zone on these lines. Address translation, coverage gaps and untested associations can leave records unmatched. These screens do not assess the remaining publisher log types.
+
+Use this rotation for descriptive RF-1 replay evidence. An independent reviewer can reopen holdout eligibility with source-to-capture links, episode labels and a defensible disjoint split. Keep held-out scoring blank in the current report.
+
+### B0 · Repeated ACP resource baseline
+
+Ran five sequential P0/P1 pairs on the target CPU, alternating variant order between pairs. Each run used a fresh copy of the 1,028,435,968-byte pinned ingest database and a new Python process. The timer covered opening the database, alert aggregation, case correlation and scoring. Database copy time, result digests and EVE ingestion were outside the timer. The host file cache was left in its normal state.
+
+| Revision | Runs | Wall time median (range), s | Peak process RSS range, KiB |
+|---|---:|---:|---:|
+| P0 `058d61a` | 5 | 12.99 (12.53–13.06) | 446,236–446,812 |
+| P1 `ac55260` | 5 | 13.08 (12.36–13.40) | 446,128–446,708 |
+
+All runs matched their pinned alert, group, case membership and score digests. The final database file was 1,043,660,800 bytes each time. The input database, EVE and replay script hashes were unchanged. The observed ranges describe this ACP stage on this input. They provide a baseline for candidate comparisons. Agreed limits for candidate stages and comparable model latency measurements remain pending. The 100 MB capture-to-ACP requirement in Table 3.2 uses its own benchmark. Runs, input hashes and coverage scripts are private under `/tmp/netseer-scratch/report-first/b0/resource-baseline.p6nCOu/`.
+
 ### Synthetic defect trace
 
 Raw EVE for SID 700001 contained only the signature “Synthetic policy match”, with category “Potential Corporate Privacy Violation”. The logger preserved the records and mapped the category to `policy-violation`. For four destinations it produced four single cases. For five and six destinations it produced one R2 case each, titled “Sweep”. L3 was 5 with the reason “sweep/scan”. The same title appeared in the generated AI evidence without a model call. The first scan wording appeared in the contextor title. The scorer introduced separate scan wording. A1 now reports “Alerts across 5 destination addresses” and the corresponding six-destination wording, with the same L3 value and case counts. On a cleaned RUSSEL copy, three legacy titles were updated. Case IDs, rules, scores and group memberships matched their baseline digests. A second initialisation produced identical values. The scratch script and log are in `/tmp/netseer-scratch/report-first/`.
