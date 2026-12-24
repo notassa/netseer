@@ -298,7 +298,7 @@ Updated after every change that moves a number. How each step was checked: `docs
 
 The report-first revision maps current cycle evidence to Chapter 4, reserves Chapter 5 for RF-1 measurements and maps the three objectives to Chapter 6. The requirements register and synthetic R2 reproduction are in `report/REVISION-NOTES.md`. Use the DOCX preview to inspect the current report structure. Windows Word finalisation and six missing screenshots remain pending.
 
-**Existing AIT run.** The owner identified `RUSSEL` (analysis 15) as the AIT V2.1 `russellmitchell` input. The database stores one PCAP, EVE, 973,272 alerts, 26,084 groups and 673 cases. The analysis awaits device attribution. Suricata logged 973,271 alerts. NetSeer stored one additional port-scan check alert. Capture checks identify TCP reassembly gaps. Confirm the capture's sensor vantage point and time alignment against AIT source labels before using this analysis for held-out scoring.
+**AIT replay baseline.** `RUSSEL` (analysis 15) matches one webserver capture rotation from AIT V2.1 `russellmitchell`. The B0 snapshot has 973,273 EVE alerts, 973,274 stored alerts, 26,086 groups and 673 cases. It awaits device attribution. The 53,172 matching flow anchors agree exactly on UTC start times with the publisher's webserver EVE. This supports same-sensor alignment. Independent episode labels and a frozen holdout are pending. See `report/REVISION-NOTES.md` for the separate A1 inventory and baseline limits.
 
 **Cycles (Table 4.12):**
 

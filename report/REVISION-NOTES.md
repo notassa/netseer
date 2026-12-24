@@ -43,7 +43,22 @@ Fixture IDs refer to the report-first plan §6. Paths in the table name source b
 
 The owner identified `RUSSEL`, offline analysis 15, as the AIT V2.1 `russellmitchell` input. Its PCAP matches the SHA-256 stored in `analysis_files`, and the matching EVE output is already present. The capture spans 2022-01-20 13:17:28 through 2022-01-24 11:17:33 UTC as recorded by NetSeer. Suricata 8.0.7 logged 973,271 alerts, and the stored 973,272 includes one NetSeer port-scan check alert. The database has 26,084 alert groups and 673 cases and shows device attribution pending. The three cases linked by R1 and R2 contain 877,393 alerts (90.1% of the stored alerts). Their size warrants membership review against independent episode labels.
 
-The capture check recorded 15,246 TCP reassembly gaps. Sensor vantage point, capture selection against the original AIT archive, time alignment, the original rule and configuration versions, and independent ground truth remain to be reconciled. Current PCAP/EVE hashes and case inventory are stored in `/tmp/netseer-scratch/report-first/russel/`. These are checks of an existing replay, before held-out evaluation.
+The earlier capture check recorded 15,246 TCP reassembly gaps. The PCAP/EVE hashes and case inventory from that run are stored in `/tmp/netseer-scratch/report-first/russel/`.
+
+### B0 · RUSSEL artifact pin and source alignment (2027-02-22)
+
+P0 is pinned to `058d61a` and P1 to `ac55260`. The AIT V2.1 archive lists two webserver Suricata PCAP members. The local PCAP matches `gather/webserver/logs/suricata/log.pcap.1642684648` by byte size and ZIP CRC32. Its SHA-256 matches NetSeer's stored import hash. Its packets cover 2022-01-20 13:17:28.097486 through 2022-01-24 11:17:33.613297 UTC. The second rotation is outside this import. The scenario metadata lists January 21 to 25 without a timezone. The source archive has no labels under a Suricata log path. [AIT V2.1 archive](https://zenodo.org/records/19483937)
+
+| Stored replay | Suricata EVE alerts | Stored alerts | Groups | Cases |
+|---|---:|---:|---:|---:|
+| Earlier A1 inventory | 973,271 | 973,272 | 26,084 | 673 |
+| B0 pinned artifact | 973,273 | 973,274 | 26,086 | 673 |
+
+B0 read the existing Suricata 8.0.7 replay and its database snapshot. The EVE digest differs from the earlier inventory. Keep the two runs separate. The extra stored row relative to each run's EVE is the built-in port-scan check. On the pinned artifact, the group and case alert totals each reconcile to 973,274. The database is awaiting attribution. The prior A1 copy check is still the evidence for unchanged membership and scores across the wording migration. B0 did not run P0 and P1 against the pinned EVE.
+
+The original webserver EVE and the pinned replay share 53,172 unique flow keys using protocol, ordered endpoint addresses and ports, and directional packet and byte counts. All 53,172 matched flow start times are identical after UTC conversion. The anchors span January 20 to 24. This checks the clocks of the two EVE files for those flows. Ground-truth matching still needs source-host clock checks and independently adjudicated episode boundaries, memberships and behavior labels.
+
+The private snapshot, alignment counts and digests are in `/tmp/netseer-scratch/report-first/b0/`. The current configuration and rules hashes identify the host files at inspection time. The replay log does not attest the exact invocation, effective configuration or historical rule hashes. Use this rotation as the candidate and the synthetic trace as regression evidence. The disputed owner case remains open. Before held-out scoring, adjudicate source-log labels, freeze episodes and matching tolerances, and record scoring and resource limits. Chapter 5 result cells stay empty until measured.
 
 ### Synthetic defect trace
 
