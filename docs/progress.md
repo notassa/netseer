@@ -7,6 +7,7 @@ Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details
 - [2027-02-22] Describe single-group SSDP matches as discovery and flag unsupported attack claims and disruptive advice in their explanations
 - [2027-02-22] Trace the owner-reported SSDP case from capture and sensor signature to case title and saved explanation
 - [2027-02-22] Pin the RUSSEL replay artifacts and measure timestamp agreement with the AIT webserver sensor
+- [2026-12-24] Show a scoped read-only first check in Case Detail, AI, Overall Summary and the analysis PDF
 - [2026-12-24] Add an offline G1 guidance check with evidence-bound replies and deterministic fallback
 - [2026-12-24] Export and check K1 offline case evidence from pinned EVE alongside exact and BM25 reference retrieval
 - [2026-12-24] Record exact group membership for each fired ACP rule run and expose its scope in Case detail

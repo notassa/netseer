@@ -8,6 +8,7 @@ from collections import Counter, defaultdict
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from netseer.ai import guidance
 from netseer.src.api.deps import distinct_values, get_db, layout_context, render, require_user
 from netseer.src.engine.acp import ensure_acp
 from netseer.src.engine.constants import BANDS, DEVICE_TYPE_LABEL, FACTOR_NAMES, MITRE_TACTICS
@@ -57,6 +58,7 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     return render(request, "cases.html", {
         **ctx, "rows": rows, "total": total, "n_alerts": n_alerts, "n_groups": n_groups, "params": params,
         "bands": BANDS, "rules": RULES,
+        "ssdp_title": SSDP_DISCOVERY_TITLE, "evidence_limit": guidance.EVIDENCE_LIMIT,
         "options": distinct_values(conn, "SELECT title AS v FROM cases WHERE analysis_id = ? UNION ALL "
                                          "SELECT j.value FROM cases i, json_each(i.src_ips_json) j "
                                          "WHERE i.analysis_id = ? UNION ALL "
@@ -113,4 +115,6 @@ def case_detail(case_id: int, request: Request, conn: sqlite3.Connection = Depen
         "alerts": alerts,
         "raw_limit": RAW_ALERTS,
         "tactic_names": MITRE_TACTICS,
+        "first_check": guidance.case_alert_check(),
+        "evidence_limit": guidance.EVIDENCE_LIMIT,
     })

@@ -152,6 +152,12 @@ The offline evaluator exports a strict selection request and a canonical result 
 
 On the pinned RUSSEL case 1, all three methods admitted five observations and preserved the same 19 mandatory facts. A canned reply to the combined request selected `O2` and the linked-observation check. Exact and BM25 produced deterministic guidance. All six existing K1 files matched the earlier pinned export byte for byte. Synthetic checks covered stale context IDs, invalid references and actions, cap removal, reverse flow attribution and untrusted reply text. The DOCX reopened with the held-out result cells blank. These checks cover the offline contract. Provider runs, dashboard integration, independent relevance and action-quality review remain open.
 
+### U1 · First check and evidence access
+
+Case Detail and AI show the current case's read-only alert check before model output. Overall Summary and the PDF take their first case from the same score-ranked non-Note sample for the displayed analysis. AI reads content in one database snapshot during live rebuilds. The status and freshness notices stay visible when the model explanation, flags and citations are collapsed.
+
+On an isolated copy, Chromium checked the disputed SSDP case in the list, Case Detail, AI, and Overall Summary. The raw alert drawer showed the original signature and saved AI history still exposed its flagged claims. With the page header set to a different analysis, the summary still led to the case's analysis. The offline and stopped-live PDFs reopened as one A4 page and identified the same case and evidence limit. A simulated live timer paused while the raw alert drawer and model details were open and resumed after close. Hardware live capture and independent evaluation are separate checks.
+
 ### Pre-expert walkthrough
 
 

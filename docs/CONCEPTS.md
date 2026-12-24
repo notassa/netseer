@@ -228,6 +228,8 @@ Every table column head shows what it holds as a tooltip. The account name and *
 
 Home offers **Generate PDF Report** when an analysis is selected. The one-page A4 download follows the network report sample layout and uses a snapshot of the selected analysis at export time. It shows the UTC reporting period, counts, recorded traffic and capture warnings, up to five at-risk devices ranked by device risk, up to five cases ranked by band then score, and transport and application protocol shares by observed bytes. Live results are current through the latest committed update. The export uses existing case scores and device risk and requires no model call.
 
+Case Detail and AI show a **First check** based on the case's linked alerts. Overall Summary and the PDF use the first non-Note case from the summary's score-ranked sample for the analysis in view. When there is no eligible case, the analysis-level check points to its recorded alerts when available. The check explains what to compare and when to share the case with IT. Saved model explanations, flags and evidence remain available from the AI page. An open raw alert drawer or model details panel pauses live refresh.
+
 ### A11. Report alignment
 Done in report revision 2 (`report/REVISION-NOTES.md`):
 - hybrid risk model (§2.3.4, §4.4.6, Tables 4.4–4.7)

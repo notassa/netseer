@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from netseer.ai import explain, prompt_maker, verifier
+from netseer.ai import explain, guidance, prompt_maker, verifier
 from netseer.ai.schemas import ExplainOutput
 from netseer.src.config import set_setting
 from netseer.src.database import db
@@ -510,3 +510,56 @@ def test_summary_generate_stores_analysis_ownership_and_prompt(case, monkeypatch
     system, user = prompt_maker.messages(ev, "summarise_analysis")
     assert "escalate to IT" in user                                     # urgency + escalation guidance
     assert "one to three safe, concrete checks" in user
+
+
+def test_first_check_panel_shows_without_generation(case):
+    client, conn, inc = case
+    before = conn.execute("SELECT COUNT(*) FROM interpretations").fetchone()[0]
+    page = client.get(f"/ai?case={inc['id']}&intent=explain_simple")
+    assert page.status_code == 200
+    assert "First check" in page.text
+    assert f'href="/cases/{inc["id"]}#raw-alerts"' in page.text
+    assert conn.execute("SELECT COUNT(*) FROM interpretations").fetchone()[0] == before   # GET never generates
+
+
+def test_first_check_panel_summary_and_collapsed_evidence(case, monkeypatch):
+    client, conn, inc = case
+    ev = explain.evidence_for(conn, 1, "summarise_analysis")
+    stub = StubBackend([json.dumps(clean_summary(ev))])
+    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
+    explain.generate(conn, 1, "summarise_analysis", stub)
+    page = client.get("/ai?intent=summarise_analysis")
+    assert page.status_code == 200
+    assert "First check" in page.text
+    assert f'href="/cases/{inc["id"]}#raw-alerts"' in page.text
+    assert '<details data-pause-live>' in page.text
+    assert page.text.index("<summary>Model explanation and evidence") < page.text.index("<summary>Evidence package")
+
+
+def test_first_check_panel_note_only_shows_alerts_review(case):
+    client, conn, _ = case
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'notes', 'offline', 'done', 'x')")
+    conn.execute("INSERT INTO cases(id, analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts, band) "
+                 "VALUES (700, 2, 'note case', 'single', '[]', '[]', 1, 'Note')")
+    client.cookies.set("netseer_analysis", "2")
+    page = client.get("/ai?intent=summarise_analysis")
+    assert page.status_code == 200
+    assert "First check" in page.text
+    assert guidance.ALERTS_REVIEW in page.text                             # Note-only fallback
+    assert 'href="/cases/700"' not in page.text                            # no Note case linked from the panel
+
+
+def test_first_check_panel_scopes_to_summary_analysis(case, monkeypatch):
+    client, conn, inc = case
+    ev = explain.evidence_for(conn, 1, "summarise_analysis")
+    stub = StubBackend([json.dumps(clean_summary(ev))])
+    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
+    sid = explain.generate(conn, 1, "summarise_analysis", stub)
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'other', 'offline', 'done', 'x')")
+    conn.execute("INSERT INTO cases(id, analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts, band) "
+                 "VALUES (999, 2, 'other case', 'single', '[]', '[]', 1, 'High')")
+    client.cookies.set("netseer_analysis", "2")
+    page = client.get(f"/ai?interpretation={sid}")
+    assert page.status_code == 200
+    assert f'href="/cases/{inc["id"]}#raw-alerts"' in page.text
+    assert 'href="/cases/999#raw-alerts"' not in page.text

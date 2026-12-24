@@ -198,6 +198,8 @@ def render_report(
     cases: list[tuple[str, str, str, str, str, str]],
     protocols: list[tuple[str, int]],
     apps: list[tuple[str, int]],
+    first_check: str = "",
+    evidence_limit: str = "",
 ) -> bytes:
     """Render the report fields as one-page A4 PDF bytes."""
     ops: list[bytes] = []
@@ -311,6 +313,9 @@ def render_report(
 
     # Top 5 cases.
     ops.append(_text(34, 344, "Top 5 Cases", 11, True, NAVY))
+    if first_check:
+        ops.append(_text(140, 344, f"First check: {first_check}", 8, False, INK,
+                         max_w=410, min_size=5.5))
     case_cols = [(34, 52, "CASE ID", "left"), (92, 174, "TITLE", "left"),
                  (274, 66, "BAND", "left"), (350, 38, "SCORE", "left"),
                  (398, 46, "ALERTS", "left"), (454, 107, "LAST SEEN (UTC)", "left")]
@@ -359,6 +364,9 @@ def render_report(
 
     # Footer.
     ops.append(_line(34, 42, 561, 42, LINE, 0.5))
+    if evidence_limit:
+        ops.append(_text(34, 28, evidence_limit, 7.5, False, MUTED,
+                         max_w=400, min_size=5.5))
     ops.append(_text(561, 28, "Page 1 of 1", 7.5, False, MUTED,
                      max_w=100, min_size=6.0, align="right"))
 

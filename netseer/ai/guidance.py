@@ -10,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 _POLICY_VERSION = "1"
 _CASE_STEP = "review_case_alerts"
 _LINKED_STEP = "review_linked_observation"
+EVIDENCE_LIMIT = "The capture observations alone cannot establish intent or outcome."
+ALERTS_REVIEW = "Review the recorded alerts for this analysis."
 _SYSTEM = (
     "Select a read-only review step for this NetSeer case. Copy context_id exactly. "
     "Choose review_case_alerts with observation_id null to review the case's linked alerts. "
@@ -65,6 +67,15 @@ def _check_reply(raw: str, payload: dict, admitted: dict[str, dict]) -> tuple[_R
     return reply, None
 
 
+def case_alert_check() -> dict:
+    """The fixed no-reply first check: review the case's linked alerts (refs are set by the caller)."""
+    return {
+        "step_id": _CASE_STEP,
+        "instruction": "Open the selected case in NetSeer and review its linked alerts.",
+        "expected_finding": "Check whether the listed hosts and alert times match expected activity.",
+    }
+
+
 def _observation(item: dict) -> dict:
     endpoints = dict(item["endpoints"])
     if item["type"] == "flow" and item["data"]["direction"] == "reverse":
@@ -93,12 +104,7 @@ def evaluate(evidence: dict, intent: str, raw_reply: str | None = None, max_obse
             "refs": [overview["id"], selected],
         }
     else:
-        first_check = {
-            "step_id": step_id,
-            "instruction": "Open the selected case in NetSeer and review its linked alerts.",
-            "expected_finding": "Check whether the listed hosts and alert times match expected activity.",
-            "refs": [overview["id"]],
-        }
+        first_check = {**case_alert_check(), "refs": [overview["id"]]}
     status = "rejected" if rejection else "accepted" if reply else "no_reply"
     label = "Needs review" if rejection else "Evidence checks passed" if reply and selected else "Limited evidence"
     return {
@@ -123,7 +129,6 @@ def evaluate(evidence: dict, intent: str, raw_reply: str | None = None, max_obse
             "observation": _observation(admitted[selected]) if selected else None,
             "first_check": first_check,
             "when_to_ask_for_help": "If the activity is unfamiliar or recurs, share the case, time range and linked alerts with IT.",
-            "unknowns": ["The capture observations alone cannot establish intent or outcome.",
-                         *evidence["unknowns"], *evidence["operational"]["gaps"]],
+            "unknowns": [EVIDENCE_LIMIT, *evidence["unknowns"], *evidence["operational"]["gaps"]],
         },
     }

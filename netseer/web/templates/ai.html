@@ -169,9 +169,15 @@
   {{ prompt_section() }}
 </div>
 
+{% set panel_case = summary_case %}
+{% set panel_raw_href = '/cases/' ~ summary_case.id ~ '#raw-alerts' if summary_case else '' %}
+{% include "_first_check.html" %}
+
 {% if result %}
 <div class="card">
   {{ result_badge() }}
+  <details data-pause-live>
+  <summary>Model explanation and evidence</summary>
   {% if result.out.raw is defined %}
   <p>The model's reply could not be read as an explanation, even after one retry.</p>
   <pre class="raw">{{ result.out.raw }}</pre>
@@ -194,6 +200,7 @@
   {% endif %}
   {{ verifier_flags() }}
   {{ evidence_block() }}
+  </details>
 </div>
 {% else %}
 {{ job_card() }}
@@ -228,9 +235,15 @@
   {{ prompt_section() }}
 </div>
 
+{% set panel_case = inc %}
+{% set panel_raw_href = '/cases/' ~ inc.id ~ '#raw-alerts' %}
+{% include "_first_check.html" %}
+
 {% if result %}
 <div class="card">
   {{ result_badge() }}
+  <details data-pause-live>
+  <summary>Model explanation and evidence</summary>
   {% if result.out.raw is defined %}
   <p>The model's reply could not be read as an explanation, even after one retry.</p>
   <pre class="raw">{{ result.out.raw }}</pre>
@@ -244,6 +257,7 @@
   {% endif %}
   {{ verifier_flags() }}
   {{ evidence_block() }}
+  </details>
 </div>
 {% else %}
 {{ job_card() }}

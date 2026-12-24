@@ -21,6 +21,7 @@ Risk and TI comparison |  | Factor mismatches, band changes, provenance gaps and
 @h2 5.3 Retrieval, Generation and Guidance
 In an engineering check on pinned RUSSEL replay case 1, all three reference methods preserved the same 19 mandatory facts and included five flow observations. Exact, BM25 and combined retrieval returned 4, 2 and 6 reference items respectively. The check used one intent and no model calls. Independent relevance and sufficiency results remain pending.
 The offline guidance prototype checks a reply that selects an operational evidence ID and a read-only review step. NetSeer renders the chosen observation from its original typed fields. It retains rejected replies for evaluation and provides a fixed review step when a reply is unavailable or rejected. The candidate's item cap and checks are engineering controls. First-action quality and evidence sufficiency require independent review.
+The disputed SSDP case was used to check the first-action display across the dashboard and PDF on an isolated database copy. The read-only check led to the linked source alerts. The views preserved uncertainty about intent and outcome. A simulated live timer paused while an evidence view was open. These are interface checks. The held-out guidance evaluation remains pending.
 @table Table 5.3: Evidence and Guidance Results | 31,16,53
 Comparison | Result | Evidence to Record
 Exact, BM25 and combined |  | Returned count, relevant IDs, precision@k, recall@k and correct empty results

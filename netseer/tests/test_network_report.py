@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from netseer.ai.guidance import ALERTS_REVIEW, EVIDENCE_LIMIT
 from netseer.src.api import network_report
 from netseer.src.database import db
 from netseer.src.engine.acp import run_acp
@@ -94,8 +95,29 @@ def test_stale_404(report_client):
     assert r.json()["detail"] == "No such analysis."
 
 
+def test_report_first_check_and_evidence_limit(report_client):
+    client, conn = report_client
+    case_id = conn.execute(
+        "SELECT id FROM cases WHERE analysis_id = 1 AND band != 'Note' "
+        "ORDER BY score DESC, first_seen, id LIMIT 1").fetchone()[0]
+    full = client.get("/api/analyses/1/report.pdf")
+    assert (f"(First check: Case #{case_id}. Open the selected case in NetSeer and "
+            f"review its linked alerts.)").encode() in full.content
+    assert f"({EVIDENCE_LIMIT})".encode() in full.content
+    empty = client.get("/api/analyses/2/report.pdf")
+    assert b"First check:" not in empty.content
+    assert EVIDENCE_LIMIT.encode() not in empty.content
+    conn.execute("INSERT INTO alerts(analysis_id, ts, raw_json) VALUES (2, '2026-10-21T09:00', '{}')")
+    conn.execute("INSERT INTO cases(analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, "
+                 "last_seen, n_alerts, band, score) VALUES (2, 'Note case', 'single', '[]', '[]', "
+                 "'2026-10-21T09:00', '2026-10-21T09:00', 1, 'Note', 0)")
+    note = client.get("/api/analyses/2/report.pdf")
+    assert f"(First check: {ALERTS_REVIEW})".encode() in note.content
+    assert f"({EVIDENCE_LIMIT})".encode() in note.content
+
+
 def test_analysis_isolation(report_client, monkeypatch):
-    client, _ = report_client
+    client, conn = report_client
     seen = {}
 
     def fake(**kwargs):
@@ -103,15 +125,22 @@ def test_analysis_isolation(report_client, monkeypatch):
         return b"%PDF-1.4"
 
     monkeypatch.setattr(network_report, "render_report", fake)
+    client.cookies.set("netseer_analysis", "1")
     client.get("/api/analyses/2/report.pdf")
     assert seen["name"] == "Empty"
     assert seen["metrics"][0] == ("Events", "0")
     assert seen["devices"] == [] and seen["cases"] == []
     assert seen["protocols"] == [] and seen["apps"] == []
     assert seen["traffic"] == []
+    assert seen["first_check"] == "" and seen["evidence_limit"] == ""
+    client.cookies.set("netseer_analysis", "2")
     client.get("/api/analyses/1/report.pdf")
     assert seen["name"] == "Populated"
     assert len(seen["devices"]) >= 1 and len(seen["cases"]) >= 1
     assert seen["protocols"] == [("TCP", 500), ("UDP", 100)] and seen["apps"] == [("http", 300), ("dns", 80)]
     assert seen["warning"].startswith("a.pcap: truncated (+1 more)")
     assert seen["period"].startswith("Capture · ")
+    case_id = conn.execute("SELECT id FROM cases WHERE analysis_id = 1 AND band != 'Note' "
+                           "ORDER BY score DESC, first_seen, id LIMIT 1").fetchone()[0]
+    assert seen["first_check"].startswith(f"Case #{case_id}. ")
+    assert seen["evidence_limit"] == EVIDENCE_LIMIT

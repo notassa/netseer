@@ -203,14 +203,20 @@ def build_evidence(conn: sqlite3.Connection, case_id: int, intent: str = "explai
     return result
 
 
+def summary_cases(conn: sqlite3.Connection, analysis_id: int) -> list[sqlite3.Row]:
+    """The top non-Note cases of an analysis, by score then first-seen then id (summary and first-check order)."""
+    return conn.execute(
+        "SELECT * FROM cases WHERE analysis_id = ? AND band != 'Note' "
+        "ORDER BY score DESC, first_seen, id LIMIT ?", (analysis_id, MAX_CASES)).fetchall()
+
+
 def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int, intent: str = "summarise_analysis",
                             method: str = "both") -> dict:
     """The evidence package of a whole analysis ("Summarise this analysis"): band counts and the top cases."""
     a = conn.execute("SELECT * FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
     if a is None:
         raise KeyError(analysis_id)
-    incs = conn.execute("SELECT * FROM cases WHERE analysis_id = ? AND band != 'Note' ORDER BY score DESC, first_seen, id "
-                        "LIMIT ?", (analysis_id, MAX_CASES)).fetchall()
+    incs = summary_cases(conn, analysis_id)
     total = conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ?", (analysis_id,)).fetchone()[0]
     non_note = conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ? AND band != 'Note'",
                             (analysis_id,)).fetchone()[0]

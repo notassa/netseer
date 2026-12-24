@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 
+from netseer.ai.guidance import ALERTS_REVIEW, EVIDENCE_LIMIT, case_alert_check
+from netseer.ai.prompt_maker import summary_cases
 from netseer.src.api import network_report
 from netseer.src.api.deps import get_db, layout_context, render, require_user
 from netseer.src.api.routers.alerts import traffic_series
@@ -206,6 +208,14 @@ def report_pdf(analysis_id: int, conn: sqlite3.Connection = Depends(get_db)) -> 
         traffic = _report_traffic(conn, analysis_id)
         protocols = _proto_list(conn, analysis_id, "proto")
         apps = _proto_list(conn, analysis_id, "app")
+        top_case = next(iter(summary_cases(conn, analysis_id)), None)
+        if top_case is not None:
+            first_check = f"Case #{top_case['id']}. {case_alert_check()['instruction']}"
+        elif counts["alerts"]:
+            first_check = ALERTS_REVIEW
+        else:
+            first_check = ""
+        evidence_limit = EVIDENCE_LIMIT if first_check else ""
     except BaseException:
         conn.execute("ROLLBACK")
         raise
@@ -215,6 +225,7 @@ def report_pdf(analysis_id: int, conn: sqlite3.Connection = Depends(get_db)) -> 
         name=analysis["name"], mode=analysis["mode"], status=analysis["status"], period=period,
         exported=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"), metrics=metrics,
         traffic=traffic, warning=warning, devices=devices, cases=cases, protocols=protocols, apps=apps,
+        first_check=first_check, evidence_limit=evidence_limit,
     )
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="analysis-{analysis_id}.pdf"',

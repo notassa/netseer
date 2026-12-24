@@ -149,6 +149,7 @@ function cancelPendingAlerts() {
   let paused = false;
   let running = false;
   const busy = () => document.querySelector(".modal-backdrop.open")
+    || document.querySelector(".drawer.open, details[data-pause-live][open]")
     || document.activeElement && document.activeElement.matches("input, select, textarea")
     || window.getSelection().toString() !== ""
     || document.querySelector("#ai-progress:not([hidden])")
@@ -158,13 +159,13 @@ function cancelPendingAlerts() {
     const navVersion = alertsNavVersion;
     // An Alerts navigation supersedes this refresh even when the user cancels it.
     const superseded = () => navVersion !== alertsNavVersion;
-    const reload = () => { if (!superseded()) location.reload(); };
+    const reload = () => { if (!superseded() && !busy()) location.reload(); };
     running = true;
     try {
       const r = await fetch(location.href, { headers: { Accept: "text/html" } });
       if (!r.ok || r.redirected) return reload();
       const doc = new DOMParser().parseFromString(await r.text(), "text/html");
-      if (superseded()) return;
+      if (superseded() || busy()) return;
       if (!doc.getElementById("live-refresh")) return reload();
       if (!document.querySelector("[data-live]:not(#live-flash)")) return reload();
       // A keyed row keeps a stable identity across live swaps (aria-label or a data-* id).

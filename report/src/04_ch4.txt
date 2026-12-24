@@ -132,12 +132,12 @@ The dashboard is server-rendered with Jinja2 templates, styled with CSS variable
 @table Table 4.10: Dashboard Pages | 18,82
 Page | Content
 Login | Username and password; on first launch, creation of the administrator account.
-Home | Analysis summary, leading cases, up to ten devices at risk, traffic volume and a PDF snapshot of the selected analysis.
+Home | Analysis summary, leading cases, up to ten devices at risk, traffic volume and a PDF snapshot with a first check scoped to that analysis.
 Network | Choice of offline or real-time mode, PCAP upload with progress, interface selection and status messages for real-time sessions, and the browser of stored analyses with renaming.
 Alerts | Packets-per-hour chart, alert-mix chart (share of alerts, not risk) and a filterable alert table with access to the original eve.json record.
-Cases | Case list with risk band, score, title, correlation rule, hosts and time span; the detail view shows the timeline of alert groups, the risk factor breakdown and the linked raw alerts.
+Cases | Case list with risk band, score, title, correlation rule, hosts and time span. Case detail gives a first check with a link to raw alerts, the alert-group timeline and the risk factor breakdown.
 Devices | Device inventory with MAC address, vendor, host name, services, device type and risk, with device attribution.
-AI | Case explanation, intent prompts, cited evidence, verifier result and Overall Summary for the selected analysis.
+AI | Read-only first check for the case or Overall Summary, intent prompts, verifier result and expandable model explanation with cited evidence.
 Settings | White or black theme; for the administrator, account management, API keys and the NetSeer configuration.
 @endtable
 @figure ../docs/screenshots/01-login.png | Figure 4.2: Login Page | 5.8

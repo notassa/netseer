@@ -33,6 +33,10 @@
   <p style="margin-bottom:0"><a class="btn primary" href="/ai?case={{ inc.id }}">Explain with AI</a></p>
 </div>
 
+{% set panel_case = inc %}
+{% set panel_raw_href = '#raw-alerts' %}
+{% include "_first_check.html" %}
+
 <h2 id="timeline">Timeline</h2>
 <div class="card">
   <div class="row-actions" style="margin-bottom:.6rem">

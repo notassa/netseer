@@ -8,7 +8,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from markupsafe import Markup, escape
 
-from netseer.ai import explain, prompt_maker
+from netseer.ai import explain, guidance, prompt_maker
 from netseer.ai.prompt_maker import INTENTS
 from netseer.ai.schemas import ExplainOutput
 from netseer.ai.verifier import SENTENCE, verify
@@ -83,6 +83,7 @@ def _recheck_ssdp(stored: dict, verification: dict) -> None:
 @router.get("/ai")
 def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     """Explanation of one case, or the selected analysis's Overall Summary, for one Prompt Maker intent."""
+    conn.execute("BEGIN")        # one snapshot for the page's reads during a live rebuild
     ctx = layout_context(request, conn, "ai")
     selected = ctx["selected"]
     params = request.query_params
@@ -148,11 +149,12 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
                       "verification": verification, "flags": verification["flags"],
                       "outdated": state.get("interpretation") != row["id"]}
 
+    summary_cases_rows = prompt_maker.summary_cases(conn, summary_analysis["id"]) if summary_analysis is not None else []
+    summary_case = summary_cases_rows[0] if summary_cases_rows else None
+
     sampled_cases = []
     if summary_analysis is not None and result and not result["outdated"]:
-        sampled_cases = conn.execute(
-            "SELECT id, title, band, score FROM cases WHERE analysis_id = ? AND band != 'Note' "
-            "ORDER BY score DESC, first_seen, id LIMIT ?", (summary_analysis["id"], prompt_maker.MAX_CASES)).fetchall()
+        sampled_cases = summary_cases_rows
 
     history = conn.execute(
         "SELECT p.id, p.intent, p.model, p.created_at, p.latency_s, p.verification_json, "
@@ -182,6 +184,8 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         "sections": SECTIONS, "marked": marked, "check_names": CHECK_NAMES,
         "prompt_text": prompt_text, "summary_analysis": summary_analysis, "summary_available": summary_available,
         "sampled_cases": sampled_cases, "history_is_selected": selected is not None and selected["id"] == analysis_id,
+        "summary_case": summary_case, "first_check": guidance.case_alert_check(),
+        "evidence_limit": guidance.EVIDENCE_LIMIT, "alerts_review": guidance.ALERTS_REVIEW,
     })
 
 

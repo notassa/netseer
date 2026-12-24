@@ -1,0 +1,10 @@
+<div class="card">
+  <h2>First check</h2>
+  {% if panel_case %}
+  <p><a href="{{ panel_raw_href }}">Review linked raw alerts</a> for {{ panel_case.title }}. {{ first_check.expected_finding }}</p>
+  <p>If the activity is unfamiliar or recurs, share the case, time range and linked alerts with IT.</p>
+  {% else %}
+  <p>{{ alerts_review }} Share unfamiliar or recurring activity with IT, including alert IDs and times.</p>
+  {% endif %}
+  <p class="muted" style="margin-bottom:0">{{ evidence_limit }}</p>
+</div>

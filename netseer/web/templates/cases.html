@@ -30,7 +30,7 @@
     <td>{{ i.id }}</td>
     <td data-sort="{{ i.band_rank }}">{{ band_chip(i.band) }}</td>
     <td data-sort="{{ '%.3f' | format(i.score or 0) }}">{{ '%.2f' | format(i.score or 0) }}</td>
-    <td><a href="/cases/{{ i.id }}">{{ i.title }}</a></td>
+    <td><a href="/cases/{{ i.id }}">{{ i.title }}</a>{% if i.title == ssdp_title %}<br><span class="muted">{{ evidence_limit }}</span>{% endif %}</td>
     <td>{{ i.rule | replace(',', ', ') }}</td>
     <td>{{ i.src_ips[:3] | join(', ') }}{% if i.src_ips | length > 3 %} +{{ i.src_ips | length - 3 }}{% endif %}
         → {{ i.dest_ips[:3] | join(', ') }}{% if i.dest_ips | length > 3 %} +{{ i.dest_ips | length - 3 }}{% endif %}</td>
