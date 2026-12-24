@@ -316,7 +316,9 @@ The report-first revision maps current cycle evidence to Chapter 4, reserves Cha
 
 **E1 development preflight.** One local selection reply for pinned RUSSEL case 1 passed the guidance checks and selected the deterministic control's case-alert review. The initially unloaded model took 16.02 s for the selection request. Chapter 5 keeps the held-out cells blank pending independent episode review, a frozen split and agreed stage limits.
 
-**E1 readiness.** The archived replay reproduced the combined-method guidance request and candidate evidence. Use the archived EVE with its replay database for RF-1 and document the current Suricata log digest mismatch. The guidance comparison still needs a development rehearsal with branch content present in the model input. See `report/REVISION-NOTES.md` for the review gates.
+**E1 readiness and development pilot.** The archived replay reproduced the combined-method guidance request and candidate evidence. Use the archived EVE with its replay database for RF-1 and document the current Suricata log digest mismatch. The two-case pilot sent the admitted evidence content to the local model. Both full-bundle selections passed and both base-only replies used the deterministic fallback. Displayed first checks matched within each case. See `report/REVISION-NOTES.md` for the blind review and held-out scoring gates.
+
+**Live coverage.** Separate isolated TCP/HTTP and UDP/DNS EVE replays each exercised incremental alert ingestion and case creation. Chapter 5 records the replay from EVE onward. The shared first check works from live case alerts. The richer guidance candidate remains offline-only pending live capture-run provenance checks. Measure physical mirror-to-dashboard visibility separately.
 
 **Correlation provenance.** Case detail shows which groups contributed to each qualifying R1–R4 run, with its scope, reason and time range. On the pinned RUSSEL replay, A2 recorded 26 qualifying runs across 14 linked cases and matched P1's group rows, case membership, titles, factors and scores. See `report/REVISION-NOTES.md` for the replay and the separate synthetic time-window check.
 

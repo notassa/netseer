@@ -8,5 +8,7 @@ iii. Evaluate grouping, labels, evidence, guidance, comprehension and cost. | Th
 @endtable
 @h2 6.2 Limitations
 The pinned webserver rotation supports descriptive replay and scoped engineering checks. Both independent episode worksheets were empty at the E1 preflight. Grouping and scan-label accuracy, evidence and action quality, and user comprehension remain unevaluated under RF-1. The local guidance preflight establishes that one provider reply satisfied the selection contract and selected the deterministic control's review step.
+The two-case development pilot yielded the same displayed first step for the deterministic, base-evidence and full-evidence variants. The current deployment retains the shared case-alert first check.
 @h2 6.3 Future Work
 Independently adjudicate episode associations and reference labels, then freeze the disjoint split and agree stage limits before the held-out comparison. Review guidance against independent case-intent judgments. A participant study requires separate approval and recruitment.
+Measure physical mirror-to-dashboard visibility with authorized mixed traffic. For richer live guidance, qualify observations on a bounded, committed snapshot from one capture run and retain the shared case-alert check when provenance or freshness is uncertain.

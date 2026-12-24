@@ -181,6 +181,16 @@ The current offline exporter reproduced the combined-method guidance request and
 
 Start with the private `b0/clock-review/REVIEWER.md` and its episode worksheet. The eligibility decision comes before held-out execution. If eligible independent episodes remain unavailable, retain the descriptive ACP replay and report any separately reviewed development guidance as such. The architecture proposals in `docs/UPDATE.md` require a separate decision and are outside E1.
 
+### E1 · Development guidance pilot and live coverage
+
+The development pilot pairs the pinned RUSSEL TCP case with the separate SSDP discovery capture. Use the same intent, local model, response schema, generation settings and context ceiling for the base and evidence-bearing calls. The base request has mandatory facts and the case-alert check. The full request also has admitted operational observations and retrieved references, with the linked check available when an observation is admitted. A deterministic result on the full bundle is the control. The comparison measures the combined change in available evidence and steps. Independent review of the shuffled output cards is needed to judge first-action quality.
+
+The verifier accepted both full-bundle selections from local `llama3.2:3b`. The RUSSEL request included five observations and six reference passages. The SSDP request included one observation and zero reference passages. Both base-only replies selected an unavailable step and fell back. All three displayed checks and escalation instructions matched within each case. The four calls took 27.63–89.49 s while other verification work ran. This range describes the pilot and provides no stage limit or p95 estimate. Keep the deterministic first check as the default. The private run folder `/tmp/netseer-scratch/report-first/e1/pilot.3hg4VT/` contains the source evidence, six shuffled cards, a blank scoring sheet, and a separate variant key.
+
+For the live check, feed recorded TCP/HTTP and UDP/DNS EVE into the normal live tailer in separate isolated sessions. Each first tick consumed a flow and application record without creating a case. Each second tick consumed one alert, retained its raw record and created a case in that session. Each repeat tick consumed zero records. The shared case-alert check is available for live cases. The richer K1/G1 exporter refused both live cases under its offline-only provenance rule. The check starts at EVE and leaves link-to-dashboard timing open for the physical mirror test.
+
+For live feature parity, keep the shared first check as the default. Before enabling richer live guidance, qualify observations against a bounded snapshot of committed records from the same capture run. Check the analysis, case membership, flow and transaction anchors, and cutoff at generation and display. On rotation, restart or an evidence change, reject stale or unverified observations and fall back to the case-alert check. Check two sessions, delayed records and partial writes on isolated data first. Then use ordinary authorized traffic on the mirror port to verify packet counts, a known safe alert path, and time to dashboard visibility.
+
 ### Pre-expert walkthrough
 
 
