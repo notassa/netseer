@@ -66,8 +66,20 @@ def test_case_detail_and_missing_case(scored):
     assert page.status_code == 200
     for text in ("Why this band", "Activity volume", "60 alerts", "attempted-recon", "Explain with AI",
                  "Attack → Victim", SERVER, "Server/NAS", "outside the LAN",                    # the attacker is outside
-                 "R2: one source matched the same signature across multiple destinations"):
+                 "R2: one source matched the same signature across multiple destinations",
+                 "How alert groups were linked", "Group ID",
+                 "One source showed the same signature across the recorded destinations."):
         assert text in page.text
+    # Legacy evidence without provenance renders a clear legacy state, no GET-triggered rebuild.
+    conn.execute(
+        "UPDATE cases SET evidence_json = ? WHERE id = ?",
+        (json.dumps({k: v for k, v in json.loads(
+            conn.execute("SELECT evidence_json FROM cases WHERE id = ?", (inc,)).fetchone()[0]).items()
+            if k not in ("link_version", "links", "link_window_min")}), inc))
+    legacy = client.get(f"/cases/{inc}")
+    assert legacy.status_code == 200
+    assert "How alert groups were linked" not in legacy.text
+    assert "become available after reprocessing" in legacy.text
     assert client.get("/cases/9999").status_code == 404
 
 

@@ -93,6 +93,12 @@ class _UnionFind:
 KILL_CHAIN = {t: i for i, t in enumerate(MITRE_TACTICS)}
 TITLE_ORDER = ("R4", "R3", "R2", "R1")
 RECON = {"attempted-recon", "network-scan", "successful-recon-limited", "successful-recon-largescale"}
+LINK_REASONS = {
+    "R1": "Two or more signatures between the same source and destination.",
+    "R2": "One source showed the same signature across the recorded destinations.",
+    "R3": "The recorded sources showed the same signature on one destination.",
+    "R4": "Alert groups on the same internal host showed tactics in forward ATT&CK order.",
+}
 
 SSDP_DISCOVERY_TITLE = "SSDP discovery requests observed"
 _SSDP_SID = 2019102
@@ -123,14 +129,39 @@ def _windows(members: list[int], groups: list[Group], window: timedelta) -> list
     return runs
 
 
-def correlate(groups: list[Group], window_min: float, internal: Callable[[str | None], bool]) -> list[tuple[list[int], list[str]]]:
+def _link_record(rule: str, key: tuple | str, run: list[int], groups: list[Group]) -> dict:
+    """One rule-run record for a fired link; member indexes resolve to alert_group ids in run_contextor."""
+    first = min(groups[i].t0 for i in run)
+    last = max(groups[i].t1 for i in run)
+    if rule == "R1":
+        src, dest, _recon = key
+        scope = {"source": src, "destination": dest}
+    elif rule == "R2":
+        src, sid = key
+        scope = {"source": src, "sid": sid,
+                 "destinations": len({groups[i].dest_ip for i in run if groups[i].dest_ip}),
+                 "destination_missing": any(groups[i].dest_ip is None for i in run)}
+    elif rule == "R3":
+        dest, sid = key
+        scope = {"destination": dest, "sid": sid,
+                 "sources": len({groups[i].src_ip for i in run if groups[i].src_ip}),
+                 "source_missing": any(groups[i].src_ip is None for i in run)}
+    else:  # R4
+        scope = {"host": key}
+    return {"rule": rule, "reason": LINK_REASONS[rule], "members": run,
+            "first_seen": first.isoformat(), "last_seen": last.isoformat(), "scope": scope}
+
+
+def correlate(groups: list[Group], window_min: float, internal: Callable[[str | None], bool]) -> list[tuple[list[int], list[str], list[dict]]]:
     """Link groups with R1–R4 inside the correlation window.
 
-    Returns (group indexes, rules) per case; rules are strongest first, ["single"] if none fired.
+    Returns one (group indexes, rules, link records) per case; rules are strongest first (["single"] if none
+    fired) and each case's link records keep deterministic R1,R2,R3,R4 run order.
     """
     window = timedelta(minutes=window_min)
     uf = _UnionFind(len(groups))
     fired: dict[int, set[str]] = defaultdict(set)
+    records: list[dict] = []
 
     def link(members: list[int], rule: str) -> None:
         for i in members:
@@ -145,9 +176,8 @@ def correlate(groups: list[Group], window_min: float, internal: Callable[[str | 
         by_src[(g.src_ip, g.sid)].append(i)
         by_dest[(g.dest_ip, g.sid)].append(i)
         if g.tactics and not recon:
-            for host in {g.src_ip, g.dest_ip}:
-                if internal(host):
-                    by_host[host].append(i)
+            for host in sorted(h for h in {g.src_ip, g.dest_ip} if internal(h)):
+                by_host[host].append(i)
 
     checks = [
         ("R1", by_pair, lambda run: len({groups[i].sid for i in run}) >= 2),
@@ -156,18 +186,22 @@ def correlate(groups: list[Group], window_min: float, internal: Callable[[str | 
         ("R4", by_host, lambda run: _forward_step(run, groups)),
     ]
     for rule, buckets, fires in checks:
-        for members in buckets.values():
+        for key, members in buckets.items():
             for run in _windows(members, groups, window):
                 if len(run) > 1 and fires(run):
                     link(run, rule)
+                    records.append(_link_record(rule, key, run, groups))
 
     cases: dict[int, list[int]] = defaultdict(list)
     for i in range(len(groups)):
         cases[uf.find(i)].append(i)
+    by_root: dict[int, list[dict]] = defaultdict(list)
+    for rec in records:
+        by_root[uf.find(rec["members"][0])].append(rec)
     out = []
-    for members in cases.values():
+    for root, members in cases.items():
         rules = set().union(*(fired[i] for i in members)) or {"single"}
-        out.append((members, sorted(rules, key=lambda r: -L3_RULE[r])))
+        out.append((members, sorted(rules, key=lambda r: -L3_RULE[r]), by_root.get(root, [])))
     return out
 
 
@@ -211,7 +245,8 @@ def _title(rule: str, members: list[Group], internal: Callable[[str | None], boo
     return f"{top}: {srcs[0]} → {dests[0]}" if len(srcs) == len(dests) == 1 else f"{top}: {len(srcs)} → {len(dests)} hosts"
 
 
-def _evidence(rules: list[str], members: list[Group], internal: Callable[[str | None], bool]) -> dict:
+def _evidence(rules: list[str], members: list[Group], internal: Callable[[str | None], bool],
+              links: list[dict], link_window_min: float) -> dict:
     """ACP 5 case context, read by the Cases page and (in C3) the evidence package."""
     sigs: Counter = Counter()
     classtypes: Counter = Counter()
@@ -229,7 +264,7 @@ def _evidence(rules: list[str], members: list[Group], internal: Callable[[str | 
         tactics += [t for t in g.tactics if t not in tactics]
         techniques |= g.techniques
     hosts = sorted({h for g in members for h in (g.src_ip, g.dest_ip) if internal(h)})
-    return {
+    evidence = {
         "rules": rules,
         "groups": len(members),
         "signatures": [{"sid": s, "signature": name, "alerts": n} for (s, name), n in sigs.most_common(10)],
@@ -240,6 +275,21 @@ def _evidence(rules: list[str], members: list[Group], internal: Callable[[str | 
         "dest_ports": [p for p, _ in ports.most_common(10)],
         "internal_hosts": hosts,
     }
+    evidence["link_version"] = 1
+    evidence["links"] = links
+    evidence["link_window_min"] = link_window_min
+    return evidence
+
+
+def _case_links(links: list[dict], groups: list[Group]) -> list[dict]:
+    """Resolve one case's link records to alert_group ids, keeping run order."""
+    resolved = []
+    for rec in links:
+        resolved.append({"rule": rec["rule"], "reason": rec["reason"],
+                         "group_ids": [groups[i].id for i in rec["members"]],
+                         "first_seen": rec["first_seen"], "last_seen": rec["last_seen"],
+                         "scope": rec["scope"]})
+    return resolved
 
 
 def run_contextor(conn: sqlite3.Connection, analysis_id: int) -> tuple[int, int]:
@@ -250,7 +300,8 @@ def run_contextor(conn: sqlite3.Connection, analysis_id: int) -> tuple[int, int]
         "SELECT id, ts, src_ip, dest_ip, sid, proto, dest_port, signature, classtype, priority, mitre_tactic, "
         "mitre_technique, direction FROM alerts WHERE analysis_id = ? ORDER BY ts, id", (analysis_id,))
     groups = aggregate(alerts, float(get_setting(conn, "aggregation_gap_s")))
-    cases = correlate(groups, float(get_setting(conn, "correlation_window_min")), internal)
+    window_min = float(get_setting(conn, "correlation_window_min"))
+    cases = correlate(groups, window_min, internal)
 
     # A case keeps its id (and so its saved explanations) while its first alert stays the same: live sessions
     # rebuild ACP every interval, and a window change re-runs it.
@@ -269,14 +320,15 @@ def run_contextor(conn: sqlite3.Connection, analysis_id: int) -> tuple[int, int]
                  g.first_seen, g.last_seen, len(g.alert_ids), g.max_priority, g.alert_ids[0],
                  json.dumps(g.alert_ids))).lastrowid
         kept = []
-        for indexes, rules in cases:
+        for indexes, rules, case_links in cases:
             members = [groups[i] for i in indexes]
             values = (_title(next((r for r in TITLE_ORDER if r in rules), rules[0]), members, internal),
                       ",".join(rules),
                       json.dumps(sorted({g.src_ip for g in members if g.src_ip})),
                       json.dumps(sorted({g.dest_ip for g in members if g.dest_ip})),
                       min(g.first_seen for g in members), max(g.last_seen for g in members),
-                      sum(len(g.alert_ids) for g in members), json.dumps(_evidence(rules, members, internal)))
+                      sum(len(g.alert_ids) for g in members),
+                      json.dumps(_evidence(rules, members, internal, _case_links(case_links, groups), window_min)))
             case_id = old.pop(min(a for g in members for a in g.alert_ids), None)
             if case_id is None:
                 case_id = conn.execute(

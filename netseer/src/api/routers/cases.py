@@ -68,6 +68,7 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
 @router.get("/cases/{case_id}")
 def case_detail(case_id: int, request: Request, conn: sqlite3.Connection = Depends(get_db)):
     """One case: factor breakdown, alert groups with a timeline, and its raw alerts."""
+    conn.execute("BEGIN")  # Keep the case and its group IDs in one snapshot during a live rebuild.
     row = conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="No such case.")

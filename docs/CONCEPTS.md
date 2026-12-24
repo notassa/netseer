@@ -67,7 +67,7 @@ Enable the eve.json types `alert, anomaly, flow, dns, http, tls, dhcp, smb, ssh,
   - The title uses the widest rule that fired (R4 > R3 > R2 > R1). An R2 title reads "Alerts across N destination addresses", with N counting the known destination addresses in the case. Source signatures remain in the evidence. L3 keeps its existing weight and describes the shared signature match.
   - A single-group case for ET Open SID 2019102 on UDP destination port 1900 is titled "SSDP discovery requests observed". The detail shows source and destination and keeps the sensor signature in Alert groups and Raw alerts. The signature identifies a discovery pattern. Intent and service impact require further evidence.
 - Same SID for R2/R3: without it, unrelated signatures between busy hosts chained into one case (on UNSW-NB15 the two largest cases held 43% of the alerts). Forward order for R4: it gets the strongest L3 (9), so it must mean an actual progression.
-- Each case stores *which rule linked it*. Windows are tuned on UNSW-NB15.
+- Each case stores *which rules linked it*. Each qualifying rule run records the applicable scope, time range, quiet-gap setting, reason and exact alert-group IDs under a versioned case evidence record. The case detail identifies the groups for each run. A rule can apply to a subset of the case. For R2/R3 the detail reports the distinct known addresses and indicates missing endpoints. Older linked cases gain run details on reprocessing. Windows are tuned on UNSW-NB15.
 
 ### A5. Risk scoring (hybrid model): fills dump.md's "based on ?"
 

@@ -26,14 +26,14 @@ def conn(tmp_path):
     c.close()
 
 
-def add_alert(conn, minute: float, src: str, dest: str, sid: int = 1000, *, dest_port: int = 22, priority: int = 2,
+def add_alert(conn, minute: float, src: str | None, dest: str | None, sid: int = 1000, *, dest_port: int = 22, priority: int = 2,
               classtype: str = "attempted-recon", severity: str | None = None, tactic: str | None = None,
-              signature: str | None = None, src_port: int = 40000, proto: str = "TCP") -> None:
+              signature: str | None = None, src_port: int = 40000, proto: str = "TCP", analysis_id: int = 1) -> None:
     """Insert one alert `minute` minutes after T0."""
     conn.execute(
         "INSERT INTO alerts(analysis_id, ts, src_ip, src_port, dest_ip, dest_port, proto, sid, signature, classtype, "
-        "priority, sig_severity, mitre_tactic, direction, raw_json) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}')",
-        ((T0 + timedelta(minutes=minute)).isoformat(), src, src_port, dest, dest_port, proto, sid,
+        "priority, sig_severity, mitre_tactic, direction, raw_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}')",
+        (analysis_id, (T0 + timedelta(minutes=minute)).isoformat(), src, src_port, dest, dest_port, proto, sid,
          signature or f"Signature {sid}", classtype, priority, severity, tactic, direction(src, dest, NETS)))
 
 
@@ -143,6 +143,61 @@ def test_several_rules_recorded_strongest_first(conn):
     assert rows[0]["n_alerts"] == 6
     groups = conn.execute("SELECT COUNT(*) FROM case_groups").fetchone()[0]
     assert groups == 6
+    ev = json.loads(rows[0]["evidence_json"])
+    assert ev["link_version"] == 1
+    assert [l["rule"] for l in ev["links"]] == ["R1", "R2", "R4"]
+    r1, r2, r4 = ev["links"]
+    gids = {(r["dest_ip"], r["sid"]): r["id"] for r in conn.execute("SELECT id, dest_ip, sid FROM alert_groups")}
+    assert r2["scope"] == {"source": "203.0.113.9", "sid": 7, "destinations": 5, "destination_missing": False}
+    assert r2["group_ids"] == [gids[(f"10.0.0.{10 + i}", 7)] for i in range(5)]
+    assert r2["first_seen"] == T0.isoformat()
+    assert r2["last_seen"] == (T0 + timedelta(minutes=4)).isoformat()
+    assert r1["scope"] == {"source": "203.0.113.9", "destination": "10.0.0.10"}
+    assert r1["group_ids"] == [gids[("10.0.0.10", 7)], gids[("10.0.0.10", 8)]]
+    assert r1["first_seen"] == T0.isoformat()
+    assert r1["last_seen"] == (T0 + timedelta(minutes=6)).isoformat()
+    assert r4["scope"] == {"host": "10.0.0.10"}
+    assert r4["group_ids"] == r1["group_ids"]
+
+
+def test_r2_records_unknown_destination(conn):
+    for i in range(4):
+        add_alert(conn, i, "203.0.113.9", f"10.0.0.{10 + i}", sid=7, classtype="policy-violation")
+    add_alert(conn, 4, "203.0.113.9", None, sid=7, classtype="policy-violation")
+    run_contextor(conn, 1)
+    row = cases(conn)[0]
+    assert row["rule"] == "R2"
+    (link,) = json.loads(row["evidence_json"])["links"]
+    assert link["scope"]["destinations"] == 4
+    assert link["scope"]["destination_missing"] is True
+
+
+def test_link_provenance_survives_rebuild_and_is_scoped(conn):
+    for i in range(5):
+        add_alert(conn, i, "203.0.113.9", f"10.0.0.{10 + i}", sid=7, classtype="policy-violation")
+    run_contextor(conn, 1)
+    first = conn.execute("SELECT id, evidence_json FROM cases WHERE rule = 'R2'").fetchone()
+    first_id, first_link = first["id"], json.loads(first["evidence_json"])["links"][0]
+    members = {r["group_id"] for r in conn.execute("SELECT group_id FROM case_groups WHERE case_id = ?", (first_id,))}
+    assert set(first_link["group_ids"]) == members
+    assert members <= {r["id"] for r in conn.execute("SELECT id FROM alert_groups WHERE analysis_id = 1")}
+
+    run_contextor(conn, 1)                      # a rebuild keeps the case id; links stay scoped to the analysis
+    second = conn.execute("SELECT id, evidence_json FROM cases WHERE rule = 'R2'").fetchone()
+    assert second["id"] == first_id
+    second_link = json.loads(second["evidence_json"])["links"][0]
+    assert set(second_link["group_ids"]) == {r["group_id"] for r in
+                                             conn.execute("SELECT group_id FROM case_groups WHERE case_id = ?", (first_id,))}
+    assert set(second_link["group_ids"]) <= {r["id"] for r in conn.execute("SELECT id FROM alert_groups WHERE analysis_id = 1")}
+
+    # A second analysis scopes its own groups and links.
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'b', 'offline', 'done', 'x')")
+    for i in range(5):
+        add_alert(conn, i, "203.0.113.9", f"10.0.0.{10 + i}", sid=7, classtype="policy-violation", analysis_id=2)
+    run_contextor(conn, 2)
+    a2_link = json.loads(conn.execute(
+        "SELECT evidence_json FROM cases WHERE analysis_id = 2 AND rule = 'R2'").fetchone()["evidence_json"])["links"][0]
+    assert set(a2_link["group_ids"]) <= {r["id"] for r in conn.execute("SELECT id FROM alert_groups WHERE analysis_id = 2")}
 
 
 def test_reduction_counted(conn):

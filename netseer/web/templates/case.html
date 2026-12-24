@@ -82,12 +82,36 @@
 </div>
 
 <h2 id="alert-groups">Alert groups</h2>
+{% if evidence.link_version is defined and evidence.links %}
+<div class="card" style="margin-bottom:.6rem">
+  <details>
+    <summary><strong>How alert groups were linked</strong></summary>
+    <p class="muted" style="margin-bottom:.4rem">A rule applies only to the groups listed for its run. Matching does not prove intent or outcome.{% if evidence.link_window_min is not none %} Quiet gap: {{ '%g' | format(evidence.link_window_min) }} min.{% endif %}</p>
+    {% for link in evidence.links %}
+    <p class="field-hint" style="margin:.4rem 0">
+      <strong>{{ link.rule }}</strong> — {{ link.reason }}<br>
+      {% if link.scope.source is defined %}Source: {{ unk(link.scope.source) }}<br>{% endif %}
+      {% if link.scope.destination is defined %}Destination: {{ unk(link.scope.destination) }}<br>{% endif %}
+      {% if link.rule in ('R2', 'R3') %}Signature ID: {{ unk(link.scope.sid) }}<br>{% endif %}
+      {% if link.scope.host is defined %}Internal host: {{ unk(link.scope.host) }}<br>{% endif %}
+      {% if link.rule == 'R2' %}Known destinations: {{ link.scope.destinations }}{% if link.scope.destination_missing %} · some unknown{% endif %}<br>{% endif %}
+      {% if link.rule == 'R3' %}Known sources: {{ link.scope.sources }}{% if link.scope.source_missing %} · some unknown{% endif %}<br>{% endif %}
+      Clock: {{ link.first_seen[:19] | replace('T', ' ') }} to {{ link.last_seen[:19] | replace('T', ' ') }} UTC<br>
+      Groups: {% for gid in link.group_ids %}<a href="#group-{{ gid }}"><code>{{ gid }}</code></a>{{ ', ' if not loop.last }}{% endfor %}
+    </p>
+    {% endfor %}
+  </details>
+</div>
+{% elif inc.rule and inc.rule != 'single' and evidence.link_version is not defined %}
+<p class="muted">These groups were linked by {{ inc.rule | replace(',', ', ') }}. Link details become available after reprocessing.</p>
+{% endif %}
 <div class="table-wrap" tabindex="0" role="region" aria-label="Alert groups table">
 <table class="data">
-  <thead><tr><th>First seen (UTC)</th><th>Last seen</th><th>Source</th><th>Destination</th><th>Signature</th><th>Class</th><th>Priority</th><th>Alerts</th></tr></thead>
+  <thead><tr><th>Group ID</th><th>First seen (UTC)</th><th>Last seen</th><th>Source</th><th>Destination</th><th>Signature</th><th>Class</th><th>Priority</th><th>Alerts</th></tr></thead>
   <tbody>
   {% for g in groups %}
-  <tr>
+  <tr id="group-{{ g.id }}">
+    <td><code>{{ g.id }}</code></td>
     <td>{{ g.first_seen[:19] | replace('T', ' ') }}</td>
     <td>{{ g.last_seen[:19] | replace('T', ' ') }}</td>
     <td>{{ unk(g.src_ip) }}</td>
