@@ -300,6 +300,8 @@ The report-first revision maps current cycle evidence to Chapter 4, reserves Cha
 
 **AIT replay baseline.** `RUSSEL` (analysis 15) matches one webserver capture rotation from AIT V2.1 `russellmitchell`. The B0 snapshot has 973,273 EVE alerts, 973,274 stored alerts, 26,086 groups and 673 cases. It awaits device attribution. The 53,172 matching flow anchors agree exactly on UTC start times with the publisher's webserver EVE. This supports same-sensor alignment. Independent episode labels and a frozen holdout are pending. See `report/REVISION-NOTES.md` for the separate A1 inventory and baseline limits.
 
+**Controlled ACP comparison.** P0 and P1 ran on separate copies of the same pinned EVE ingestion. Alert rows, group and case memberships, factors and scores matched. Three case titles changed. The archive's publisher labels resolve to source logs on other hosts. Cross-host clock bounds, adjudicated episode labels, the held-out split and model resource limits remain open. See `report/REVISION-NOTES.md` for stage measurements and the review procedure.
+
 **Owner-reported SSDP case.** A capture trace found local discovery requests that triggered an ET Open signature. The case now uses an observation title and source/destination wording, with the original signature visible in the alert evidence. The verifier flags unsupported attack claims and disruptive advice that match its SSDP checks, including in the saved explanation. Verification ran on a database copy for this development regression. See `report/REVISION-NOTES.md`.
 
 **Cycles (Table 4.12):**
