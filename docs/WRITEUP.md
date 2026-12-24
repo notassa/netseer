@@ -320,6 +320,8 @@ The report-first revision maps current cycle evidence to Chapter 4, reserves Cha
 
 **Live coverage.** Separate isolated TCP/HTTP and UDP/DNS EVE replays each exercised incremental alert ingestion and case creation. Chapter 5 records the replay from EVE onward. The shared first check works from live case alerts. The richer guidance candidate remains offline-only pending live capture-run provenance checks. Measure physical mirror-to-dashboard visibility separately.
 
+**Physical capture.** Historical analysis 14 recorded TCP, UDP, ICMP and IPv6 ICMP flows. A fresh run on analysis 16 processed traffic from the mirror and produced a case. A poller observed one alert in a committed case 15.0 seconds after first seeing its EVE record. Chromium on a cleaned copy displayed the new case and raw alert. Capture-to-browser latency remains unmeasured.
+
 **Correlation provenance.** Case detail shows which groups contributed to each qualifying R1–R4 run, with its scope, reason and time range. On the pinned RUSSEL replay, A2 recorded 26 qualifying runs across 14 linked cases and matched P1's group rows, case membership, titles, factors and scores. See `report/REVISION-NOTES.md` for the replay and the separate synthetic time-window check.
 
 **Owner-reported SSDP case.** A capture trace found local discovery requests that triggered an ET Open signature. The case now uses an observation title and source/destination wording, with the original signature visible in the alert evidence. The verifier flags unsupported attack claims and disruptive advice that match its SSDP checks, including in the saved explanation. Verification ran on a database copy for this development regression. See `report/REVISION-NOTES.md`.
