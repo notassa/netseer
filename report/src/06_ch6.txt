@@ -2,11 +2,11 @@
 @h2 6.1 Assessment of the Objectives
 @table Table 6.1: Conclusions by Objective | 45,27,28
 Objective | Evidence from Chapter 5 | Conclusion
-i. Investigate alert interpretation difficulties, grouping errors and evidence requirements.
-ii. Develop traceable ACP, separate retrieval and checked guidance.
-iii. Evaluate grouping, labels, evidence, guidance, comprehension and cost.
+i. Investigate alert interpretation difficulties, grouping errors and evidence requirements. | P0 and P1 matched on case membership and scores in the pinned replay. Three case titles changed (Section 5.1). | The comparison documents a case-title wording issue. Accuracy against independent labels remains unknown.
+ii. Develop traceable ACP, separate retrieval and checked guidance. | The pinned case check retained 19 mandatory facts and included five flow observations. The offline guidance and dashboard checks traced evidence to its case (Section 5.3). | The engineering checks demonstrated evidence traceability on the tested cases. Held-out evaluation remains pending.
+iii. Evaluate grouping, labels, evidence, guidance, comprehension and cost. | The descriptive replay covered the pinned rotation. One local model reply passed the guidance schema, context and step checks (Sections 5.1–5.4). | Held-out grouping, relevance, action quality and user comprehension remain unscored pending independent review.
 @endtable
 @h2 6.2 Limitations
-Record capture coverage, label disagreements, reviewer independence, model availability and participant coverage. State which outcomes apply only to the replay scenario or synthetic fixtures.
+The pinned webserver rotation supports descriptive replay and scoped engineering checks. Both independent episode worksheets were empty at the E1 preflight. Grouping and scan-label accuracy, evidence and action quality, and user comprehension remain unevaluated under RF-1. The local guidance preflight establishes that one provider reply satisfied the selection contract and selected the deterministic control's review step.
 @h2 6.3 Future Work
-Carry forward unresolved error categories and untested variants after the held-out comparison.
+Independently adjudicate episode associations and reference labels, then freeze the disjoint split and agree stage limits before the held-out comparison. Review guidance against independent case-intent judgments. A participant study requires separate approval and recruitment.

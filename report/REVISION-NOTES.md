@@ -158,6 +158,14 @@ Case Detail and AI show the current case's read-only alert check before model ou
 
 On an isolated copy, Chromium checked the disputed SSDP case in the list, Case Detail, AI, and Overall Summary. The raw alert drawer showed the original signature and saved AI history still exposed its flagged claims. With the page header set to a different analysis, the summary still led to the case's analysis. The offline and stopped-live PDFs reopened as one A4 page and identified the same case and evidence limit. A simulated live timer paused while the raw alert drawer and model details were open and resumed after close. Hardware live capture and independent evaluation are separate checks.
 
+### E1 · Development preflight (2026-12-24)
+
+Both private episode-adjudication sheets contained headers only. RF-1 still needs independently reviewed episode associations and labels, a disjoint split, and agreed stage limits. Chapter 5 records this preflight separately from its blank held-out result cells. Chapter 6 records the implications for the evaluation objective.
+
+The pinned RUSSEL case 1 combined-method export reproduced the archived G1 request and its canned linked-observation result. The preflight sent the selection schema, allowed steps, context ID and five observation IDs and types to local Ollama. On one initially unloaded `llama3.2:3b` request, the provider returned a valid selection in 16.02 s (215 prompt tokens, 66 reply tokens). It chose `review_case_alerts` with no observation ID. The accepted result cited `E1` and showed the same first check as the deterministic control, with no fallback used. The provider saw no observation content or knowledge passages. The run checks schema and selection compatibility. It supplies no independent first-action judgment or evidence ablation.
+
+The request, model digest, token counts, reply, deterministic control and checked result are archived under `/tmp/netseer-scratch/report-first/e1/preflight.AOFJoM/`. The pinned B0 full-explanation latency uses a separate workload.
+
 ### Pre-expert walkthrough
 
 
