@@ -1,7 +1,47 @@
 # FYP2 Report — Revision Notes
 
-Output: `report/FYP2-Report-revised.docx` and `report/FYP2-Report-revised.pdf` (87 pages).
+Output: `report/FYP2-Report-revised.docx` and `report/FYP2-Report-revised.pdf`.
 The original `FYP2-Report.pdf` is unchanged.
+
+## Revision 3 · Report-first baseline and protocol RF-1 (2026-12-24)
+
+Report source is `report/src/`. The implementation baseline is `c2f248b`; the plan's `1ff0573` is eight commits earlier. At intake, `docs/UPDATE.md`, `dump.md` and `netseer/web/templates/ai.html` had local edits. The report-first plan and `report/references/` were untracked. The working-tree UPDATE is a broader RAG revamp proposal. The committed UPDATE records the earlier supervisor-scope list. Use that list as project context and `docs/CONCEPTS.md` A1–A17 as the implementation spec. Approval of changes to those requirements needs its own record. Neither `chapter2and3.pdf` nor `reportfixes.pdf` was found in this checkout.
+
+The baseline used Python 3.12.3, SQLite 3.45.1 with FTS5 and Suricata 8.0.7. The measured 358-test baseline applies to the working tree, including the existing AI template capitalisation change. Network health and I1 scoring references in Revision 2 below are historical. The current worked example uses `P(d)` of 0.216 and 0.494. Windows Word finalisation and missing screenshots remain open. Report results from separate runs retain their run context. RF-1 defines prospective methods. The AIT capture list, time alignment, scoring limits and independent labels still need to be frozen before tuning.
+
+### Requirements and acceptance register
+
+| Report | Decision and local evidence | Acceptance and metric | Status |
+|---|---|---|---|
+| §1.5 objectives i–iii | Small-office administrator tasks define the three objectives. §3.4 separates label investigation, engineering checks and evaluated outcomes. | Chapter 5 records evidence by run and Chapter 6 assesses each objective. | Protocol defined, results pending |
+| §3.3.1 FR1–4, FR19–20, NFR3 | Accounts, lockout, session security, theme and audit controls. See `src/api/routers/` and RAD step 2. | `test_auth.py` and settings regressions. Record independent hardening review separately. | Baseline tested, cutover review planned |
+| FR5–9, FR15–16, FR21, NFR2 | Capture and browse analyses offline/live. See `ingest.py`, `live.py`, `logger.py` and RAD steps 3, 11–12. Preserve the current dashboard and PDF. CSV, retention policy and cutover requirements have separate scope. | Upload/replay, page and PDF tests. A06 covers post-commit recovery. Time live visibility separately. | Baseline demonstrated, live recovery and cutover pending |
+| FR10–12, NFR5, §§4.4.2–4.4.6 | Case membership and R2 use `contextor.py`; factors and A5.6 use `scorer.py`. I1 is evidence. | A01–A05 and U01. Compare memberships, bands and scores for P0/P1. Track false merges and scan labels separately. | A5.6 tested, synthetic defect reproduced, wording pending |
+| FR13, FR17, §§4.4.7–4.5.2 | Exact/FTS5 retrieval, intent rubric and package in `rag.py`, `confidence.py` and `prompt_maker.py`. Planned EVE records add capture-scoped context. | K01–K03. Test branch cutoffs, provenance, duplicates, relevance at fixed k and sufficiency after truncation. | Baseline tested, operational branch pending |
+| FR14, FR18, NFR4, §§4.5.3–4.5.4 | `explain.py` and `verifier.py` provide current checks and cache. A9 governs opt-in. Reviewed action prerequisites and cited-subset validation are planned. | A07 and G01–G03. Reject swapped valid IDs and unsupported actions, preserve failure outcomes and assert no cloud call without opt-in. | Baseline tested, stricter checks and sanitisation pending |
+| NFR1, NFR6–7, §§3.4, 5.3–5.4 | Existing target host and prototype. User comprehension, resource limits and independent sufficiency judgements are prospective. | Fixed scenarios, paired outcomes, resource data and consent record. Keep Chapter 5 cells empty until measured. | Replay and participant evaluation pending |
+
+Fixture IDs refer to the report-first plan §6. Paths in the table name source basenames inside `netseer/`. The report and progress record distinguish code tests, synthetic reproduction, previous measurements and future evaluation.
+
+### Source-to-claim register
+
+| Report claim | Source location | Limit |
+|---|---|---|
+| §2.10, alert compression warrants an error analysis | [Landauer et al. (2022), abstract and evaluation](https://www.skopik.at/ait/2022_tops.pdf) | Learned aggregation in that study. NetSeer uses deterministic ACP. |
+| §2.10, distinguish attempts, outcomes and benign triggers | [Yang et al. (2024), abstract and pp. 1525–1542](https://www.usenix.org/conference/usenixsecurity24/presentation/yang-limin) | One enterprise SOC. Rates do not transfer to small offices. |
+| Table 2.12, structured SIEM log selection before retrieval | [Cadet et al. (2026), author manuscript abstract](https://arxiv.org/abs/2603.18196), [implementation overview](https://github.com/neu-nds2/llm-sec-incident-analysis) | Forensic QA over SIEM logs and vector retrieval. |
+| Table 2.12, event and knowledge branches | [Zhang et al. (2026), abstract and architecture](https://ietresearch.onlinelibrary.wiley.com/doi/10.1049/cit2.70138) | SOC benchmark and mixed retrieval. No small-office usability finding. |
+| Table 2.12, graph and vector retrieval | [Kurniawan et al. (2025), abstract and introduction](https://ceur-ws.org/Vol-4079/paper11.pdf) | Agent and graph architecture. No direct comparison to this case pipeline. |
+| Table 2.12, judge context sufficiency before generation | [Joren et al. (2025), abstract and §2](https://proceedings.iclr.cc/paper_files/paper/2025/file/33dffa2e3d2ab74a783d1a8c292f66d9-Paper-Conference.pdf) | QA benchmark. The 0–3 rubric is a NetSeer design. |
+| Table 2.12, judge passage relevance and attribution | [Sorodoc et al. (2025), abstract and pp. 17030–17049](https://aclanthology.org/2025.findings-acl.875/) | Human passage annotations inform the method. They provide no alert labels. |
+| §2.10, inspect group membership alongside reduction | [Van Heusden et al. (2024), metric discussion](https://link.springer.com/article/10.1007/s10791-024-09436-7), [Binette et al. (2024), preprint abstract](https://arxiv.org/abs/2404.05622) | Clustering and entity-resolution precedents. Neither provides the reference alert partition. |
+| §2.10, distinguish claim support, citation correctness and completeness | [Gao et al. (2023), abstract and pp. 6465–6488](https://aclanthology.org/2023.emnlp-main.398/), [Es et al. (2024), abstract](https://aclanthology.org/2024.eacl-demo.16/) | General RAG metrics inform human review here. They do not validate the deployed verifier. |
+| §2.10, structured first-line investigation | [Kersten et al. (2023), abstract and pp. 97–111](https://www.usenix.org/conference/soups2023/presentation/kersten) | SOC analyst experiment. Participant comprehension in NetSeer remains unmeasured. |
+| §3.4.1, select AIT captures and scope source labels | [AIT V2.1 record, dataset structure, labels and files](https://zenodo.org/records/19483937) | AIT labels identify original logs. Fresh EVE requires separate event matching. |
+
+### Synthetic defect trace
+
+Raw EVE for SID 700001 contained only the signature “Synthetic policy match”, with category “Potential Corporate Privacy Violation”. The logger preserved the records and mapped the category to `policy-violation`. For four destinations it produced four single cases. For five and six destinations it produced one R2 case each, titled “Sweep”. L3 was 5 with the reason “sweep/scan”. The same title appeared in the generated AI evidence without a model call. The first scan wording appeared in the contextor title. The scorer introduced separate scan wording. The owner's disputed capture remains open. The scratch script and log are in `/tmp/netseer-scratch/report-first/`.
 
 ## Revision 2: hybrid risk model, real-time scope, dump.md features
 - **§2.3.4 and Table 2.8:** added OWASP Risk Rating Methodology and Munir (2014): the 0–9 factors and severity matrix, the probabilistic union across nodes, and a critique of the alert-share metric. Table 2.9 and §2.3.5 now cite NIST/OWASP/Munir for prioritisation. Table 2.15 has a new Munir limitation row.

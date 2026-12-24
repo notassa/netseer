@@ -297,6 +297,8 @@ On the real database (2026-12-21, "What should I do now?", 267 cases), exact-plu
 
 Updated after every change that moves a number. How each step was checked: `docs/RAD-PLAN.md` → Build record.
 
+The report-first revision maps current cycle evidence to Chapter 4, reserves Chapter 5 for RF-1 measurements and maps the three objectives to Chapter 6. The requirements register and synthetic R2 reproduction are in `report/REVISION-NOTES.md`. Use the DOCX preview to inspect the current report structure. Windows Word finalisation and six missing screenshots remain pending.
+
 **Cycles (Table 4.12):**
 
 | Cycle | Scope | Status |

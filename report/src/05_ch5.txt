@@ -1,0 +1,32 @@
+@chapter CHAPTER 5: TESTING AND EVALUATION RESULTS
+@h2 5.1 Run Context and Data Coverage
+This chapter will record the held-out runs for protocol RF-1. Blank cells indicate results awaiting measurement. Use run identifiers to connect each result to its capture scope, baseline, labels and exclusions. Report preliminary and synthetic outcomes separately.
+@table Table 5.1: Replay and Input Association Results | 32,24,44
+Run or Variant | Result | Evidence to Record
+Replay coverage |  | Capture and sensor scope, valid and malformed records, exclusions, associated, ambiguous and unmatched records
+Interrupted versus clean replay |  | Missing, duplicate and changed source records and stale cases
+@endtable
+@h2 5.2 ACP and Scan Labels
+@table Table 5.2: ACP Membership and Label Results | 27,16,57
+Variant | Result | Evidence to Record
+P0 baseline |  | Alerts, groups and cases, reduction, pairwise precision, recall and F1
+P1 wording |  | Membership parity, scan false positives, precision, recall, abstentions and unknowns
+P2 qualified labels |  | Same label metrics, missed positives and unsupported intent claims
+P3 bounded linking, if run |  | Pairwise metrics, false splits and merges, paired episode outcomes
+Risk and TI comparison |  | Factor mismatches, band changes, provenance gaps and paired cases
+@endtable
+@h2 5.3 Retrieval, Generation and Guidance
+@table Table 5.3: Evidence and Guidance Results | 31,16,53
+Comparison | Result | Evidence to Record
+Exact, BM25 and combined |  | Returned count, relevant IDs, precision@k, recall@k and correct empty results
+RAG-R0 through RAG-R3 and legacy |  | Post-truncation facts and sufficiency errors by intent
+Deterministic, local and opt-in cloud |  | Support and omissions, citation correctness and completeness, flags, fallbacks and first-action quality
+Participant study, if approved |  | Comprehension, time to correct action, unnecessary intervention and completion
+@endtable
+@h2 5.4 Resource Use and Decision
+@table Table 5.4: Cost and Decision Record | 30,18,52
+Measure | Result | Evidence to Record
+Cold and warm stage costs |  | Host, tokens, p50 and p95, CPU, peak memory, storage and failures
+Live visibility, if measured |  | Capture and display timestamps and interval
+Promotion decision |  | Frozen limits, observed changes, residual errors and retained variant
+@endtable

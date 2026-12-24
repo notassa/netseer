@@ -1,0 +1,12 @@
+@chapter CHAPTER 6: CONCLUSIONS AND FUTURE WORK
+@h2 6.1 Assessment of the Objectives
+@table Table 6.1: Conclusions by Objective | 45,27,28
+Objective | Evidence from Chapter 5 | Conclusion
+i. Investigate alert interpretation difficulties, grouping errors and evidence requirements.
+ii. Develop traceable ACP, separate retrieval and checked guidance.
+iii. Evaluate grouping, labels, evidence, guidance, comprehension and cost.
+@endtable
+@h2 6.2 Limitations
+Record capture coverage, label disagreements, reviewer independence, model availability and participant coverage. State which outcomes apply only to the replay scenario or synthetic fixtures.
+@h2 6.3 Future Work
+Carry forward unresolved error categories and untested variants after the held-out comparison.
