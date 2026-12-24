@@ -60,6 +60,34 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE incident_groups RENAME TO case_groups")
         conn.execute("ALTER TABLE case_groups RENAME COLUMN incident_id TO case_id")
         conn.execute("ALTER TABLE interpretations RENAME COLUMN incident_id TO case_id")
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(cases)")}
+    if {"id", "rule", "title", "dest_ips_json", "factors_json"} <= cols:
+        from netseer.src.engine.contextor import r2_title
+        from netseer.src.engine.scorer import RULE_WHY
+        old_why = "R2: one source → 5 or more destinations (sweep/scan)"
+        conn.create_function("r2_title", 1, lambda n: r2_title(int(n)))
+        conn.execute(
+            """
+            UPDATE cases SET
+              title = CASE
+                WHEN title LIKE 'Sweep from %' AND instr(',' || rule || ',', ',R2,') > 0
+                     AND json_valid(dest_ips_json)
+                THEN CASE WHEN json_type(dest_ips_json) = 'array'
+                          THEN r2_title(json_array_length(dest_ips_json)) ELSE title END
+                ELSE title END,
+              factors_json = CASE
+                WHEN (rule = 'R2' OR rule LIKE 'R2,%') AND json_valid(factors_json)
+                THEN CASE WHEN json_type(factors_json, '$.L3.why') = 'text'
+                               AND json_extract(factors_json, '$.L3.why') = :old_why
+                          THEN json_set(factors_json, '$.L3.why', :new_why) ELSE factors_json END
+                ELSE factors_json END
+            WHERE (title LIKE 'Sweep from %' AND instr(',' || rule || ',', ',R2,') > 0
+                   AND CASE WHEN json_valid(dest_ips_json) THEN json_type(dest_ips_json) END = 'array')
+               OR ((rule = 'R2' OR rule LIKE 'R2,%')
+                   AND CASE WHEN json_valid(factors_json) THEN json_extract(factors_json, '$.L3.why') END = :old_why)
+            """,
+            {"old_why": old_why, "new_why": RULE_WHY["R2"]},
+        )
 
 
 def audit(conn: sqlite3.Connection, user_id: int | None, action: str, detail: str = "",

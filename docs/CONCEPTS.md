@@ -14,7 +14,7 @@ Source of requirements: `dump.md`. When this file and other docs disagree, this 
 | **Aggregation gap** | The longest silence inside one alert group (default 300 s). |
 | **Case** | Alert groups linked by R1–R4, or one unlinked group (rule "single"). Called a **case** (renamed from "possible incident" on 2026-12-03, owner decision): NetSeer correlates alerts and never confirms an incident in the NIST SP 800-61 sense, so a set of linked alerts to review is a case, as in SOC case management. Recon is always its own case. |
 | **Correlation window** | The longest quiet gap inside one case (default 30 min). It does not cap a case's length. |
-| **Sweep (R2)** | One source hits ≥5 destinations with the same SID inside the window. |
+| **Multi-destination match (R2)** | One source matches the same SID across at least five destination values inside the window. |
 | **Fan-in (R3)** | ≥5 sources hit one destination with the same SID inside the window. |
 | **Tactic progression (R4)** | On one internal host, a later group shows an ATT&CK tactic further along the kill chain than an earlier group. |
 | **Band** | Note / Low / Medium / High / Critical, from the OWASP matrix of the likelihood and impact levels (A5.3). The main ranking. |
@@ -53,18 +53,18 @@ Enable the eve.json types `alert, anomaly, flow, dns, http, tls, dhcp, smb, ssh,
 - **Ignore NetSeer and Tailscale alerts** (setting `ignore_own_traffic`, default off, development only): live sessions do not store alerts on flows the NetSeer LAN NIC started, or on UDP 41641 to or from it. Flows, traffic, devices and eve.json are kept; offline analysis is unaffected. Keep it off for evaluation results.
 - **ET SCAN signatures are read as `attempted-recon`.** ET files many of them under `bad-unknown` or `misc-activity`; the rule's own category stays in the alert's category and raw JSON.
 - **IP names and threat intelligence are global** and kept until Detonate: every name seen for an IP (DNS answers, TLS SNI, HTTP host, DHCP) goes into `ip_names` and fills the names an analysis lacks; AbuseIPDB/VirusTotal results stay in `ti_cache`, so each IP is looked up once.
-- **NetSeer port-scan check (the one thing NetSeer detects itself).** Suricata has no port-scan tracker. From `flow` events, a source that probes **≥ 50 TCP ports on one host** (flows with ≤ 3 packets to the server) gets one alert per host: SID 9000001 "NETSEER Port scan: N ports probed", classtype attempted-recon, priority 2, ATT&CK TA0007/T1046. It is deterministic and goes through ACP like any Suricata alert, so scanning several hosts becomes an R2 sweep. One-port-many-hosts scans still rely on Suricata's rules and R2.
+- **NetSeer port-scan check (the one thing NetSeer detects itself).** Suricata has no port-scan tracker. From `flow` events, a source that probes **≥ 50 TCP ports on one host** (flows with ≤ 3 packets to the server) gets one alert per host: SID 9000001 "NETSEER Port scan: N ports probed", classtype attempted-recon, priority 2, ATT&CK TA0007/T1046. It is deterministic and goes through ACP like any Suricata alert, so those alerts can link through R2 when the same SID matches across several destinations. For one-port-many-hosts activity, Suricata signatures can supply scan evidence while R2 links related alerts.
 - **Capture placement matters.** On a switch, a capture sees only the traffic that reaches its port. In "realnetwork" the vulnerability scan of 192.168.100.142 never reached the capture (zero packets to .142), so nothing can detect it; use the switch's mirror port (C4).
 
 ### A4. Aggregation & correlation: deterministic rules, each one recorded
 - **Aggregate** on the key `(src_ip, dest_ip, signature_id, proto, dest_port)`. A gap longer than the aggregation window (default 300 s, configurable) starts a new group. A group stores first_seen, last_seen, count, a representative alert and every raw alert ID. Report this as *volume reduction*, never as *false-positive removal*.
 - **Correlate** groups into a *possible* case when a rule fires within the correlation window (default 30 min, configurable). The window is the **longest quiet gap** allowed inside a case: a group joins when it starts within the window of the latest end so far, so a slow scan that keeps going stays one case however long it lasts.
   - R1: same attacker → same victim, different SIDs
-  - R2: one source → ≥5 destinations **with the same SID** (sweep/scan)
+  - R2: one source → ≥5 destination values **with the same SID**. R2 alone describes a multi-destination match. Scan attribution needs separate evidence.
   - R3: ≥5 sources → one destination **with the same SID** (brute force / DoS)
   - R4: MITRE tactic progression on one internal host: a later group shows a tactic **further along the kill chain** (ATT&CK tactic order) than an earlier group (e.g. Initial Access → Execution → C2). Two tactics in reverse order do not fire it.
   - **Recon stays its own case:** groups of recon classtypes (attempted-recon, network-scan, successful-recon-*) link only with recon groups, and R4 leaves them out. A case that follows a recon case on the same hosts shows "Preceded by recon" with a link.
-  - The title uses the widest rule that fired (R4 > R3 > R2 > R1), so a scan reads "Sweep from X to N hosts".
+  - The title uses the widest rule that fired (R4 > R3 > R2 > R1). An R2 title reads "Alerts across N destination addresses", with N counting the known destination addresses in the case. Source signatures remain in the evidence. L3 keeps its existing weight and describes the shared signature match.
 - Same SID for R2/R3: without it, unrelated signatures between busy hosts chained into one case (on UNSW-NB15 the two largest cases held 43% of the alerts). Forward order for R4: it gets the strongest L3 (9), so it must mean an actual progression.
 - Each case stores *which rule linked it*. Windows are tuned on UNSW-NB15.
 

@@ -50,6 +50,7 @@ Rules:
 - Every claim and every recommended action must cite the IDs it relies on (E# or K#) in "refs".
 - Never say a device was compromised, hacked, infected or that an attack succeeded unless an E# fact says so.
   Alerts show attempts and suspicious traffic, not proof.
+- R2 alone shows same-signature matches across destinations. Call it a scan only when other cited observations support that.
 - Put what is not known in "uncertainty" (see "unknowns").
 - {risk_rule}
 - Plain language, about {max_words} words or fewer in total.

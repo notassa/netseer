@@ -49,7 +49,7 @@ R4 | A later group on one internal host has a tactic further along the ATT&CK or
 Single | No rule applies. | The alert group forms its own case.
 @endtable
 @h3 4.4.5 Case-Level Enrichment
-Cases carry device context, alert categories, tactics, techniques and eligible reputation evidence. The current R2 title uses “Sweep” and its L3 reason says “sweep/scan”, including for a non-recon SID. The proposed wording is “Alerts matched across five destinations” when five distinct observed destinations belong to one qualifying run. Scan language requires documented additional evidence. A signature message remains available as attributed sensor evidence. The first revision preserves case membership, L3 and all other score inputs.
+Cases carry device context, alert categories, tactics, techniques and eligible reputation evidence. In the earlier build a non-recon SID could produce an R2 case titled “Sweep”. The current title reads “Alerts across N destination addresses” and counts known destinations in the case, which can contain transitive links. When R2 supplies L3, its reason describes the same-signature match. AI prompts require separate evidence for scan attribution. A signature message remains available as attributed sensor evidence. This revision preserves case membership, L3 and the other score inputs.
 @h3 4.4.6 Risk Prioritisation
 Risk prioritisation in NetSeer uses a hybrid model drawn from three sources. The structure of each case rating is adapted from the OWASP Risk Rating Methodology (OWASP Foundation, n.d.), which rates likelihood and impact factors on a scale of 0 to 9, converts the averages into levels and combines the levels through a severity matrix. Munir (2014) applied this methodology to an enterprise network, where the factors were chosen manually by an analyst. In NetSeer every factor is derived automatically from the evidence collected by ACP, so the rating is repeatable and requires no security expertise from the user. The numeric score follows the likelihood-and-impact risk model of NIST SP 800-30 Rev. 1 (NIST, 2012), and device risk adapts the probabilistic aggregation proposed by Munir (2014). Tables 4.4 and 4.5 define the likelihood and impact factors.
 @table Table 4.4: Likelihood Factors | 22,20,58
@@ -176,7 +176,8 @@ Reference retrieval, Prompt Maker, local and optional cloud interpretation and v
 Live capture and analysis status | C4 | Completed. RAD steps 11–12 record live sessions 7 and 8.
 Bundle metadata, ordinal confidence, cache and live input consistency | C5 | Completed for the baseline. C5 RAD entry records LLM-free bundle export and input cursor tests.
 Overall Summary and Home PDF | C5 | Completed. Build record has synthetic summary and cleaned-copy PDF checks.
-Report-first wording, new operational evidence and held-out evaluation | C5 | Planned implementation and evaluation. This chapter describes the protocol.
+Report-first R2 wording | C5 | Completed. Neutral title and factor reason checked against synthetic alerts and the copied RUSSEL analysis.
+New operational evidence and held-out evaluation | C5 | Planned implementation and evaluation. Chapter 3 describes the protocol.
 Deployment hardening | Cutover | Planned. LAN-only deployment acceptance remains a separate check.
 @endtable
 The measurements in Table 4.13 retain their individual run contexts. They provide preliminary engineering evidence. Chapter 5 reserves results for the planned evaluation.

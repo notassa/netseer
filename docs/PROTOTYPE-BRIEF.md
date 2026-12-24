@@ -143,7 +143,7 @@ Index every `analysis_id` column. All pages read through `analysis_id`.
 3. After ACP, set `awaiting_attribution`. The UI shows the Device Attribution modal for unattributed devices; saving it (or "skip, keep Unknown") moves the analysis to `done`.
 
 ### 6b. ACP 3–6 (C2)
-- **contextor.py:** aggregation key and gap, rules R1–R4, union-find, `rule` stored per case, case enrichment and a plain title template (CONCEPTS A4). Windows come from `settings`.
+- **contextor.py:** aggregation key and gap, rules R1–R4, union-find, `rule` stored per case, case enrichment and a plain title template (CONCEPTS A4). Windows come from `settings`. R2 titles count the known destination addresses in the case. The title and L3 reason describe the observed match. Database initialisation updates legacy generated R2 wording without rebuilding case groups.
 - **scorer.py:** implement CONCEPTS A5 exactly. Constants live in one module:
 ```python
 L1_PRIORITY = {1: 9, 2: 6, 3: 3, 4: 1}

@@ -32,7 +32,7 @@ def test_pages_build_cases_for_analyses_from_before_c2(scored):
     page = client.get("/cases")
     assert page.status_code == 200 and not needs_acp(conn, 1)
     assert page.text.count('data-href="/cases/') == 3
-    assert "Sweep from 203.0.113.9 to 5 hosts" in page.text
+    assert "Alerts across 5 destination addresses" in page.text
     assert client.get("/cases?band=High").text.count('data-href="/cases/') == 1
     assert client.get("/cases?rule=R2").text.count('data-href="/cases/') == 1
 
@@ -65,7 +65,8 @@ def test_case_detail_and_missing_case(scored):
     page = client.get(f"/cases/{inc}")
     assert page.status_code == 200
     for text in ("Why this band", "Activity volume", "60 alerts", "attempted-recon", "Explain with AI",
-                 "Attack → Victim", SERVER, "Server/NAS", "outside the LAN"):            # the attacker is outside
+                 "Attack → Victim", SERVER, "Server/NAS", "outside the LAN",                    # the attacker is outside
+                 "R2: one source matched the same signature across multiple destinations"):
         assert text in page.text
     assert client.get("/cases/9999").status_code == 404
 
@@ -182,5 +183,36 @@ def test_migrate_renames_incident_tables(tmp_path):
         assert conn.execute("SELECT case_id FROM interpretations WHERE id = 7").fetchone()["case_id"] == 10
         fk = conn.execute("PRAGMA foreign_key_list(interpretations)").fetchall()
         assert any(r["table"] == "cases" and r["from"] == "case_id" for r in fk)
+    finally:
+        conn.close()
+
+
+def test_migrate_rewrites_legacy_r2_title_and_reason(tmp_path):
+    path = tmp_path / "legacy_r2.db"
+    db.init_db(path)
+    conn = db.connect(path)
+    factors = {"L1": {"value": 4, "why": "keep"}, "L3": {"value": 5, "why": "R2: one source → 5 or more destinations (sweep/scan)"}}
+    try:
+        conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 'a', 'offline', 'done', 'x')")
+        conn.execute(
+            "INSERT INTO cases(id, analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, "
+            "n_alerts, evidence_json, factors_json) VALUES (42, 1, 'Sweep from 203.0.113.9 to 5 hosts (Signature 2001)', "
+            "'R2', '[\"203.0.113.9\"]', '[\"10.0.0.5\", \"10.0.0.50\", \"10.0.0.51\", \"10.0.0.52\", \"10.0.0.53\"]', "
+            "'2026-10-21T09:00:00', '2026-10-21T09:20:00', 60, '{}', ?)",
+            (json.dumps(factors),),
+        )
+    finally:
+        conn.close()
+    db.init_db(path)
+    db.init_db(path)
+    conn = db.connect(path)
+    try:
+        row = conn.execute("SELECT id, title, rule, dest_ips_json, factors_json FROM cases").fetchone()
+        assert row["id"] == 42 and row["rule"] == "R2"
+        assert row["title"] == "Alerts across 5 destination addresses"
+        assert json.loads(row["dest_ips_json"]) == ["10.0.0.5", "10.0.0.50", "10.0.0.51", "10.0.0.52", "10.0.0.53"]
+        migrated = json.loads(row["factors_json"])
+        assert migrated["L3"]["why"] == "R2: one source matched the same signature across multiple destinations"
+        assert migrated["L3"]["value"] == 5 and migrated["L1"] == {"value": 4, "why": "keep"}
     finally:
         conn.close()

@@ -25,7 +25,7 @@ I3_BY_CLASSTYPE = {ct: value for value, names in I3_CLASSTYPE.items() for ct in 
 RULE_WHY = {
     "single": "one alert group, no correlation rule fired",
     "R1": "R1: same attacker → same victim with different signatures",
-    "R2": "R2: one source → 5 or more destinations (sweep/scan)",
+    "R2": "R2: one source matched the same signature across multiple destinations",
     "R3": "R3: 5 or more sources → one destination (brute force/DoS)",
     "R4": "R4: MITRE tactic progression on one host",
 }

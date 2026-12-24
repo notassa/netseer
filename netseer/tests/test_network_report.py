@@ -78,7 +78,8 @@ def test_populated_and_empty_pdfs(report_client):
     full = client.get("/api/analyses/1/report.pdf")
     assert full.status_code == 200 and full.headers["content-type"] == "application/pdf"
     assert full.content.startswith(b"%PDF-1.4\n")
-    for expected in (b"(Analysis  Populated)", b"(Traffic Volume)", b"(Application Protocol)", b"(http)", b"(N/A)"):
+    for expected in (b"(Analysis  Populated)", b"(Alerts across 5 destination addresses)", b"(Traffic Volume)",
+                     b"(Application Protocol)", b"(http)", b"(N/A)"):
         assert expected in full.content
     empty = client.get("/api/analyses/2/report.pdf")
     assert empty.status_code == 200 and empty.headers["content-type"] == "application/pdf"

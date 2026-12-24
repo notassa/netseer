@@ -4,6 +4,7 @@ Last updated: 2026-12-24
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/RAD-PLAN.md` (Build record, decisions to confirm), `docs/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-24] Use neutral R2 titles and factor wording, update legacy cases at startup, and record the existing RUSSEL replay baseline
 - [2026-12-24] Align the report with the current case and risk model, define RF-1 evaluation, and reproduce R2 scan wording from synthetic EVE
 - [2026-12-24] Apply shared card sizing, bound the Analyses preview, and bring Home triage, alert results and device inventory forward
 - [2026-12-23] Audit desktop and mobile card layouts and propose shared sizing and scrolling standards in UI-STANDARDS.md

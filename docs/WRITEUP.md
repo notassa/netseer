@@ -104,7 +104,7 @@ correlation window (below). Linking is transitive (union-find), and each case st
 | Rule | Fires when | Typical attack |
 |---|---|---|
 | R1 | Same source → same destination, **different** signatures | One attacker trying several things on one victim |
-| R2 | One source → **≥ 5 destinations**, **same** signature | Sweep / scan |
+| R2 | One source → **≥ 5 destination values**, **same** signature | Repeated signature matches across destinations |
 | R3 | **≥ 5 sources** → one destination, **same** signature | Brute force, DoS |
 | R4 | On one internal host, a later group shows an ATT&CK tactic **further along the kill chain** than an earlier one | Attack progressing (e.g. Initial Access → Execution → C2) |
 | single | No rule fired | One stand-alone group |
@@ -124,8 +124,7 @@ correlation weight. After the change, "big" went from 45 to about 200 cases. The
 96.7% to about 85%, which is the honest one.
 
 ### 3.3 Case enrichment (ACP 5)
-Each case gets a template title from the widest rule that fired (R4 > R3 > R2 > R1), e.g. "Sweep from
-175.45.176.1 to 7 hosts (…)", plus its signatures, classtypes, ATT&CK
+Each case gets a template title from the widest rule that fired (R4 > R3 > R2 > R1). An R2 title such as "Alerts across 7 destination addresses" counts known destinations in the case. R2 alone does not identify a scan. The evidence also includes signatures, classtypes, ATT&CK
 tactics and techniques, directions, ports and internal hosts. The Case page shows the **Attack → Victim** pairs
 with device names.
 
@@ -137,7 +136,7 @@ rules also only match `$EXTERNAL_NET → $HOME_NET`, so a scan from *inside* the
    about 65,000 (file sharing and chat between the testbed hosts), so it is turned off for that dataset.
 2. From flow records, a source that probes **≥ 50 TCP ports on one host** (flows with ≤ 3 packets to the server)
    gets one alert per host: SID 9000001 "NETSEER Port scan: N ports probed" (attempted-recon, ATT&CK T1046).
-   It then goes through ACP like any other alert, so scanning several hosts becomes an R2 sweep.
+   It then goes through ACP like any other alert. R2 can link the same signature across several destinations.
 3. ET SCAN signatures are read as `attempted-recon` (ET files many under "bad-unknown"), and an ET severity of
    "Informational" no longer pulls a priority-2 rule down to the lowest confidence (§4.2).
 
@@ -299,6 +298,8 @@ Updated after every change that moves a number. How each step was checked: `docs
 
 The report-first revision maps current cycle evidence to Chapter 4, reserves Chapter 5 for RF-1 measurements and maps the three objectives to Chapter 6. The requirements register and synthetic R2 reproduction are in `report/REVISION-NOTES.md`. Use the DOCX preview to inspect the current report structure. Windows Word finalisation and six missing screenshots remain pending.
 
+**Existing AIT run.** The owner identified `RUSSEL` (analysis 15) as the AIT V2.1 `russellmitchell` input. The database stores one PCAP, EVE, 973,272 alerts, 26,084 groups and 673 cases. The analysis awaits device attribution. Suricata logged 973,271 alerts. NetSeer stored one additional port-scan check alert. Capture checks identify TCP reassembly gaps. Confirm the capture's sensor vantage point and time alignment against AIT source labels before using this analysis for held-out scoring.
+
 **Cycles (Table 4.12):**
 
 | Cycle | Scope | Status |
@@ -321,7 +322,7 @@ The report-first revision maps current cycle evidence to Chapter 4, reserves Cha
 | Processing time | ACP 3–6: 0.15 s for 1,349 alerts; whole analysis 137 s for 7,629 MB (55.8 MB/s) ("big"). `sys_metrics run` on a DB copy (2026-12-06, "unsw" = same 4 pcaps, LAN adoption kept): 171.4 s (44.5 MB/s), CPU mean 25.6% / peak 86.5% (6 cores), memory used peak 3,026 MB of 15.4 GB, largest child (Suricata) peak RSS 1,410 MB |
 | LLM seconds per explanation | 91 s mean (46–117 s, 5 cases, `llama3.2:3b`, CPU, 4 threads, ~2,300-token prompt) |
 | Verified explanations | 4 / 5 (the fifth flagged correctly: band mismatch; measured before C3 change request 2) |
-| Tests passed | 358 / 358 (2026-12-24) |
+| Tests passed | 360 / 360 (2026-12-24, after R2 wording) |
 
 ---
 
@@ -379,8 +380,7 @@ The report-first revision maps current cycle evidence to Chapter 4, reserves Cha
 6. **Devices:** change a device's type (e.g. Server → Guest) and show I1 change in the case's factor table at once.
 7. **AI:** open a pre-generated explanation (`cli pregen`), show the Verified badge and ref chips, then one that was
    flagged and why.
-8. **realnetwork:** show the inside scan as its own recon case, "Sweep from 192.168.100.139 to 7 hosts"
-   (NETSEER Port scan + ET SCAN alerts), then explain why the .142 vulnerability scan is missing (capture
+8. **realnetwork:** open the multi-destination recon case and show the NETSEER Port scan and ET SCAN evidence, then explain why the .142 vulnerability scan is missing (capture
    placement, limit 1). On Devices, show the map: right-drag to pan, clients under their gateway.
 9. **Settings:** configuration (windows, half-life) and the security controls; Information page audit log.
 

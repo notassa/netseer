@@ -91,7 +91,7 @@ class _UnionFind:
 
 
 KILL_CHAIN = {t: i for i, t in enumerate(MITRE_TACTICS)}
-TITLE_ORDER = ("R4", "R3", "R2", "R1")     # widest picture first: a sweep reads better than one of its pairs
+TITLE_ORDER = ("R4", "R3", "R2", "R1")
 RECON = {"attempted-recon", "network-scan", "successful-recon-limited", "successful-recon-largescale"}
 
 
@@ -167,6 +167,11 @@ def correlate(groups: list[Group], window_min: float, internal: Callable[[str | 
     return out
 
 
+def r2_title(destination_count: int) -> str:
+    """R2 case title: a case-wide count of distinct known destinations, no signature or sweep claim."""
+    return f"Alerts across {destination_count} destination address{'es' if destination_count != 1 else ''}"
+
+
 def _title(rule: str, members: list[Group], internal: Callable[[str | None], bool]) -> str:
     """Plain title from a fixed template for the case's strongest rule."""
     sig = Counter()
@@ -185,7 +190,7 @@ def _title(rule: str, members: list[Group], internal: Callable[[str | None], boo
     if rule == "R3":
         return f"{len(srcs)} sources → {dests[0] if len(dests) == 1 else f'{len(dests)} hosts'} ({top})"
     if rule == "R2":
-        return f"Sweep from {srcs[0] if len(srcs) == 1 else f'{len(srcs)} sources'} to {len(dests)} hosts ({top})"
+        return r2_title(len({g.dest_ip for g in members if g.dest_ip}))
     if rule == "R1":
         return f"{srcs[0]} → {dests[0]}: {len(sig)} different signatures"
     if srcs == dests == ["unknown"]:

@@ -1,6 +1,7 @@
 @chapter CHAPTER 5: TESTING AND EVALUATION RESULTS
 @h2 5.1 Run Context and Data Coverage
 This chapter will record the held-out runs for protocol RF-1. Blank cells indicate results awaiting measurement. Use run identifiers to connect each result to its capture scope, baseline, labels and exclusions. Report preliminary and synthetic outcomes separately.
+The owner identified the stored offline analysis RUSSEL (ID 15) as the AIT russellmitchell input. It contains one PCAP, EVE, 973,272 stored alerts, 26,084 groups and 673 cases. The database still shows device attribution pending. These are baseline inventory counts. The held-out evaluation requires independent label alignment, sensor coverage and exclusions to be recorded first.
 @table Table 5.1: Replay and Input Association Results | 32,24,44
 Run or Variant | Result | Evidence to Record
 Replay coverage |  | Capture and sensor scope, valid and malformed records, exclusions, associated, ambiguous and unmatched records

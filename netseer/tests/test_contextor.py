@@ -63,17 +63,18 @@ def test_r1_same_pair_different_sids(conn):
     assert r1["n_alerts"] == 2 and r1["title"] == "203.0.113.9 → 10.0.0.5: 2 different signatures"
 
 
-def test_r2_sweep_needs_five_destinations(conn):
-    for i in range(5):
-        add_alert(conn, i, "203.0.113.9", f"10.0.0.{10 + i}", sid=7)
-    for i in range(4):                                  # only 4 targets: no sweep
-        add_alert(conn, i, "198.51.100.7", f"10.0.0.{10 + i}", sid=8)
+@pytest.mark.parametrize("n_dest", [5, 6])
+def test_r2_needs_five_destinations_and_uses_neutral_wording(conn, n_dest):
+    for i in range(n_dest):
+        add_alert(conn, i, "203.0.113.9", f"10.0.0.{10 + i}", sid=7, classtype="policy-violation")
+    for i in range(4):
+        add_alert(conn, i, "198.51.100.7", f"10.0.0.{10 + i}", sid=8, classtype="policy-violation")
     run_contextor(conn, 1)
     rows = cases(conn)
     assert sorted(r["rule"] for r in rows) == ["R2"] + ["single"] * 4
     r2 = next(r for r in rows if r["rule"] == "R2")
-    assert len(json.loads(r2["dest_ips_json"])) == 5
-    assert r2["title"].startswith("Sweep from 203.0.113.9 to 5 hosts")
+    assert len(json.loads(r2["dest_ips_json"])) == n_dest
+    assert r2["title"] == f"Alerts across {n_dest} destination addresses"
 
 
 def test_r3_many_sources_one_destination(conn):
