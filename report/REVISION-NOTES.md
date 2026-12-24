@@ -166,6 +166,21 @@ The pinned RUSSEL case 1 combined-method export reproduced the archived G1 reque
 
 The request, model digest, token counts, reply, deterministic control and checked result are archived under `/tmp/netseer-scratch/report-first/e1/preflight.AOFJoM/`. The pinned B0 full-explanation latency uses a separate workload.
 
+### E1 · Readiness and run order (2026-12-24)
+
+The imported PCAP and private B0 EVE still match their recorded SHA-256 digests. The analysis-directory EVE differs in size, and the current Suricata log fails its recorded digest. Use the archived B0 EVE and corresponding replay DB copy for RF-1. Retain the original pin and record the log mismatch as a provenance gap. Keep the private artifacts in approved durable storage before the scratch files expire.
+
+The current offline exporter reproduced the combined-method guidance request and candidate evidence byte for byte using the archived A2 replay DB, pinned EVE, case 1 and `what_to_do`. This is a development check for the pinned input. The new export and report preview are under `/tmp/netseer-scratch/report-first/e1/ready.5HDXWe/`.
+
+| Gate | Current state | What closes it |
+|---|---|---|
+| Episode evidence | Both adjudication sheets contain only headers. The direct source-log screens leave this rotation eligible for descriptive replay. | An independent reviewer records source-to-capture associations, clock evidence, UTC boundaries, expected membership, behavior and authorization. Retain ambiguous and unmatched entries for coverage. |
+| Dataset freeze | No adjudicated split exists. | Freeze eligible development and holdout episodes and their evidence digests. Keep linked or related activity together and allow at least a 30-minute guard interval. Keep the SSDP case and synthetic fixtures in development. If a defensible split is unavailable, keep held-out ACP results unavailable. |
+| Guidance comparison | The offline exporter produces exact, BM25 and combined bundles. The G1 request carries observation IDs, types and allowed steps. The stored preflight does not expose observation content or knowledge passages to the model. | Rehearse the comparison on development data with the admitted branch content visible to the model. Check that base facts, intent, model, schema and token ceiling match and that toggling a branch changes only its admitted content. Review post-budget evidence, rejected drafts and deterministic fallbacks. Freeze the comparison before using holdout. |
+| Acceptance and reporting | Table 3.2 sets existing performance targets. The RF-1 default allows zero additional missed known scan episodes. Stage limits and independent first-action judgments are pending. | Agree stage limits for peak memory and p95 latency on the target host. Obtain blind case-intent labels for evidence relevance, required facts and acceptable first actions. Log eligible denominators, uncertainty, failures and cost before updating Chapters 5 and 6. |
+
+Start with the private `b0/clock-review/REVIEWER.md` and its episode worksheet. The eligibility decision comes before held-out execution. If eligible independent episodes remain unavailable, retain the descriptive ACP replay and report any separately reviewed development guidance as such. The architecture proposals in `docs/UPDATE.md` require a separate decision and are outside E1.
+
 ### Pre-expert walkthrough
 
 

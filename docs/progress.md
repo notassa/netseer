@@ -7,6 +7,7 @@ Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details
 - [2027-02-22] Describe single-group SSDP matches as discovery and flag unsupported attack claims and disruptive advice in their explanations
 - [2027-02-22] Trace the owner-reported SSDP case from capture and sensor signature to case title and saved explanation
 - [2027-02-22] Pin the RUSSEL replay artifacts and measure timestamp agreement with the AIT webserver sensor
+- [2026-12-24] Verify the pinned RF-1 replay inputs and offline guidance export, rebuild the report preview, and prepare the E1 review handoff
 - [2026-12-24] Check one local guidance selection against the pinned deterministic control and record the E1 holdout dependencies
 - [2026-12-24] Show a scoped read-only first check in Case Detail, AI, Overall Summary and the analysis PDF
 - [2026-12-24] Add an offline G1 guidance check with evidence-bound replies and deterministic fallback

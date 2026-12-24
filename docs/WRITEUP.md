@@ -316,6 +316,8 @@ The report-first revision maps current cycle evidence to Chapter 4, reserves Cha
 
 **E1 development preflight.** One local selection reply for pinned RUSSEL case 1 passed the guidance checks and selected the deterministic control's case-alert review. The initially unloaded model took 16.02 s for the selection request. Chapter 5 keeps the held-out cells blank pending independent episode review, a frozen split and agreed stage limits.
 
+**E1 readiness.** The archived replay reproduced the combined-method guidance request and candidate evidence. Use the archived EVE with its replay database for RF-1 and document the current Suricata log digest mismatch. The guidance comparison still needs a development rehearsal with branch content present in the model input. See `report/REVISION-NOTES.md` for the review gates.
+
 **Correlation provenance.** Case detail shows which groups contributed to each qualifying R1–R4 run, with its scope, reason and time range. On the pinned RUSSEL replay, A2 recorded 26 qualifying runs across 14 linked cases and matched P1's group rows, case membership, titles, factors and scores. See `report/REVISION-NOTES.md` for the replay and the separate synthetic time-window check.
 
 **Owner-reported SSDP case.** A capture trace found local discovery requests that triggered an ET Open signature. The case now uses an observation title and source/destination wording, with the original signature visible in the alert evidence. The verifier flags unsupported attack claims and disruptive advice that match its SSDP checks, including in the saved explanation. Verification ran on a database copy for this development regression. See `report/REVISION-NOTES.md`.
