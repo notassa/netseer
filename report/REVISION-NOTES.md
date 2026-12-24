@@ -113,7 +113,18 @@ Ran five sequential P0/P1 pairs on the target CPU, alternating variant order bet
 | P0 `058d61a` | 5 | 12.99 (12.53–13.06) | 446,236–446,812 |
 | P1 `ac55260` | 5 | 13.08 (12.36–13.40) | 446,128–446,708 |
 
-All runs matched their pinned alert, group, case membership and score digests. The final database file was 1,043,660,800 bytes each time. The input database, EVE and replay script hashes were unchanged. The observed ranges describe this ACP stage on this input. They provide a baseline for candidate comparisons. Agreed limits for candidate stages and comparable model latency measurements remain pending. The 100 MB capture-to-ACP requirement in Table 3.2 uses its own benchmark. Runs, input hashes and coverage scripts are private under `/tmp/netseer-scratch/report-first/b0/resource-baseline.p6nCOu/`.
+All runs matched their pinned alert, group, case membership and score digests. The final database file was 1,043,660,800 bytes each time. The input database, EVE and replay script hashes were unchanged. The observed ranges describe this ACP stage on this input. They provide a baseline for candidate comparisons. Agreed limits for candidate stages remain pending. The 100 MB capture-to-ACP requirement in Table 3.2 uses its own benchmark. Runs, input hashes and coverage scripts are private under `/tmp/netseer-scratch/report-first/b0/resource-baseline.p6nCOu/`.
+
+### B0 · Repeated local model baseline
+
+The timing input is P1 scratch case 1 from the pinned RUSSEL replay, an R1/R2 case. The benchmark builds the current combined-retrieval evidence once for “What should I do now?” and freezes the evidence, messages and output schema. It sends fresh streamed requests to Ollama 0.40.6 on the local i5-9600T host using `llama3.2:3b` (Q4_K_M), 4 CPU threads, a 4,096-token context, temperature 0.2 and a 900-token generation cap. Each reply goes through the current parser and verifier with the application's single schema retry available. The timer covers the local HTTP and validation path. Evidence assembly, browser interaction and database persistence are outside that measurement. The benchmark allows Ollama to retain the model and reuse the prompt prefix between requests.
+
+| Model state before request | Requests | Wall time, s | Time to first content, s | Output tokens |
+|---|---:|---:|---:|---:|
+| Unloaded | 1 | 168.75 | 51.13 | 625 |
+| Resident, repeated prompt | 3 | 101.38 median (90.01–121.49) | 0.20–0.21 | 487–646 |
+
+Ollama reported 2,080 prompt tokens for each run. All four finished with schema-valid replies on the first attempt and no automated verifier flags. Independent judgment of factual support and guidance remains pending. This single case establishes a fixed-workload comparison point. A p95 latency estimate and stage acceptance limits still require a broader benchmark and agreed targets. The private run directory `/tmp/netseer-scratch/report-first/b0/model-baseline.mMBu28/` contains the script, model digest, frozen request, replies and measured outcomes.
 
 ### Synthetic defect trace
 

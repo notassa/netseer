@@ -27,7 +27,8 @@ Deterministic, local and opt-in cloud |  | Support and omissions, citation corre
 Participant study, if approved |  | Comprehension, time to correct action, unnecessary intervention and completion
 @endtable
 @h2 5.4 Resource Use and Decision
-Five fresh process runs per variant measured ACP on copies of the pinned ingest database. P0 had a median of 12.99 s and a range of 12.53 to 13.06 s. P1 had a median of 13.08 s and a range of 12.36 to 13.40 s. Peak process RSS ranged from 446,236 to 446,812 KiB for P0 and 446,128 to 446,708 KiB for P1. These measurements cover alert aggregation, case correlation and scoring on the pinned input. The capture-to-ACP benchmark and model latency require separate runs.
+Five fresh process runs per variant measured ACP on copies of the pinned ingest database. P0 had a median of 12.99 s and a range of 12.53 to 13.06 s. P1 had a median of 13.08 s and a range of 12.36 to 13.40 s. Peak process RSS ranged from 446,236 to 446,812 KiB for P0 and 446,128 to 446,708 KiB for P1. These measurements cover alert aggregation, case correlation and scoring on the pinned input. The capture-to-ACP benchmark requires a separate run.
+The fixed-request local model baseline reused one 2,080-token prompt for a pinned RUSSEL case on the target CPU with llama3.2:3b. The first run with the model unloaded took 168.75 s. The three resident-model runs had a median of 101.38 s and ranged from 90.01 to 121.49 s. The model could reuse the prompt prefix between requests. All four outputs passed automated schema and verifier checks. The sample covers one case and one intent. Independent quality assessment and p95 latency remain pending.
 @table Table 5.4: Cost and Decision Record | 30,18,52
 Measure | Result | Evidence to Record
 Cold and warm stage costs |  | Host, tokens, p50 and p95, CPU, peak memory, storage and failures
