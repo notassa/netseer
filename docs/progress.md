@@ -4,6 +4,7 @@ Last updated: 2027-02-22
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/RAD-PLAN.md` (Build record, decisions to confirm), `docs/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2027-02-22] Trace the owner-reported SSDP case from capture and sensor signature to case title and saved explanation
 - [2027-02-22] Pin the RUSSEL replay artifacts and measure timestamp agreement with the AIT webserver sensor
 - [2026-12-24] Use neutral R2 titles and factor wording, update legacy cases at startup, and record the existing RUSSEL replay baseline
 - [2026-12-24] Align the report with the current case and risk model, define RF-1 evaluation, and reproduce R2 scan wording from synthetic EVE
