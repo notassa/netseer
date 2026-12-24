@@ -126,6 +126,52 @@ def test_overclaim_is_flagged_but_hedged_wording_is_not(case):
     assert checks(ev, summary="The server may have been compromised.") == set()
 
 
+def test_ssdp_guard_flags_claims_only_when_marked(case):
+    _, conn, inc = case
+    ev = prompt_maker.build_evidence(conn, inc["id"])
+    marked = ev | {"ssdp_discovery_only": True}
+    assert checks(marked) == set()
+    for text in ("Someone tried to overload a system so it stops working.",
+                 "The alerts show an attempt.",
+                 "The evidence shows attempts only.",
+                 "This is a DDoS scan."):
+        assert checks(marked, summary=text) == {"overclaim"}
+        assert checks(ev, summary=text) != {"overclaim"}
+
+
+def test_ssdp_guard_flags_blocking_actions_even_if_conditional(case):
+    _, conn, inc = case
+    ev = prompt_maker.build_evidence(conn, inc["id"]) | {"ssdp_discovery_only": True}
+    group = next(f for f in ev["facts"] if f["kind"] == "group")
+    for action in ("Block the source IP.", "If traffic continues, isolate the host.", "Disable SSDP on the device."):
+        out = {"recommended_actions": [{"action": action, "reason": "Test.", "refs": [group["id"]]}]}
+        assert checks(ev, **out) == {"overclaim"}
+
+
+def test_ssdp_guard_accepts_cautious_wording_and_quoted_signature(case):
+    _, conn, inc = case
+    ev = prompt_maker.build_evidence(conn, inc["id"]) | {"ssdp_discovery_only": True}
+    assert checks(ev, summary="The SSDP discovery pattern does not establish intent.") == set()
+    quoted = 'The signature is "ET DOS Possible SSDP Amplification Scan in Progress".'
+    assert checks(ev, what_happened=quoted) == set()
+
+
+def test_ssdp_discovery_package_uses_observation_and_read_only_guidance(scored):
+    _, conn = scored
+    conn.execute("DELETE FROM alerts WHERE id != (SELECT MIN(id) FROM alerts)")
+    conn.execute("UPDATE alerts SET sid=2019102, proto='UDP', dest_port=1900, classtype='attempted-dos', "
+                 "signature='ET DOS Possible SSDP Amplification Scan in Progress'")
+    run_acp(conn, 1)
+    case_id = conn.execute("SELECT id FROM cases WHERE analysis_id=1").fetchone()["id"]
+    evidence = prompt_maker.build_evidence(conn, case_id)
+    assert evidence["ssdp_discovery_only"]
+    assert any("SID 2019102" in f["text"] for f in evidence["facts"] if f["kind"] == "group")
+    assert "read-only checks" in prompt_maker.messages(evidence, "explain_simple")[0]
+    assert all(k["kind"] != "classtype" for k in evidence["knowledge"])
+    summary = prompt_maker.build_analysis_evidence(conn, 1)
+    assert any("an SSDP discovery pattern" in f["text"] for f in summary["facts"] if f["kind"] == "case")
+
+
 class StubBackend:
     model = "stub"
 

@@ -88,6 +88,18 @@ def _migrate(conn: sqlite3.Connection) -> None:
             """,
             {"old_why": old_why, "new_why": RULE_WHY["R2"]},
         )
+    if {"id", "title", "rule"} <= cols \
+            and {"case_id", "group_id"} <= {r[1] for r in conn.execute("PRAGMA table_info(case_groups)")} \
+            and {"id", "sid", "proto", "dest_port"} <= {r[1] for r in conn.execute("PRAGMA table_info(alert_groups)")}:
+        from netseer.src.engine.contextor import SSDP_DISCOVERY_TITLE, is_ssdp_discovery_alert
+        conn.create_function("is_ssdp_discovery", 3, is_ssdp_discovery_alert)
+        conn.execute(
+            "UPDATE cases SET title = :new WHERE rule = 'single' AND title LIKE :prefix || '%' "
+            "AND (SELECT COUNT(*) FROM case_groups cg WHERE cg.case_id = cases.id) = 1 "
+            "AND EXISTS (SELECT 1 FROM case_groups cg JOIN alert_groups g ON g.id = cg.group_id "
+            "WHERE cg.case_id = cases.id AND is_ssdp_discovery(g.sid, g.proto, g.dest_port))",
+            {"new": SSDP_DISCOVERY_TITLE, "prefix": "ET DOS Possible SSDP Amplification Scan in Progress"},
+        )
 
 
 def audit(conn: sqlite3.Connection, user_id: int | None, action: str, detail: str = "",

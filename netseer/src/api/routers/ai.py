@@ -10,10 +10,12 @@ from markupsafe import Markup, escape
 
 from netseer.ai import explain, prompt_maker
 from netseer.ai.prompt_maker import INTENTS
-from netseer.ai.verifier import SENTENCE
+from netseer.ai.schemas import ExplainOutput
+from netseer.ai.verifier import SENTENCE, verify
 from netseer.src.api.client import who
 from netseer.src.api.deps import get_db, layout_context, redirect, render, require_admin, require_user, verify_csrf
 from netseer.src.database.db import audit
+from netseer.src.engine.contextor import SSDP_DISCOVERY_TITLE
 
 router = APIRouter(dependencies=[Depends(require_user)])
 
@@ -61,6 +63,20 @@ def _summary_anchor(conn: sqlite3.Connection, analysis_id: int | None) -> sqlite
     return row
 
 
+def _recheck_ssdp(stored: dict, verification: dict) -> None:
+    """Merge the SSDP-only verifier guard's flags into a stored case verification, in place."""
+    if "ssdp_discovery_only" in stored["evidence"] or "raw" in stored["output"]:
+        return
+    out = ExplainOutput.model_validate(stored["output"])
+    extra = verify(out, dict(stored["evidence"], ssdp_discovery_only=True))["flags"]
+    seen = {(f["check"], f["text"]) for f in verification["flags"]}
+    for f in extra:
+        if (f["check"], f["text"]) not in seen:
+            seen.add((f["check"], f["text"]))
+            verification["flags"].append(f)
+    verification["passed"] = not verification["flags"]
+
+
 @router.get("/ai")
 def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     """Explanation of one case (default: the selected analysis's top case) for one Prompt Maker intent."""
@@ -94,6 +110,8 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         if row is not None:
             stored = json.loads(row["output_json"])
             verification = json.loads(row["verification_json"])
+            if inc["title"] == SSDP_DISCOVERY_TITLE and intent != "summarise_analysis":
+                _recheck_ssdp(stored, verification)
             facts = {f["id"]: f["text"] for f in stored["evidence"]["facts"]}
             facts |= {k["id"]: f"{k['title']}: {k['text']}" for k in stored["evidence"]["knowledge"]}
             result = {"row": row, "out": stored["output"], "evidence": stored["evidence"], "facts": facts,
@@ -104,6 +122,17 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         "i.band FROM interpretations p JOIN cases i ON i.id = p.case_id WHERE i.analysis_id = ? "
         "ORDER BY p.id DESC LIMIT ?", (inc["analysis_id"] if inc else -1, HISTORY)).fetchall()
     history = [dict(h) | {"flags": len(json.loads(h["verification_json"])["flags"])} for h in history]
+    ssdp_rows = [h for h in history if h["title"] == SSDP_DISCOVERY_TITLE and h["intent"] != "summarise_analysis"]
+    if ssdp_rows:
+        ids = [h["id"] for h in ssdp_rows]
+        stored_by_id = {r["id"]: json.loads(r["output_json"]) for r in conn.execute(
+            f"SELECT id, output_json FROM interpretations WHERE id IN ({','.join('?' * len(ids))})", ids)}
+        for h in ssdp_rows:
+            stored = stored_by_id.get(h["id"])
+            if stored is not None:
+                verification = json.loads(h["verification_json"])
+                _recheck_ssdp(stored, verification)
+                h["flags"] = len(verification["flags"])
     return render(request, "ai.html", {
         **ctx, "inc": inc, "intent": intent, "intents": INTENTS, "choices": choices, "state": state,
         "result": result, "history": history, "sections": SECTIONS, "marked": marked, "check_names": CHECK_NAMES,

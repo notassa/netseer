@@ -15,6 +15,7 @@ from netseer.ai.schemas import ExplainOutput
 from netseer.ai.verifier import VERIFIER_VERSION
 from netseer.src.engine import ti
 from netseer.src.engine.constants import BANDS, FACTOR_NAMES
+from netseer.src.engine.contextor import SSDP_DISCOVERY_TITLE, is_ssdp_discovery_alert
 
 MAX_HOSTS = 5
 MAX_GROUPS = 5
@@ -49,8 +50,9 @@ Rules:
 - Use ONLY the facts in the evidence package. Do not invent IP addresses, ports, numbers, dates or names.
 - Every claim and every recommended action must cite the IDs it relies on (E# or K#) in "refs".
 - Never say a device was compromised, hacked, infected or that an attack succeeded unless an E# fact says so.
-  Alerts show attempts and suspicious traffic, not proof.
+- Attribute sensor labels to the sensor. Use separate E# observations to establish attack intent or service impact.
 - R2 alone shows same-signature matches across destinations. Call it a scan only when other cited observations support that.
+- For a case consisting of SSDP discovery, suggest read-only checks such as confirming that the destination offers SSDP/UPnP.
 - Put what is not known in "uncertainty" (see "unknowns").
 - {risk_rule}
 - Plain language, about {max_words} words or fewer in total.
@@ -142,11 +144,16 @@ def build_evidence(conn: sqlite3.Connection, case_id: int, intent: str = "explai
     groups = conn.execute(
         "SELECT g.* FROM case_groups ig JOIN alert_groups g ON g.id = ig.group_id WHERE ig.case_id = ? "
         "ORDER BY g.count DESC, g.first_seen LIMIT ?", (case_id, MAX_GROUPS)).fetchall()
+    ssdp_only = (inc["rule"] == "single" and len(groups) == 1
+                 and is_ssdp_discovery_alert(groups[0]["sid"], groups[0]["proto"], groups[0]["dest_port"]))
     for g in groups:
         p.fact(f"Alert group: SID {g['sid']} \"{g['signature']}\" ({g['classtype'] or 'no classtype'}), "
                f"{g['src_ip']} -> {g['dest_ip']} port {g['dest_port'] if g['dest_port'] is not None else 'unknown'}"
                f"/{g['proto'] or '?'}, {g['count']} alerts from {_ts(g['first_seen'])} to {_ts(g['last_seen'])} UTC.",
                "group")
+    if ssdp_only:
+        p.fact("Suricata matched an SSDP discovery request pattern. The match alone does not establish "
+               "attack intent or service impact.", "observation")
     if ev.get("groups", 0) > len(groups):
         p.unknowns.append(f"{ev['groups'] - len(groups)} smaller alert groups are not listed.")
     if ev.get("tactics"):
@@ -164,16 +171,23 @@ def build_evidence(conn: sqlite3.Connection, case_id: int, intent: str = "explai
     else:
         p.unknowns.append("Whether any attempt succeeded: network alerts alone do not show it.")
     sids = [s["sid"] for s in ev.get("signatures", [])]
-    bundle = rag.retrieve_bundle(sids, list(ev.get("classtypes") or {}), ev.get("techniques", []),
-                                 " ".join([inc["title"], *(s["signature"] for s in ev.get("signatures", [])[:3])]),
-                                 method=method)
+    if ssdp_only:
+        # Keyed SID retrieval would reintroduce its DoS class and playbooks.
+        bundle = rag.retrieve_bundle([], text="SSDP", method=method)
+    else:
+        bundle = rag.retrieve_bundle(sids, list(ev.get("classtypes") or {}), ev.get("techniques", []),
+                                     " ".join([inc["title"], *(s["signature"] for s in ev.get("signatures", [])[:3])]),
+                                     method=method)
     p.know(bundle["items"])
     conf = confidence.score(bundle["items"], intent, bundle["missing_sids"])
     for gap in conf["gaps"]:
         p.unknowns.append(f"Evidence gap: {gap}")
-    return p.done(inc["band"], retrieval={"method": bundle["method"], "kb_version": bundle["kb_version"],
-                                          "score": conf["score"], "reasons": conf["reasons"]},
-                  scope="case", case_id=case_id, analysis_id=inc["analysis_id"], success_signal=bool(success))
+    result = p.done(inc["band"], retrieval={"method": bundle["method"], "kb_version": bundle["kb_version"],
+                                           "score": conf["score"], "reasons": conf["reasons"]},
+                    scope="case", case_id=case_id, analysis_id=inc["analysis_id"], success_signal=bool(success))
+    if ssdp_only:
+        result["ssdp_discovery_only"] = True
+    return result
 
 
 def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int, intent: str = "summarise_analysis",
@@ -203,11 +217,15 @@ def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int, intent: 
     sids: list[int] = []
     for inc in incs:
         ev = json.loads(inc["evidence_json"] or "{}")
+        is_ssdp = inc["title"] == SSDP_DISCOVERY_TITLE
         p.fact(f"Case \"{inc['title']}\": band {inc['band']}, score R {inc['score']:.1f} of 10, "
-               f"{inc['n_alerts']} alerts from {_ts(inc['first_seen'])} to {_ts(inc['last_seen'])} UTC.", "case")
-        for c, n in (ev.get("classtypes") or {}).items():
-            classes[c] = classes.get(c, 0) + n
-        sids += [s["sid"] for s in ev.get("signatures", [])[:1]]
+               f"{inc['n_alerts']} alerts from {_ts(inc['first_seen'])} to {_ts(inc['last_seen'])} UTC."
+               + (" The raw signature describes an SSDP discovery pattern, not the actor's intent or any "
+                  "impact on a service." if is_ssdp else ""), "case")
+        if not is_ssdp:
+            for c, n in (ev.get("classtypes") or {}).items():
+                classes[c] = classes.get(c, 0) + n
+            sids += [s["sid"] for s in ev.get("signatures", [])[:1]]
     if non_note > len(incs):
         p.unknowns.append(f"{non_note - len(incs)} lower-ranked cases are not listed.")
     note_cases = total - non_note

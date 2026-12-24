@@ -220,6 +220,7 @@ MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Mediu
   - Plain language; use ONLY the evidence.
   - Cite `E#`/`K#` in `refs`.
   - Never claim compromise or success unless the evidence says so.
+  - Attribute sensor labels to the sensor. For the single-group SSDP discovery case (A4), use the discovery observation, preserve uncertainty about intent and impact, and suggest read-only checks.
   - Put unknowns in `uncertainty`.
   - Restate (don't re-score) the band.
   - About 250 words or fewer.

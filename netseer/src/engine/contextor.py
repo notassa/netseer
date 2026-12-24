@@ -94,6 +94,10 @@ KILL_CHAIN = {t: i for i, t in enumerate(MITRE_TACTICS)}
 TITLE_ORDER = ("R4", "R3", "R2", "R1")
 RECON = {"attempted-recon", "network-scan", "successful-recon-limited", "successful-recon-largescale"}
 
+SSDP_DISCOVERY_TITLE = "SSDP discovery requests observed"
+_SSDP_SID = 2019102
+_SSDP_DEST_PORT = 1900
+
 
 def _forward_step(run: list[int], groups: list[Group]) -> bool:
     """True when a group shows a tactic later in the kill chain than a tactic of a group that started before it."""
@@ -172,8 +176,17 @@ def r2_title(destination_count: int) -> str:
     return f"Alerts across {destination_count} destination address{'es' if destination_count != 1 else ''}"
 
 
+def is_ssdp_discovery_alert(sid: int | None, proto: str | None, dest_port: int | None) -> bool:
+    """True for the known SSDP discovery signature (ET Open SID 2019102) on UDP 1900."""
+    return sid == _SSDP_SID and (proto or "").upper() == "UDP" and dest_port == _SSDP_DEST_PORT
+
+
 def _title(rule: str, members: list[Group], internal: Callable[[str | None], bool]) -> str:
     """Plain title from a fixed template for the case's strongest rule."""
+    if rule == "single" and len(members) == 1:
+        g = members[0]
+        if is_ssdp_discovery_alert(g.sid, g.proto, g.dest_port):
+            return SSDP_DISCOVERY_TITLE
     sig = Counter()
     for g in members:
         sig[g.signature or f"SID {g.sid}"] += len(g.alert_ids)

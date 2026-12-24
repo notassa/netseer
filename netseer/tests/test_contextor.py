@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from netseer.src.database import db
-from netseer.src.engine.contextor import run_contextor
+from netseer.src.engine.contextor import SSDP_DISCOVERY_TITLE, is_ssdp_discovery_alert, run_contextor
 from netseer.src.engine.logger import direction, parse_networks
 
 T0 = datetime(2026, 10, 21, 9, 0, tzinfo=timezone.utc)
@@ -28,12 +28,12 @@ def conn(tmp_path):
 
 def add_alert(conn, minute: float, src: str, dest: str, sid: int = 1000, *, dest_port: int = 22, priority: int = 2,
               classtype: str = "attempted-recon", severity: str | None = None, tactic: str | None = None,
-              signature: str | None = None, src_port: int = 40000) -> None:
+              signature: str | None = None, src_port: int = 40000, proto: str = "TCP") -> None:
     """Insert one alert `minute` minutes after T0."""
     conn.execute(
         "INSERT INTO alerts(analysis_id, ts, src_ip, src_port, dest_ip, dest_port, proto, sid, signature, classtype, "
-        "priority, sig_severity, mitre_tactic, direction, raw_json) VALUES (1, ?, ?, ?, ?, ?, 'TCP', ?, ?, ?, ?, ?, ?, ?, '{}')",
-        ((T0 + timedelta(minutes=minute)).isoformat(), src, src_port, dest, dest_port, sid,
+        "priority, sig_severity, mitre_tactic, direction, raw_json) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}')",
+        ((T0 + timedelta(minutes=minute)).isoformat(), src, src_port, dest, dest_port, proto, sid,
          signature or f"Signature {sid}", classtype, priority, severity, tactic, direction(src, dest, NETS)))
 
 
@@ -152,3 +152,43 @@ def test_reduction_counted(conn):
     assert (n_groups, n_cases) == (1, 1)
     group = conn.execute("SELECT * FROM alert_groups").fetchone()
     assert group["count"] == 100 and len(json.loads(group["alert_ids_json"])) == 100
+
+
+SSDP_SIGNATURE = "ET DOS Possible SSDP Amplification Scan in Progress"
+
+
+def _add_ssdp(conn, *, proto: str = "UDP", dest_port: int = 1900, sid: int = 2019102) -> None:
+    add_alert(conn, 0, "203.0.113.9", "10.0.0.5", sid=sid, dest_port=dest_port, proto=proto,
+              classtype="attempted-dos", signature=SSDP_SIGNATURE)
+
+
+def test_ssdp_discovery_single_case_title(conn):
+    _add_ssdp(conn)
+    assert is_ssdp_discovery_alert(2019102, "udp", 1900) and not is_ssdp_discovery_alert(2019102, "tcp", 1900)
+    run_contextor(conn, 1)
+    rows = cases(conn)
+    assert [r["rule"] for r in rows] == ["single"]
+    assert rows[0]["title"] == SSDP_DISCOVERY_TITLE
+    assert rows[0]["n_alerts"] == 1
+
+
+def test_migrate_ssdp_discovery_title_is_idempotent(conn):
+    _add_ssdp(conn)
+    run_contextor(conn, 1)
+    legacy = "ET DOS Possible SSDP Amplification Scan in Progress: 203.0.113.9 → 10.0.0.5"
+    conn.execute("UPDATE cases SET title = ? WHERE analysis_id = 1", (legacy,))
+    db._migrate(conn)                                          # second init/migration rewrites the title only
+    row = conn.execute("SELECT title, n_alerts FROM cases WHERE analysis_id = 1").fetchone()
+    assert row["title"] == SSDP_DISCOVERY_TITLE and row["n_alerts"] == 1
+    db._migrate(conn)                                          # and it stays put on the next startup
+    assert conn.execute("SELECT title FROM cases WHERE analysis_id = 1").fetchone()["title"] == SSDP_DISCOVERY_TITLE
+
+
+@pytest.mark.parametrize("sid, proto, dest_port", [(2019101, "UDP", 1900), (2019102, "TCP", 1900),
+                                                   (2019102, "UDP", 1901)])
+def test_ssdp_discovery_near_miss_keeps_signature_title(conn, sid, proto, dest_port):
+    _add_ssdp(conn, sid=sid, proto=proto, dest_port=dest_port)
+    run_contextor(conn, 1)
+    title = cases(conn)[0]["title"]
+    assert title != SSDP_DISCOVERY_TITLE
+    assert title.startswith(SSDP_SIGNATURE)

@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from netseer.ai.schemas import TEXT_FIELDS, ExplainOutput
 
-VERIFIER_VERSION = "1"  # bump when checks change
+VERIFIER_VERSION = "2"  # bump when checks change
 
 IP = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 PORT = re.compile(r"\bports?\s+(\d{1,5})\b", re.I)
@@ -34,6 +34,12 @@ OVERCLAIM = re.compile(r"\b(?:was|were|has been|have been|is|are|got)\s+(?:compr
                        r"(?:access|control)\b|\b(?:stole|exfiltrated)\b|\bsucceeded\b", re.I)
 HEDGE = re.compile(r"\b(?:may|might|could|possibl[ey]|perhaps|not|no|never|unknown|unclear|whether|if|unless|"
                    r"cannot|can't|isn't|wasn't|without)\b", re.I)
+SSDP_SIGNATURE = re.compile(r"""["'“”]\s*ET DOS Possible SSDP Amplification Scan in Progress\s*["'“”]""", re.I)
+SSDP_CLAIM = re.compile(r"\b(?:attempt(?:s|ed|ing)?|scan(?:s|ned|ning)?|ddos|dos|overload(?:s|ed|ing)?|"
+                        r"attack(?:ed|ing)|flood(?:ed|ing)|"
+                        r"denial[- ]of[- ]service)\b", re.I)
+SSDP_ACTION = re.compile(r"\b(?:block(?:ing)?|isolat(?:e|ing)|disabl(?:e|ing))\b", re.I)
+SSDP_NEGATION = re.compile(r"\b(?:not|no|never|cannot|can't|isn't|wasn't|without|avoid|don't)\b", re.I)
 SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
 
@@ -92,6 +98,14 @@ def verify(out: ExplainOutput, evidence: dict) -> dict:
                 flag("entity", sentence, f"{kind} {value} is not in the evidence")
             if not evidence.get("success_signal") and OVERCLAIM.search(sentence) and not HEDGE.search(sentence):
                 flag("overclaim", sentence, "asserts compromise or success that the evidence does not show")
+            if evidence.get("ssdp_discovery_only"):
+                guarded = SSDP_SIGNATURE.sub("", sentence)
+                claim = SSDP_CLAIM.search(guarded) and not HEDGE.search(guarded)
+                action = SSDP_ACTION.search(guarded) and not SSDP_NEGATION.search(guarded)
+                if claim or action:
+                    detail = ("suggests a disruptive response to SSDP discovery alone" if action else
+                              "asserts attack intent or impact that the SSDP discovery evidence does not show")
+                    flag("overclaim", sentence, detail)
 
     # 5 risk consistency (cases only: an analysis summary has no single band)
     if evidence.get("scope") == "case":

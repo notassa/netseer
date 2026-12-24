@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from netseer.src.api.deps import distinct_values, get_db, layout_context, render, require_user
 from netseer.src.engine.acp import ensure_acp
 from netseer.src.engine.constants import BANDS, DEVICE_TYPE_LABEL, FACTOR_NAMES, MITRE_TACTICS
-from netseer.src.engine.contextor import RECON
+from netseer.src.engine.contextor import RECON, SSDP_DISCOVERY_TITLE
 
 router = APIRouter(dependencies=[Depends(require_user)])
 
@@ -98,6 +98,7 @@ def case_detail(case_id: int, request: Request, conn: sqlite3.Connection = Depen
         **layout_context(request, conn, "cases"),
         "recon_before": recon_before,
         "attack_pairs": attack_pairs,
+        "ssdp": row["title"] == SSDP_DISCOVERY_TITLE,
         "n_pairs": len(pairs),
         "device_types": DEVICE_TYPE_LABEL,
         "inc": dict(row) | {"src_ips": json.loads(row["src_ips_json"]), "dest_ips": json.loads(row["dest_ips_json"])},

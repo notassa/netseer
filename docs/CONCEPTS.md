@@ -65,6 +65,7 @@ Enable the eve.json types `alert, anomaly, flow, dns, http, tls, dhcp, smb, ssh,
   - R4: MITRE tactic progression on one internal host: a later group shows a tactic **further along the kill chain** (ATT&CK tactic order) than an earlier group (e.g. Initial Access → Execution → C2). Two tactics in reverse order do not fire it.
   - **Recon stays its own case:** groups of recon classtypes (attempted-recon, network-scan, successful-recon-*) link only with recon groups, and R4 leaves them out. A case that follows a recon case on the same hosts shows "Preceded by recon" with a link.
   - The title uses the widest rule that fired (R4 > R3 > R2 > R1). An R2 title reads "Alerts across N destination addresses", with N counting the known destination addresses in the case. Source signatures remain in the evidence. L3 keeps its existing weight and describes the shared signature match.
+  - A single-group case for ET Open SID 2019102 on UDP destination port 1900 is titled "SSDP discovery requests observed". The detail shows source and destination and keeps the sensor signature in Alert groups and Raw alerts. The signature identifies a discovery pattern. Intent and service impact require further evidence.
 - Same SID for R2/R3: without it, unrelated signatures between busy hosts chained into one case (on UNSW-NB15 the two largest cases held 43% of the alerts). Forward order for R4: it gets the strongest L3 (9), so it must mean an actual progression.
 - Each case stores *which rule linked it*. Windows are tuned on UNSW-NB15.
 
@@ -188,6 +189,7 @@ Score: **0** no knowledge retrieved · **1** knowledge retrieved, but none of th
 2. Citation check: every claim and action cites an existing `E#`/`K#`.
 3. Entity check: IPs, ports, SIDs, CVEs, ATT&CK IDs, counts and timestamps must exist in the evidence package.
 4. Overclaim check: assertions of compromise or success are flagged unless the evidence confirms them.
+   For the SSDP discovery case in A4, the prompt asks for read-only checks. The verifier flags unsupported attack claims and disruptive advice that match its wording checks. Saved case explanations are checked when reopened and in the history badge.
 5. Risk consistency for case explanations: the stated band equals ACP's band.
 6. Faithfulness score (RAGAS-style, Es et al. 2024), run in evaluation only.
 

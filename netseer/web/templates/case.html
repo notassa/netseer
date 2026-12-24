@@ -54,16 +54,17 @@
 </div>
 {% if meta %}<p class="muted">Model {{ meta.model_version }}{% if meta.data_quality.unattributed_devices %} · device type not confirmed: {{ meta.data_quality.unattributed_devices | join(', ') }}{% endif %}{% if meta.data_quality.no_internal_device %} · no internal device involved{% endif %}{% if not meta.data_quality.ti_checked %} · threat intelligence not checked{% endif %}</p>{% endif %}
 
-<h2>Attack → Victim</h2>
+<h2>{% if ssdp %}Source → Destination{% else %}Attack → Victim{% endif %}</h2>
+{% if ssdp %}<p class="muted">Suricata flagged SSDP discovery traffic. The signature match alone does not establish attack intent or service impact.</p>{% endif %}
 <p class="muted">Source and destination as Suricata saw them{% if n_pairs > attack_pairs | length %} (top {{ attack_pairs | length }} of {{ n_pairs }} pairs){% endif %}.</p>
 {% macro host(ip, dev) %}<strong>{{ unk(ip) }}</strong>{% if dev %} <span class="muted">{{ dev.hostname or '' }} · {{ device_types.get(dev.type, dev.type) }}</span>{% elif ip %} <span class="muted">outside the LAN</span>{% endif %}{% endmacro %}
-<div class="table-wrap" tabindex="0" role="region" aria-label="Attack to victim table">
+<div class="table-wrap" tabindex="0" role="region" aria-label="{{ 'Source and destination table' if ssdp else 'Attack to victim table' }}">
 <table class="data">
-  <thead><tr><th>Attacker (source)</th><th></th><th>Victim (destination)</th><th>Alerts</th><th>Main signature</th></tr></thead>
+  <thead><tr>{% if ssdp %}<th>Source</th><th></th><th>Destination</th><th>Alerts</th>{% else %}<th>Attacker (source)</th><th></th><th>Victim (destination)</th><th>Alerts</th><th>Main signature</th>{% endif %}</tr></thead>
   <tbody>
   {% for p in attack_pairs %}
   <tr><td>{{ host(p.src, p.src_dev) }}</td><td aria-hidden="true">→</td><td>{{ host(p.dest, p.dest_dev) }}</td>
-      <td>{{ p.alerts }}</td><td>{{ p.top }}</td></tr>
+      <td>{{ p.alerts }}</td>{% if not ssdp %}<td>{{ p.top }}</td>{% endif %}</tr>
   {% endfor %}
   </tbody>
 </table>
