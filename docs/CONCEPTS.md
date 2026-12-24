@@ -185,6 +185,7 @@ Score: **0** no knowledge retrieved · **1** knowledge retrieved, but none of th
 - **Case Prompt Maker buttons:** "Explain simply", "What should I do now?", "Is this serious?", "Explain technically". They share case facts and use intent-specific instructions and required-evidence checks (A6).
 - **Generate Overall Summary:** uses the header-selected analysis. The prompt contains its total alerts, cases and internal devices, its full case-band breakdown and up to five non-Note cases ranked by score. It asks for a short plain-language triage summary with cited facts, a first case to review where one is listed, evidence limits and up to three prioritized defensive checks. The checks explain what to look for and when to ask IT for help. Saved summaries belong to the analysis and remain available when its cases are rebuilt. The bands belong to individual cases. With zero cases, the page shows the empty state without calling the model.
 - **Explanation cache key:** case or analysis, intent, evidence package, system prompt, intent template, model and verifier version; changing any of them gives a new explanation.
+- **G1 offline guidance candidate:** a separate reply contract lets a model select a scoped operational observation and a read-only step. NetSeer renders the observation, case band, first check, escalation condition and uncertainty from case evidence and fixed wording. The request carries observation IDs and types. The private export keeps the typed observations and their locators. The request identifier binds the reply to its evidence and policy. A missing or rejected reply yields deterministic guidance.
 
 ### A8. Hallucination check (verifier)
 1. Schema check (pydantic; retry once).
@@ -196,6 +197,8 @@ Score: **0** no knowledge retrieved · **1** knowledge retrieved, but none of th
 6. Faithfulness score (RAGAS-style, Es et al. 2024), run in evaluation only.
 
 The UI shows "Verified" or "N flagged claims" and highlights flagged sentences.
+
+G1 checks the selected observation against the items admitted to that request and tests prerequisites for the selected step. Reference matches alone cannot authorize guidance. Candidate sufficiency is 1 with case facts alone and 2 with eligible operational context after the item cap. The current reference KB cannot establish the applicability required for level 3. The candidate records checks for evaluation in private export files.
 
 ### A9. Security of NetSeer itself
 - **Auth:** Argon2id. Password policy per **NIST SP 800-63B-4**: at least 15 characters, checked against a common/breached-password blocklist, not equal to the username, no composition rules. Lockout: 5 failures → 5-minute lock, with a generic error message.

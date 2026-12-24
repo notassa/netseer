@@ -146,6 +146,12 @@ The pinned RUSSEL replay case 1 and the “What should I do now?” intent expor
 
 The rule KB stores SID without revision. Candidate exports expose that gap and keep the original rubric labeled as knowledge coverage. Capture locators establish where an observation came from. Independent relevance, revision-qualified guidance, token-budget sufficiency and live-run provenance remain open.
 
+### G1 · Offline checked guidance
+
+The offline evaluator exports a strict selection request and a canonical result for each retrieval method. A context ID binds the selection to the case's alert membership, EVE snapshot, retrieved references, item budget, intent and guidance policy. The reply selects a read-only step and, when required, one admitted observation. NetSeer renders the typed observation, first check, case band and evidence limits. Missing and rejected replies yield a deterministic case-alert check. Rejected text is retained in the private result outside the guidance fields.
+
+On the pinned RUSSEL case 1, all three methods admitted five observations and preserved the same 19 mandatory facts. A canned reply to the combined request selected `O2` and the linked-observation check. Exact and BM25 produced deterministic guidance. All six existing K1 files matched the earlier pinned export byte for byte. Synthetic checks covered stale context IDs, invalid references and actions, cap removal, reverse flow attribution and untrusted reply text. The DOCX reopened with the held-out result cells blank. These checks cover the offline contract. Provider runs, dashboard integration, independent relevance and action-quality review remain open.
+
 ### Pre-expert walkthrough
 
 

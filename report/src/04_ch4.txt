@@ -178,7 +178,7 @@ Live capture and analysis status | C4 | Completed. RAD steps 11–12 record live
 Bundle metadata, ordinal confidence, cache and live input consistency | C5 | Completed for the baseline. C5 RAD entry records LLM-free bundle export and input cursor tests.
 Overall Summary and Home PDF | C5 | Completed. Build record has synthetic summary and cleaned-copy PDF checks.
 Report-first R2 wording | C5 | Completed. Neutral title and factor reason checked against synthetic alerts and the copied RUSSEL analysis.
-New operational evidence and held-out evaluation | C5 | Offline candidate export implemented. Independent labels and held-out evaluation pending.
+New operational evidence and held-out evaluation | C5 | Offline evidence export and guidance reply checks implemented. Independent labels and held-out evaluation pending.
 Deployment hardening | Cutover | Planned. LAN-only deployment acceptance remains a separate check.
 @endtable
 The measurements in Table 4.13 retain their individual run contexts. They provide preliminary engineering evidence. Chapter 5 reserves results for the planned evaluation.
