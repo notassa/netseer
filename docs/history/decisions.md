@@ -129,3 +129,4 @@ The owner started the plan with its recommended choices unchanged. Details and t
 - **RAG + LLM interpretation is the main contribution; ACP is the core engine.** The owner reports the supervisor confirmed this.
 - **RF-1 stays on the webserver capture.** The labelled service scan (12 Nmap alerts) is an ACP case study, not an accuracy score. The other labelled attack steps raise no recognisable alerts on this sensor.
 - **Reference data:** line labels from AIT Log Data Set V2.1, with `labels.csv` for phase times only. The AMiner and Wazuh JSON files are not ground truth.
+- **Primary replay is CTU-SME-11** (owner, 2026-12-25; replaces AIT `russellmitchell` in that role). Reason: one flat /24 with mixed client devices, and per-flow labels. Four devices, 22 February 2023, one pcap each. The AIT webserver results stay as the completed baseline and ACP case study.

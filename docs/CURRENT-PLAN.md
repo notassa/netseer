@@ -28,7 +28,7 @@ Browser review of selected files on main, not an executed checkout. Line numbers
 | `netseer/ai/rag.py` lines 38, 97 and retrieve wrapper | Existing identifier lookup and FTS5 playbook ranking already form a knowledge branch. Preserve exact, BM25 and combined modes. Distinguish extra operational retrieval from case facts already supplied. |
 | `netseer/ai/verifier.py` lines 57–105 | Valid citations and entity presence anywhere in the evidence can still permit a fact attributed to the wrong record. Add a deliberately swapped citation fixture. |
 | `netseer/eval/acp_metrics.py` lines 21–30 | Reduction and band counts are useful. Add correctness and error analysis to detect over-merging. |
-| report/src/01_front_ch1.txt lines 19–24, 03_ch3.txt, docs/history/update-1-supervisor-scope.md | Existing objectives include user comprehension. Chapter 3 still describes UNSW validation. Separate that preliminary work from the planned AIT study and measured user work. |
+| report/src/01_front_ch1.txt lines 19–24, 03_ch3.txt, docs/history/update-1-supervisor-scope.md | Existing objectives include user comprehension. Chapter 3 still describes UNSW validation. Separate that preliminary work from the planned CTU-SME-11 study and measured user work. |
 
 A plausible false label path is established. The owner's specific incident remains unresolved without its evidence. It might start with the sensor signature, ACP, a cached explanation or UI text. Keep these separate in the defect ledger.
 
@@ -139,7 +139,7 @@ The following operational definitions adapt published methods to NetSeer. All ac
 
 ### Data and independent labels
 
-- Keep UNSW-NB15 work as preliminary. Use the planned [AIT Log Data Set V2.1](https://zenodo.org/records/19483937) russellmitchell scenario as the primary replay where feasible. Inventory the archive and its sensor vantage points before promising coverage. The separate [AIT Alert Data Set](https://zenodo.org/records/8263181) can support development fixtures. Do not count related scenarios in two datasets as independent replications.
+- Keep UNSW-NB15 work as preliminary. The primary replay is [CTU-SME-11](https://doi.org/10.5281/zenodo.7958259): four devices on one flat `192.168.1.0/24` LAN, 22 February 2023, merged to approximate a switch mirror port. Each pcap covers one device, so check for packets duplicated across pcaps before counting. Its benign/malicious labels are per Zeek flow; they are not case-membership labels. The completed AIT `russellmitchell` webserver replay stays as the recorded engineering baseline. The separate [AIT Alert Data Set](https://zenodo.org/records/8263181) can support development fixtures. Do not count related scenarios in two datasets as independent replications.
 - Save capture hash, time zone, clock offset, sensor perspective, replay command, configuration and rule hashes, EVE hash, build, hardware and model settings. Never join fresh EVE to original labels by line number. Define time tolerance from clock evidence, endpoint direction, ports/protocol, and event meaning before matching. Record supported, ambiguous and unmatched associations separately. Unmatched does not imply benign.
 - Split by independent activity episode, keeping overlapping windows, duplicates and related captures together. Prefer held-out scenarios. If only one is feasible, use disjoint episodes with guard intervals and state that results are within-scenario. Freeze tuning values and case selection before test. Keep regression fixtures separate.
 - Independently label expected group and case membership, scan-like behavior yes/no/unknown, authorization yes/no/unknown, acceptable first actions, prohibited claims and required evidence per intent before inspecting output. Ask a supervisor or qualified reviewer to adjudicate disputed examples. Keep disagreements and label provenance. If no independent review is available, identify single-reviewer limitations. Never use a model's own output as truth.
@@ -254,6 +254,7 @@ The links below distinguish research precedent from project-specific decisions. 
 11. [Kersten et al., SOUPS 2023](https://www.usenix.org/conference/soups2023/presentation/kersten). Structured first-line investigation. Adapt tasks for small-office administrators and test transfer explicitly.
 12. [AIT Log Data Set V2.1](https://doi.org/10.5281/zenodo.19483937). Line-level attack labels used as reference for the scan case study.
 13. [Landauer et al., CSET 2024](https://doi.org/10.1145/3675741.3675748) and the [AIT Alert Data Set](https://doi.org/10.5281/zenodo.8263181). Attack phase times in `labels.csv`.
+14. [CTU-SME-11](https://doi.org/10.5281/zenodo.7958259). Primary replay, with per-flow labels.
 
 ## 9. Accepted parts of the owner's updates
 
@@ -270,7 +271,7 @@ Added 25 December 2026. The owner accepted these choices when starting this plan
 | Item | State | Where it continues |
 |---|---|---|
 | 1 BM25-to-prompt bundle, 2 confidence rubric (0–3) | Built. Rubric not independently validated | §5 RAG experiment, step 2 |
-| 3 AIT offline benchmark | Descriptive replay done, labels missing | B0, E1 |
+| 3 Offline benchmark (CTU-SME-11) | CTU-SME-11 replay not run; AIT descriptive baseline done; episode labels missing | B0, E1 |
 | 4 Replay and restart consistency | Live tick commits atomically | A06 fixture |
 | 5 Grouping quality | Link provenance built. False merges and splits unmeasured | §5 ACP experiment |
 | 6 Severity and device attribution | Aligned: device type (I1) is evidence only | – |

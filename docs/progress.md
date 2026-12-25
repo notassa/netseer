@@ -4,6 +4,7 @@ Last updated: 2026-12-25
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-25] Make CTU-SME-11 the primary replay in the plan and report text; four device captures and labels stored outside the repo, not yet run through ACP
 - [2026-12-25] ACP scan case study: scan traced to 2 cases; checksum noise causes 9 of 10 High cases; fix proposed, not applied
 - [2026-12-25] AIT attack labels checked and prepared for the ACP scan case study
 - [2026-12-25] Add the accepted parts of the owner's two updates to CURRENT-PLAN §9 (tickets K2, K3), correct the "not adopted" label, and remove duplicate or outdated text from docs/ and report/
