@@ -1,3 +1,5 @@
+> **Status (2026-12-25): partly accepted by the owner.** Accepted parts, conflicts and new tickets are in `docs/CURRENT-PLAN.md` §9. Work from that file. Kept as the original text.
+
 # NetSeer — RAG-Centric Revamp Analysis Brief
 
 ## 1. Agent assignment

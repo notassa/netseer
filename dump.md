@@ -15,7 +15,8 @@ Kept in step with `docs/README.md`, which has the details.
 1. A2: rerun the case-link check on `RUSSEL merged`
 2. K1: rerun the evidence retrieval check on the merged capture
 3. G1: rerun the guidance check, then the E1 trial run with the local AI
-4. LLM: find out why 2 of 8 local AI replies ran too long, and propose a fix
+4. K2: use related network records in the app's explanations (needs your approval of the CONCEPTS edit)
+5. LLM: find out why 2 of 8 local AI replies ran too long, and propose a fix
 
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 

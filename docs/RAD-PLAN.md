@@ -23,7 +23,7 @@ NetSeer is a post-detection alert interpretation layer on top of Suricata (FYP2,
 - Hardware: 256 GB SATA, 16–24 GB RAM.
 
 ## RAD loop
-Each construction cycle runs **build → test → demo to Oriental Tech/supervisor → log feedback → refine**, and ends with a working, demo-able increment. `docs/feedback-log.md` records each session (date, who, what was shown, feedback, change made). This is the evidence for report Ch.4–5.
+Each construction cycle runs **build → test → demo to Oriental Tech/supervisor → log feedback → refine**, and ends with a working, demo-able increment. The "Feedback log" below records each session (date, who, what was shown, feedback, change made). This is the evidence for report Ch.4–5.
 
 ## MoSCoW
 | Priority | Items |
@@ -70,12 +70,8 @@ Cycles C1–C5 as in the schedule; step-level detail and checks are in the brief
 
 ### Phase 4 — Cutover (W9–W10)
 1. **Deploy:** systemd (`netseer`, `ollama`, `netseer-live@`), `config/nginx/netseer.conf` with TLS (local CA), UFW allowing only the LAN, log rotation, retention setting.
-2. **Hardening:** OWASP ASVS 5.0 walk-through; ISO/IEC 27001:2022 Annex A mapping (report Table 4.9); OWASP ZAP baseline scan.
-3. **Evaluation (report §3.4):**
-   - **Suricata validation:** TP/FP/uncertain per UNSW-NB15 category.
-   - **ACP:** volume reduction %, group/incident purity against GT, traceability = 100%; risk-model sanity (ordering vs expert ranking).
-   - **AI:** faithfulness, unsupported-claim rate, accuracy on about 30 sampled incidents, uncertainty clarity, action relevance (expert Likert).
-   - **System:** seconds per MB, live alert delay, LLM latency, CPU/RAM; SUS; comprehension study (raw alert vs NetSeer explanation).
+2. **Hardening:** OWASP ASVS 5.0 walk-through; ISO/IEC 27001:2022 Annex A mapping (report Table 4.11); OWASP ZAP baseline scan.
+3. **Evaluation (report §3.4):** follow protocol RF-1, `docs/CURRENT-PLAN.md` §5. UNSW-NB15 results are preliminary.
 4. **Report:** Ch.4–6 and the CONCEPTS A11 items (hybrid risk model, hardware, password length, real-time scope); add screenshots via `report/tools/build_report.py`.
 
 ## Verification (how each increment is proven)
@@ -100,4 +96,10 @@ Ticket status is in `docs/README.md`. Evidence for finished steps: `docs/history
 - Retrieval confidence rubric (CONCEPTS A6): confirm it, or validate it on labelled held-out bundles.
 - KB gap: no playbook matches `shellcode-detect`. Add one or accept the gap.
 - Live discovery scan: recorded as not verified on hardware until the owner installs its tools, unit and sudoers line. Current state unknown.
-- Physical mirror check: fresh TCP from a mirrored client and capture-to-browser timing are still unmeasured.
+- Physical mirror check: a fresh mirror case and EVE-to-case timing were recorded on 2026-12-24 (`report/REVISION-NOTES.md`, "Development guidance pilot and live coverage"). Fresh TCP from a mirrored client and capture-to-browser timing are still unmeasured.
+
+## Feedback log
+One row per real demo or feedback session. This is evidence for report Ch.4–5: record only sessions that happened.
+
+| Date | Cycle | Who | What was shown | Feedback | Change made |
+|---|---|---|---|---|---|

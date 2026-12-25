@@ -5,7 +5,7 @@ Agents work from `docs/`. This folder is yours.
 ## Waiting on you
 1. **Independent reviewer.** Someone other than you or the AI must label the test episodes. Without this, the Chapter 5 results stay blank.
 2. **Device types.** Open `RUSSEL merged` in NetSeer and confirm its devices.
-3. **Demos.** Cycles C1–C5 have not been signed off. Each session gets a row in `docs/feedback-log.md`.
+3. **Demos.** Cycles C1–C5 have not been signed off. Each session gets a row in `docs/RAD-PLAN.md`, "Feedback log".
 4. **For the demo:** show a saved explanation you have already read. In repeated runs, 2 of 8 local AI replies were slow (4–5 minutes) and got flagged.
 
 Your data: dataset in `~/netseer-data/ait-webserver/`, report evidence in `~/netseer-data/evidence/`, database backup from before the merged import in `~/netseer-data/backup/`. All on this one disk, so keep a copy elsewhere.

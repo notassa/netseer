@@ -5,7 +5,7 @@ Read only for report or evidence work. Start at `docs/README.md` for everything 
 | File | Use |
 |---|---|
 | `src/*.txt` | Report text, one file per chapter. **Edit here**, never in the .docx |
-| `REVISION-NOTES.md` | Evidence register: requirements, B0–E1 measurements, limits. Revision 3 is current, Revision 2 is history |
+| `REVISION-NOTES.md` | Evidence register: requirements, B0–E1 measurements, limits, submission checklist, rebuild steps |
 | `WRITEUP.md` | Plain explanation of NetSeer, Tables 4.12/4.13 data (§8), limits (§9), demo script and commands (§10) |
 | `tools/build_report.py`, `tools/finalize.ps1` | Build the .docx, then update fields and export the PDF in Word on Windows |
 | `assets/` | Figures |

@@ -2,7 +2,7 @@
 
 **Agent handoff · 24 December 2026 · AI-Assisted Alert Interpretation System for Intrusion Detection Monitoring**
 
-> **Plan in force.** Written 24 December 2026; the text below is as handed over. Ticket status: `docs/README.md`. `UPDATE.md` is now `docs/history/update-1-supervisor-scope.md`, `WRITEUP.md` is in `report/`, and the RAD build record is `docs/history/build-record.md`. Repository links were changed to local paths on 25 December; read the local files, never GitHub.
+> **Plan in force.** Written 24 December 2026; §§1–8 are as handed over; §9 adds the accepted parts of the owner's two updates. Ticket status: `docs/README.md`. `UPDATE.md` is now `docs/history/update-1-supervisor-scope.md`, `WRITEUP.md` is in `report/`, and the RAD build record is `docs/history/build-record.md`. Repository links were changed to local paths on 25 December; read the local files, never GitHub.
 
 ## Start here
 
@@ -56,7 +56,7 @@ Use the report toolchain and preserve table syntax, citations, university format
 | 02_ch2.txt | Preserve the four-column Table 2.5. In §2.4.3 or equivalent distinguish case facts, operational retrieval, lexical/identifier knowledge retrieval and generation. Compare substantive prior work [1–10]. Keep NetSeer's proposal in the final gap paragraph. | Every comparison has a primary source and a limitation. No unsupported novelty claim. |
 | 03_ch3.txt | Keep RAD and live FR7. Replace outdated test design with §§5–7 below. Include sampling, excluded cases, unit of analysis, baselines, human rubric and planned decision rules. Reconcile §3.4.3 numbering with available draft. | Protocol version and data split frozen before tuning. |
 | 04_ch4.txt | Rewrite R2 row and example, explain transitive links and score effects, draw both retrieval branches and fallback. Audit risk formula, device factor, worked example and health numbers against scorer and tests. Mark planned work explicitly. | Tables 4.12/4.13 use demonstrated progress and run IDs only. Reconcile revision notes' health 53 with any older 62 examples by recalculation. |
-| 05_refs.txt and later chapters | Check authors, venue, DOI, page/section, cited claim and limitations. Prepare Chapter 5 empty result tables and Chapter 6 objective-by-objective conclusions template in the actual report workflow. | Distinguish unavailable, planned, attempted and measured. Never substitute zero for missing evidence. |
+| 07_refs.txt and later chapters | Check authors, venue, DOI, page/section, cited claim and limitations. Prepare Chapter 5 empty result tables and Chapter 6 objective-by-objective conclusions template in the actual report workflow. | Distinguish unavailable, planned, attempted and measured. Never substitute zero for missing evidence. |
 
 **Gap paragraph.** Prior systems combine security telemetry and domain knowledge through SIEM queries, knowledge graphs and task-specific retrieval [3–5]. This study examines the incremental value of retrieving related, capture-scoped network events alongside exact and lexical knowledge lookup for an existing case. It tests how often the combined evidence supports an appropriate first check for a small-network administrator, how often the system overstates a scan, and what the additional processing costs on the target host.
 
@@ -252,6 +252,51 @@ The links below distinguish research precedent from project-specific decisions. 
 9. [How to Evaluate Entity Resolution Systems, 2024 manuscript](https://arxiv.org/abs/2404.05622). Pairwise evaluation adapted to grouped records. A methodological transfer from another domain.
 10. [ALCE, EMNLP 2023](https://aclanthology.org/2023.emnlp-main.398/) and [RAGAS, EACL 2024](https://aclanthology.org/2024.eacl-demo.16/). Citation correctness, completeness and faithfulness. Retain human adjudication for the primary study.
 11. [Kersten et al., SOUPS 2023](https://www.usenix.org/conference/soups2023/presentation/kersten). Structured first-line investigation. Adapt tasks for small-office administrators and test transfer explicitly.
+
+## 9. Accepted parts of the owner's updates
+
+Added 25 December 2026. The owner accepted these choices when starting this plan. The originals stay in `docs/history/` for reference; agents work from this file.
+
+**Choices**
+
+1. **Two-branch retrieval is the core contribution.** ACP (grouping, correlation, scoring, enrichment) stays as built, because `update-1-supervisor-scope.md` §1 lists it as supervisor-approved.
+2. **Embeddings stay out of the app.** K3 may test dense retrieval, rank fusion and reranking offline, only if BM25 misses relevant passages.
+3. **Live capture stays required.**
+
+**Update 1 (supervisor scope): state of its nine items**
+
+| Item | State | Where it continues |
+|---|---|---|
+| 1 BM25-to-prompt bundle, 2 confidence rubric (0–3) | Built. Rubric not independently validated | §5 RAG experiment, step 2 |
+| 3 AIT offline benchmark | Descriptive replay done, labels missing | B0, E1 |
+| 4 Replay and restart consistency | Live tick commits atomically | A06 fixture |
+| 5 Grouping quality | Link provenance built. False merges and splits unmeasured | §5 ACP experiment |
+| 6 Severity and device attribution | Aligned: device type (I1) is evidence only | – |
+| 7 Threat-intelligence states | Open | §3, A07 fixture |
+| 8 Summary verification | Cache key built. Check of each claim against its own cited record open | §4 Verification, G1 |
+| 9 Dashboard and live operation | Built. Capture-to-browser time unmeasured | `RAD-PLAN.md`, open items |
+
+**Update 2 (RAG revamp): compared with the code on 25 December**
+
+| Update 2 | State | Evidence or gap |
+|---|---|---|
+| §3 managed Suricata | Have | `netseer/src/engine/ingest.py:345` runs it for uploads, `config/systemd/netseer-live@.service` for live |
+| §4.1 raw records plus queried fields | Partial | `alerts.raw_json` keeps each alert. Flow, DNS and HTTP records stay in the analysis's `eve.json` |
+| §4.2–4.3 lighter aggregation, on-demand context instead of enrichment | Not adopted | Conflicts with the approved ACP scope (choice 1) |
+| §5.1 operational context | Partial | `netseer/src/engine/operational.py:256` reads flow, DNS and HTTP records for offline cases. Only `netseer/eval/rag_bundles.py` calls it; the app does not. K2 |
+| §5.2 knowledge retrieval | Have (exact + BM25) | `netseer/ai/rag.py:38`. No embeddings. K3 |
+| §5.3 cited, structured answer | Partial | `netseer/ai/schemas.py:24`; `netseer/ai/verifier.py:63` checks that cited IDs exist, not that they support the claim. G1 |
+| §6 dashboard without the model | Have | First check is deterministic: `netseer/src/api/routers/cases.py:118`, `ai.py:187` |
+| §7 Experiment A, evidence ablation | Planned | A0–A3 match RAG-R0, R2, R1 and R3 in §5 |
+| §7 Experiment B, retrieval methods | Partly planned | Exact, BM25 and combined in §5. Dense and hybrid in K3 |
+| §10 clean installation | Missing | No installation check is recorded. Do it in cutover (`RAD-PLAN.md`, Phase 4) |
+
+**New tickets.** Each starts only after the owner approves it. Fill in the brief as §6 requires.
+
+| Ticket | Depends on | Work and proof | Rollback |
+|---|---|---|---|
+| K2 operational retrieval in the app | K1 and G1 rerun on the merged capture; `CONCEPTS.md` A6 edit approved | Add the K1 observations to the evidence package for offline cases, cited like other facts and included in the cache key. Reading must not block a page: K1 took 14.75 s on an 890 MB file. Show the gap when records are missing. Live cases keep the current behaviour until capture-run provenance is checked. Pass K01, K03, A06 and G01. | Case facts plus knowledge branch, as today |
+| K3 dense retrieval experiment (optional) | K1 with independent relevance labels showing BM25 misses | Offline only. Compare BM25, dense, BM25 + dense with rank fusion, and optional reranking on the same labelled bundles, with cost on this host. Values in Update 2 (k = 60, top 20, top 5) are starting points. New dependencies need the owner's approval. | Nothing in the app changes |
 
 ## Copy-ready kickoff
 

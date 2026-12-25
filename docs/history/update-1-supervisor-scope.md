@@ -1,3 +1,5 @@
+> **Status (2026-12-25): mostly built.** §1 is the supervisor-approved scope. The state of each §2 item and the open work are in `docs/CURRENT-PLAN.md` §9. Kept as the original text.
+
 # NetSeer master list
 
 This consolidates the approved scope, remaining fixes, evaluation plan, report deliverables, and references from the conversation.

@@ -117,3 +117,10 @@ Moved from `docs/progress.md` (2026-11-18). Rules that the owner confirmed belon
 - **RF-1 dataset is the merged AIT webserver capture** (owner decision). `RUSSEL` stays for the results already measured on it.
 - **Report evidence is kept in `~/netseer-data/evidence/`** (owner decision), copied from `/tmp/netseer-scratch/` and verified identical.
 - **`docs/CURRENT-PLAN.md` uses local paths** instead of GitHub links, so agents never fetch the repository to read a file they already have.
+
+### Owner's updates (2026-12-25)
+The owner started the plan with its recommended choices unchanged. Details and the comparison with the code: `docs/CURRENT-PLAN.md` §9.
+- **Update 2 (RAG revamp) is partly accepted.** It had been labelled "not adopted" without the owner being asked; that label was wrong.
+- **Two-branch retrieval is the core contribution; ACP stays as built.** Replacing ACP with on-demand SQL would need supervisor approval and would invalidate existing measurements.
+- **Embeddings, rank fusion and reranking** may be tested offline only (K3), after independent labels show that BM25 misses relevant passages.
+- **Live capture stays required.**

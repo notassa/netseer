@@ -7,7 +7,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
 - **Last recorded full test run:** 407 passed (2026-12-25, `docs/history/build-record.md`).
 
-| Ticket (CURRENT-PLAN §6) | State | What is left |
+| Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
 | D0, D1 audit and report baseline | Done | Word pagination on Windows |
 | B0 freeze baseline and data | In progress | Repeated on the merged capture. Independent episode labels, cross-host clock bounds, split, stage limits |
@@ -16,6 +16,8 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 | K1 two-branch retrieval | Offline export checked | Independent relevance labels, sufficiency after truncation, model integration |
 | G1 checked guidance | Offline contract checked | Dashboard integration, independent quality review |
 | U1 first check in the UI | Done | Independent review of action quality |
+| K2 operational retrieval in the app | Not started | K1 and G1 reruns, owner's approval of the CONCEPTS A6 edit and the ticket (CURRENT-PLAN §9) |
+| K3 dense retrieval experiment | Optional, blocked | Independent relevance labels that show BM25 misses |
 | E1 locked experiments | **Blocked** | Needs B0's labels and split. All 14 Chapter 5 result cells stay blank until measured |
 
 **Needs the owner or a reviewer** (details: `forme/README.md`):
@@ -31,7 +33,8 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 1. **A2 on `RUSSEL merged`.** Done when: current code's groups, memberships, titles, factors and scores are compared with P1 (`ac55260`) on the merged input, rule runs and linked cases are counted, and the result is recorded. Input: `b0-merged/`.
 2. **K1 on the merged capture.** Done when: exact, BM25 and combined exports exist for a case, the mandatory facts match across methods, and each observation traces to its EVE line.
 3. **G1, then the E1 trial run.** Done when: the G1 reply contract and fallback checks pass on the new K1 export, and the development pilot is repeated with the local model. Not held-out scoring.
-4. **LLM reply length.** Done when: the cause of the two 900-token replies is shown from `b0-merged/model/` or new runs, and a fix is proposed. Don't apply it without the owner's OK.
+4. **K2 operational retrieval in the app** (CURRENT-PLAN §9). Needs the owner's approval of the CONCEPTS A6 edit first. Done when: an offline case's explanation can cite related flow, DNS or HTTP records, the page stays responsive, and fixtures K01, K03, A06 and G01 pass.
+5. **LLM reply length.** Done when: the cause of the two 900-token replies is shown from `b0-merged/model/` or new runs, and a fix is proposed. Don't apply it without the owner's OK.
 
 **Blocked:** E1 held-out scoring, until an independent reviewer completes the episode labels.
 
@@ -60,16 +63,15 @@ Find a section with `grep -n '^##' <file>`, then read that line range.
 2. `CONCEPTS.md`: what NetSeer does today. Section numbers A0–A17 are cited in code; never renumber them.
 3. `PROTOTYPE-BRIEF.md`: how it is built. Same rule for its § numbers.
 4. `CURRENT-PLAN.md`: what to change next. Where it differs from CONCEPTS, propose the CONCEPTS edit first.
-5. `RAD-PLAN.md`: schedule.
+5. `RAD-PLAN.md`: schedule, open items and the demo feedback log.
 
 `history/` never overrides anything above. Its wording and paths may be out of date.
 
 ## Files here
 - `CONCEPTS.md`, `PROTOTYPE-BRIEF.md`, `CURRENT-PLAN.md`, `RAD-PLAN.md`, `UI-STANDARDS.md`: as above.
 - `progress.md`: change log, one line per finished task.
-- `feedback-log.md`: real demo sessions only. Empty so far.
 - `screenshots/`: images the report build uses. Names in brief §12.
-- `history/`: `build-record.md` (test evidence per step), `decisions.md`, `dump-reviewed.md`, `risk-scoring-redesign.md`, `kickoff.md`, and the two superseded UPDATE documents (`update-1-supervisor-scope.md` §1 is the supervisor-approved scope that CURRENT-PLAN preserves; `update-2-rag-revamp-brief.md` was not adopted).
+- `history/`: `build-record.md` (test evidence per step), `decisions.md`, `dump-reviewed.md`, `risk-scoring-redesign.md`, and the owner's two updates (`update-1-supervisor-scope.md`: supervisor-approved scope in §1, mostly built; `update-2-rag-revamp-brief.md`: RAG revamp, partly accepted). CURRENT-PLAN §9 holds the accepted parts.
 
 ## Data outside the repo
 AIT V2.1 `russellmitchell` webserver data: `~/netseer-data/ait-webserver/`. In `logs/suricata/`, `log.pcap` is the merge of `log.pcap.1642684648` and `log.pcap.1643023053`. Pinned evidence: `~/netseer-data/evidence/` (`b0-merged/` is the current baseline). Never commit captures or logs.

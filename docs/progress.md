@@ -4,6 +4,7 @@ Last updated: 2026-12-25
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-25] Add the accepted parts of the owner's two updates to CURRENT-PLAN §9 (tickets K2, K3), correct the "not adopted" label, and remove duplicate or outdated text from docs/ and report/
 - [2026-12-25] `- next` in dump.md approves and runs one item from the new "Up next" list
 - [2026-12-25] Import the merged AIT capture as analysis 18, repeat the B0 baseline on it, move report evidence to permanent storage, and point CURRENT-PLAN at local files instead of GitHub
 - [2026-12-25] Restructure documentation: docs/README.md as the agent entry point, CURRENT-PLAN.md in force, history/ for past records, forme/ for the owner, AIT data moved out of the repo; correct three entries dated 2027-02-22 to their commit date

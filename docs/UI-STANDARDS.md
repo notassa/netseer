@@ -2,30 +2,6 @@
 
 Put the main task within easy reach on each page. Let short cards fit their content. Limit the height of charts and preview tables where their size pushes useful controls down. Use the page as the primary vertical scroll surface.
 
-## Layout before the standards
-
-Playwright measured the `unsw` analysis in Chromium on a cleaned database copy. Section positions are measured from the top of the page.
-
-| Measurement | 1366 × 768 | 390 × 844 |
-| --- | ---: | ---: |
-| Network Analyses card height | 810 px | 894 px |
-| Alert table heading position | 1,019 px | 1,907 px |
-| Internal devices heading position | 1,421 px | 1,860 px |
-| Raw alerts heading position on one case | 3,912 px | 6,741 px |
-
-On desktop, Traffic Source also measures 810 px because the grid stretches it alongside Analyses. On Home, the summary and chart use 239 px and 320 px before the risk and case cards. At both widths the audited pages fit horizontally, but the primary tables on Alerts and Devices start below the initial viewport.
-
-## Initial layout after the card sizing changes
-
-The same analysis produced these measurements in both themes before the move to visualization-first layouts.
-
-| Measurement | 1366 × 768 | 390 × 844 |
-| --- | ---: | ---: |
-| Network Analyses card height | 371 px | 399 px |
-| Network Analyses scroll frame height | 292 px | 320 px |
-| Alert table heading position | 136 px | 260 px |
-| Internal devices heading position | 179 px | 332 px |
-
 ## Card and table standards
 
 | Component | Default |
