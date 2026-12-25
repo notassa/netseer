@@ -109,6 +109,13 @@ Fixture IDs refer to the report-first plan §6. Paths in the table name source b
 | §2.10, structured first-line investigation | [Kersten et al. (2023), abstract and pp. 97–111](https://www.usenix.org/conference/soups2023/presentation/kersten) | SOC analyst experiment. Participant comprehension in NetSeer remains unmeasured. |
 | §3.4.1, select AIT captures and scope source labels | [AIT V2.1 record, dataset structure, labels and files](https://zenodo.org/records/19483937) | AIT labels identify original logs. Fresh EVE requires separate event matching. |
 
+### CTU-SME-11 merged capture (2026-12-25)
+Four device pcaps of 22 February 2023 (`.50`, `.19`, `.105`, `.108`), merged with `mergecap`, ordered with `reordercap`, then `editcap -w 0.001` (Wireshark 4.2.2). 5,060,807 packets in, 2,492,113 identical packets within 1 ms removed, 2,568,694 kept (1,522,400,651 bytes). Input and output hold the same 2,518,495 distinct packet contents. SHA-256 `d7799591a5ef5374dc2fab47e72744b4de5279a24bd78e1d21c79d534e12e884`.
+
+Reason: the publisher's pcaps contain nearly every packet twice, mostly within 10 µs. On single devices, removing the copies cut Suricata alerts from 6,185 to 3,455 (Windows7AD-1) and 1,343 to 1,194 (Echo). Suricata with the NetSeer configuration (`-k none`, HOME_NET 192.168.1.0/24, EXTERNAL_NET any) raises 49,624 alerts on the merged file. ACP has not been run on it.
+
+Limit: a genuine identical packet sent again within 1 ms is also removed.
+
 ### Existing AIT run (B0 inventory)
 
 The owner identified `RUSSEL`, offline analysis 15, as the AIT V2.1 `russellmitchell` input. Its PCAP matches the SHA-256 stored in `analysis_files`, and the matching EVE output is already present. The capture spans 2022-01-20 13:17:28 through 2022-01-24 11:17:33 UTC as recorded by NetSeer. Suricata 8.0.7 logged 973,271 alerts, and the stored 973,272 includes one NetSeer port-scan check alert. The database has 26,084 alert groups and 673 cases and shows device attribution pending. The three cases linked by R1 and R2 contain 877,393 alerts (90.1% of the stored alerts). Their size warrants membership review against independent episode labels.
