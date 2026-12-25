@@ -9,6 +9,36 @@ Report source is `report/src/`. The implementation baseline is `c2f248b`; the pl
 
 The baseline used Python 3.12.3, SQLite 3.45.1 with FTS5 and Suricata 8.0.7. The measured 358-test baseline applies to the working tree, including the existing AI template capitalisation change. Network health and I1 scoring were part of Revision 2 and are no longer in the model; the Revision 2 change log is in git history. The current worked example uses `P(d)` of 0.216 and 0.494. Windows Word finalisation and missing screenshots remain open. Report results from separate runs retain their run context. RF-1 defines prospective methods. The AIT capture list, time alignment, scoring limits and independent labels still need to be frozen before tuning.
 
+### ACP scan case study and checksum noise (2026-12-25)
+
+Case study on one labelled attack step, the service scan of 2022-01-24. It is not an accuracy figure. Files: `~/netseer-data/evidence/acp-scan-case/` (`scan-alerts.csv`, `compare.py`, `result-all.json`, `result-nochecksum.json`). `compare.py` reruns ACP on a copy of analysis 18. With all alerts it reproduced every stored case title, rule, count, band and score.
+
+**The scan.** The 12 Nmap alerts form 4 groups in 2 cases, one per source, both linked by R1.
+
+| | Case 3386 | Case 3391 |
+|---|---|---|
+| Source | 192.168.230.122 | 172.19.131.174 (VPN server) |
+| Alerts / signatures | 6 / 2 | 11 / 7 |
+| Destination ports tried on the webserver (SYN) | 2 | 1,761 |
+| Likelihood (High from 6.0) | 5.88 | 6.06 |
+| Impact (Medium from 3.0) | 2.5 (port 80) | 3.0 (port 3306) |
+| Score / band | 1.82 / Low | 2.24 / High |
+
+The wider scan ranks higher, which is reasonable. The two-step band gap comes from two cut-offs crossed by small margins; crossing only one gives Medium. ACP does not say that both cases belong to one scan.
+
+**Checksum noise.** 1,065,707 of 1,137,942 stored alerts (93.65%) are "invalid checksum"; 1,065,611 of them have the webserver itself as source. This fits checksum offloading, where the network card fills in the checksum after the capture point. The publisher's webserver EVE has none. Ingest already uses `-k none`, which stops Suricata from dropping these packets but not from alerting on them.
+
+| Item | All alerts | Without "invalid checksum" |
+|---|---:|---:|
+| Alerts | 1,137,942 | 72,235 |
+| Groups | 29,694 | 154 |
+| Cases | 795 | 130 |
+| High / Medium / Low / Note | 10 / 79 / 539 / 167 | 1 / 12 / 83 / 34 |
+| Reduction to groups / cases | 97.39% / 99.93% | 99.79% / 99.82% |
+| ACP time, one run | 13.7 s | 0.7 s |
+
+Nine of the ten High cases disappear or lose High; the one left is scan case 3391. Case 3405 holds 212,319 alerts, 212,292 of them checksum alerts. Both scan cases are unchanged. No rule or constant was changed; the fix is with the owner.
+
 ### B0 repeated on the merged capture (2026-12-25)
 
 **This is the current baseline.** The owner chose the merged webserver capture, `log.pcap` in `~/netseer-data/ait-webserver/logs/suricata/`, as the RF-1 dataset. It holds 2,364,461 packets from 2022-01-20 13:17:28.097486 to 2022-01-25 06:56:56.499919 UTC, the sum of the two rotations (2,065,276 + 299,185). `RUSSEL merged` (analysis 18) contains it. `RUSSEL` (analysis 15) and every other AIT measurement in this file, including K1, G1, A2 and E1, use the first rotation only.
