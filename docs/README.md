@@ -10,7 +10,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 | Ticket (CURRENT-PLAN §6) | State | What is left |
 |---|---|---|
 | D0, D1 audit and report baseline | Done | Word pagination on Windows |
-| B0 freeze baseline and data | In progress | Independent episode labels, cross-host clock bounds, split, stage limits |
+| B0 freeze baseline and data | In progress | Repeated on the merged capture. Independent episode labels, cross-host clock bounds, split, stage limits |
 | A1 neutral wording | Done | – |
 | A2 link provenance | Done | Quiet-gap linking kept; bounded groups not adopted |
 | K1 two-branch retrieval | Offline export checked | Independent relevance labels, sufficiency after truncation, model integration |
@@ -19,9 +19,11 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 | E1 locked experiments | **Blocked** | Needs B0's labels and split. All 14 Chapter 5 result cells stay blank until measured |
 
 **Needs the owner or a reviewer** (details: `forme/README.md`):
-1. **Dataset mismatch.** The intended dataset is the merged `log.pcap` (2,364,461 packets), created 2026-12-25. `RUSSEL` (analysis 15) and every B0–E1 measurement use only its first rotation (2,065,276 packets). Do not describe existing numbers as covering the merged file. Re-pinning B0 on it needs the owner's decision.
-2. **Independent review** of episodes and labels. Both adjudication sheets are empty.
-3. **Evidence at risk.** The pinned B0–E1 artifacts are in `/tmp/netseer-scratch/`. They need durable storage.
+1. **Independent review** of episodes and labels. Both adjudication sheets are empty.
+2. **Device attribution** of `RUSSEL merged` (analysis 18).
+
+**Dataset:** `RUSSEL merged` (analysis 18, full capture) is the B0 baseline since 2026-12-25. K1, G1, A2 and E1 were measured on `RUSSEL` (analysis 15, first rotation only); rerun them on the merged capture before comparing or freezing E1.
+**Known weakness:** 2 of 8 repeated local model replies hit the 900-token limit and cited evidence that does not exist. The verifier flagged both.
 
 ## Which file for which task
 | Task | Read | Skip |
@@ -60,4 +62,4 @@ Find a section with `grep -n '^##' <file>`, then read that line range.
 - `history/`: `build-record.md` (test evidence per step), `decisions.md`, `dump-reviewed.md`, `risk-scoring-redesign.md`, `kickoff.md`, and the two superseded UPDATE documents (`update-1-supervisor-scope.md` §1 is the supervisor-approved scope that CURRENT-PLAN preserves; `update-2-rag-revamp-brief.md` was not adopted).
 
 ## Data outside the repo
-AIT V2.1 `russellmitchell` webserver data: `~/netseer-data/ait-webserver/`. In `logs/suricata/`, `log.pcap` is the merge of `log.pcap.1642684648` and `log.pcap.1643023053`. Never commit captures or logs.
+AIT V2.1 `russellmitchell` webserver data: `~/netseer-data/ait-webserver/`. In `logs/suricata/`, `log.pcap` is the merge of `log.pcap.1642684648` and `log.pcap.1643023053`. Pinned evidence: `~/netseer-data/evidence/` (`b0-merged/` is the current baseline). Never commit captures or logs.

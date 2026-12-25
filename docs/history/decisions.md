@@ -112,3 +112,8 @@ Moved from `docs/progress.md` (2026-11-18). Rules that the owner confirmed belon
 - **Retrieval confidence rubric** (CONCEPTS A6): required knowledge kinds per intent and the 0–3 cut-offs are a NetSeer proposal; confirm, or label held-out bundles to validate them.
 - **Saved explanations** made before the new cache key no longer match and are regenerated on request.
 - **KB gap found**: no playbook matches shellcode-detect (case 1820); add a playbook or accept the gap.
+
+### Dataset and evidence (2026-12-25)
+- **RF-1 dataset is the merged AIT webserver capture** (owner decision). `RUSSEL` stays for the results already measured on it.
+- **Report evidence is kept in `~/netseer-data/evidence/`** (owner decision), copied from `/tmp/netseer-scratch/` and verified identical.
+- **`docs/CURRENT-PLAN.md` uses local paths** instead of GitHub links, so agents never fetch the repository to read a file they already have.

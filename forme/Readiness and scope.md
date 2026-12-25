@@ -22,7 +22,7 @@ The test suite exposed a race in cancellation. A stopped AI job could report com
 
 Six HTTP transactions matched uniquely to Apache logs at UTC-second precision and to the original and pinned replay EVE records. The join used the virtual host, client, HTTP method, request target and response status, then checked the original and replay EVE timestamps and endpoint ports. All six recorded `GET /` with HTTP 302 and had checksum alerts associated with their replay flow in the stored analysis. All six led to the same broad NetSeer case. The worksheet uses one transaction as a scoped prompt for expert review. It gives the expert evidence about that flow and alerts. Cross-host clock bounds, independently reviewed episode memberships and a frozen holdout are still open.
 
-The private checks and source locators are in `/tmp/netseer-scratch/expert-demo.vyzs3K/`. The pinned replay is in `/tmp/netseer-scratch/report-first/b0/eve.json`. Keep captures, raw logs and the local model output on the authorised machine.
+The private checks and source locators are in `~/netseer-data/evidence/expert-demo.vyzs3K/`. The pinned replay is in `~/netseer-data/evidence/report-first/b0/eve.json`. Keep captures, raw logs and the local model output on the authorised machine.
 
 ## Before presenting on the serving instance
 

@@ -9,9 +9,45 @@ Report source is `report/src/`. The implementation baseline is `c2f248b`; the pl
 
 The baseline used Python 3.12.3, SQLite 3.45.1 with FTS5 and Suricata 8.0.7. The measured 358-test baseline applies to the working tree, including the existing AI template capitalisation change. Network health and I1 scoring references in Revision 2 below are historical. The current worked example uses `P(d)` of 0.216 and 0.494. Windows Word finalisation and missing screenshots remain open. Report results from separate runs retain their run context. RF-1 defines prospective methods. The AIT capture list, time alignment, scoring limits and independent labels still need to be frozen before tuning.
 
-### Dataset scope note (2026-12-25)
+### B0 repeated on the merged capture (2026-12-25)
 
-The owner's intended dataset is the merged webserver capture `~/netseer-data/ait-webserver/logs/suricata/log.pcap`. It holds 2,364,461 packets from 2022-01-20 13:17:28 to 2022-01-25 06:56:56 UTC, the sum of the two rotations (2,065,276 + 299,185). SHA-256 starts `96a3040433c2`. The file was written on 2026-12-25, after the measurements below. `RUSSEL` (analysis 15) holds the first rotation only (SHA-256 starts `14c13ad15955`), so every B0–E1 result below covers that rotation. No analysis contains the merged file yet.
+**This is the current baseline.** The owner chose the merged webserver capture, `log.pcap` in `~/netseer-data/ait-webserver/logs/suricata/`, as the RF-1 dataset. It holds 2,364,461 packets from 2022-01-20 13:17:28.097486 to 2022-01-25 06:56:56.499919 UTC, the sum of the two rotations (2,065,276 + 299,185). `RUSSEL merged` (analysis 18) contains it. `RUSSEL` (analysis 15) and every other AIT measurement in this file, including K1, G1, A2 and E1, use the first rotation only.
+
+| Item | First rotation (B0) | Merged |
+|---|---:|---:|
+| Suricata EVE alerts | 973,273 | 1,137,941 |
+| Stored alerts | 973,274 | 1,137,942 |
+| Groups | 26,086 | 29,694 |
+| Cases | 673 | 795 |
+| Bands High / Medium / Low / Note | 8 / 69 / 452 / 144 | 10 / 79 / 539 / 167 |
+| Flow anchors shared with the publisher's webserver EVE | 53,172 | 60,296 |
+| Shared anchors with identical UTC start | 53,172 | 60,296 |
+| VPN/webserver candidate flows | 10,419 | 10,938 |
+
+- **Pins:** PCAP SHA-256 starts `96a3040433c2`, EVE `c782b4907d1e`. Suricata 8.0.7. The configuration, rules, classification and reference hashes match the original B0 record.
+- **Reduction from stored alerts:** groups 97.39%, cases 99.93%.
+- **Anchors:** the publisher's EVE has 60,310 unique flow keys, so 14 have no unique match in the replay.
+- **Import:** the first pass processed 1,204 MB in 164 s through ACP and capture checks (one run). The analysis awaits device attribution.
+- **Revisions:** P0 `058d61a`, P1 `ac55260` and current `7be0320` gave identical alert, group, membership and score digests in all 15 runs. P1 and current changed the same number of titles from P0 (four).
+- **Clock check:** VPN start minus webserver start had a median of −0.637 ms and ranged from −11.087 to +1.537 ms. Firewall, internal share and intranet sensors again gave zero candidates.
+- **Label screens:** zero candidates for the same 17,978 firewall DNS queries, 7,695 intranet access rows and 28 VPN rows. The merged capture does not remove the need for independent episode links.
+
+| Revision | Runs | ACP wall time median (range), s | Peak process RSS range, KiB |
+|---|---:|---:|---:|
+| P0 `058d61a` | 5 | 14.50 (14.45–14.53) | 517,880–518,268 |
+| P1 `ac55260` | 5 | 14.57 (14.22–14.71) | 518,116–520,592 |
+| Current `7be0320` | 5 | 14.56 (14.33–18.48) | 518,488–520,048 |
+
+**Local model, second session.** Case 1 is unchanged by the merge: its evidence and request are byte-identical to the first session, so the two sessions are eight runs of one request.
+
+| Session | State | Wall time, s | Outcome |
+|---|---|---:|---|
+| First (4 runs) | 1 unloaded, 3 resident | 168.75; 90.01–121.49 | 4 valid on the first try, 0 flags |
+| Second (4 runs) | 1 unloaded, 3 resident | 137.32; 79.35, 261.58, 297.60 | 2 valid on the first try, 0 flags. 2 hit the 900-token limit, passed the schema on retry, and were flagged for citing evidence that does not exist |
+
+Across the six resident runs the median is 111.44 s (79.35–297.60). The earlier result of four clean replies was too favourable: 2 of 8 needed a retry and were flagged. The verifier caught both. One case and one intent; no p95 estimate.
+
+Scripts, inputs and outputs: `~/netseer-data/evidence/b0-merged/`.
 
 ### Requirements and acceptance register
 
@@ -47,7 +83,7 @@ Fixture IDs refer to the report-first plan §6. Paths in the table name source b
 
 The owner identified `RUSSEL`, offline analysis 15, as the AIT V2.1 `russellmitchell` input. Its PCAP matches the SHA-256 stored in `analysis_files`, and the matching EVE output is already present. The capture spans 2022-01-20 13:17:28 through 2022-01-24 11:17:33 UTC as recorded by NetSeer. Suricata 8.0.7 logged 973,271 alerts, and the stored 973,272 includes one NetSeer port-scan check alert. The database has 26,084 alert groups and 673 cases and shows device attribution pending. The three cases linked by R1 and R2 contain 877,393 alerts (90.1% of the stored alerts). Their size warrants membership review against independent episode labels.
 
-The earlier capture check recorded 15,246 TCP reassembly gaps. The PCAP/EVE hashes and case inventory from that run are stored in `/tmp/netseer-scratch/report-first/russel/`.
+The earlier capture check recorded 15,246 TCP reassembly gaps. The PCAP/EVE hashes and case inventory from that run are stored in `~/netseer-data/evidence/report-first/russel/`.
 
 ### B0 · RUSSEL artifact pin and source alignment (2026-12-24)
 
@@ -62,13 +98,13 @@ The B0 artifact pin used the existing Suricata 8.0.7 replay and its database sna
 
 The original webserver EVE and the pinned replay share 53,172 unique flow keys using protocol, ordered endpoint addresses and ports, and directional packet and byte counts. All 53,172 matched flow start times are identical after UTC conversion. The anchors span January 20 to 24. This checks the clocks of the two EVE files for those flows. Ground-truth matching still needs source-host clock checks and independently adjudicated episode boundaries, memberships and behavior labels.
 
-The private snapshot, alignment counts and digests are in `/tmp/netseer-scratch/report-first/b0/`. The current configuration and rules hashes identify the host files at inspection time. The replay log does not attest the exact invocation, effective configuration or historical rule hashes. Use this rotation as the candidate and the synthetic trace as regression evidence. Before held-out scoring, adjudicate source-log labels, freeze episodes and matching tolerances, and record scoring and resource limits. Chapter 5 result cells stay empty until measured.
+The private snapshot, alignment counts and digests are in `~/netseer-data/evidence/report-first/b0/`. The current configuration and rules hashes identify the host files at inspection time. The replay log does not attest the exact invocation, effective configuration or historical rule hashes. Use this rotation as the candidate and the synthetic trace as regression evidence. Before held-out scoring, adjudicate source-log labels, freeze episodes and matching tolerances, and record scoring and resource limits. Chapter 5 result cells stay empty until measured.
 
 ### RF-1 eligibility rules for the B0 candidate
 
 The archived ZIP directory contains eight nonempty label files. All 16 label and matching log members passed ZIP size and CRC checks. All 61,862 publisher references point to distinct in-range source lines. The labelled hosts are the firewall, internal share, intranet server, monitoring server and VPN. The archive also includes webserver access, authentication and system logs. Treat those as corroborating observations. The webserver has no publisher label file. A publisher label identifies a record in its own source log. It enters the reference partition only when an independently reviewed match connects it to an observation within the pinned capture. [AIT V2.1 label format](https://zenodo.org/records/19483937)
 
-The private review inputs are in `/tmp/netseer-scratch/report-first/b0/source-review/`. The manifest has hashes of the 16 members, the locator inventory has source paths and counts, and the episode sheet is blank for independent adjudication. The source records do not establish cross-host clock offsets by themselves.
+The private review inputs are in `~/netseer-data/evidence/report-first/b0/source-review/`. The manifest has hashes of the 16 members, the locator inventory has source paths and counts, and the episode sheet is blank for independent adjudication. The source records do not establish cross-host clock offsets by themselves.
 
 1. For the two same-sensor EVE files, use exact UTC flow start as a clock anchor after matching protocol, ordered endpoints and ports, and directional packet and byte counts uniquely. Cross-host associations require independently established clock offsets and residual bounds over the episode and compatible endpoint roles, protocol, ports and event semantics. Leave the tolerance unset for a host until there is clock evidence. Record tied candidates as ambiguous and uncovered or unresolved observations as unknown. Include those counts alongside the evaluated denominators.
 2. Before review, give the reviewer source-log locators, independent observations and raw capture locators with NetSeer titles, scores, memberships and explanations hidden. Record episode bounds in UTC, source and destination roles, supporting locators, clock confidence, expected alert partition, scan behaviour and authorisation separately, reviewer and disagreement notes. Retain partially labelled episodes for coverage reporting. Admit only fully adjudicated episodes to pairwise membership scoring.
@@ -81,7 +117,7 @@ Verified four peer EVE files and 16 rotated syslogs against the archive's member
 
 The VPN sensor shared 10,419 candidate flow keys with the webserver across all five UTC dates in the rotation. VPN start time minus webserver start time had a median of −0.625 ms and ranged from −10.655 to +1.537 ms. The firewall, internal share and intranet sensors yielded zero candidates under this join. The archive contains no equivalent monitoring-host EVE member. The syslogs record NTP synchronisation messages, which provide no measured offset or residual bound for these episodes.
 
-The VPN range describes observed EVE flow-start differences. It includes network transit and capture timing. An OpenVPN application log entry still needs its own link to the capture before it can supply a label. Leave matching tolerances unset for publisher-labelled episodes pending independent adjudication. The private `/tmp/netseer-scratch/report-first/b0/clock-review/` handoff contains source-log locators, candidate EVE byte offsets, the archive inventory, reviewer instructions and an empty adjudication sheet. Chapter 5 records this as descriptive coverage evidence. The held-out split and result cells remain pending.
+The VPN range describes observed EVE flow-start differences. It includes network transit and capture timing. An OpenVPN application log entry still needs its own link to the capture before it can supply a label. Leave matching tolerances unset for publisher-labelled episodes pending independent adjudication. The private `~/netseer-data/evidence/report-first/b0/clock-review/` handoff contains source-log locators, candidate EVE byte offsets, the archive inventory, reviewer instructions and an empty adjudication sheet. Chapter 5 records this as descriptive coverage evidence. The held-out split and result cells remain pending.
 
 ### B0 · Controlled P0/P1 comparison
 
@@ -92,7 +128,7 @@ Ingested the pinned EVE once with P0 in a fresh scratch database. The comparison
 | P0 `058d61a` | 973,274 | 26,086 | 673 | 16.81 s | 446,056 KiB |
 | P1 `ac55260` | 973,274 | 26,086 | 673 | 17.52 s | 446,724 KiB |
 
-All 973,273 EVE alert records matched the stored raw JSON in source order after trimming line whitespace. The EVE had zero malformed lines and NetSeer added one separately identified port-scan check alert. The ordered alert, group, case-membership and score digests matched across revisions. Three titles changed from Sweep to the neutral wording. All factor payloads matched, including the stored L3 reasons on this replay. The separate synthetic fixture below exercises the R2 L3 wording change. Relative to stored alerts, the group and case reductions were 97.32% and 99.93% respectively. Ingestion took 98.41 s with peak RSS of 59,936 KiB. The timings are single stage measurements on the project host. They do not establish latency percentiles or a performance difference between revisions. The script, configuration and outputs are private under `/tmp/netseer-scratch/report-first/b0/comparison.hejpSg/`.
+All 973,273 EVE alert records matched the stored raw JSON in source order after trimming line whitespace. The EVE had zero malformed lines and NetSeer added one separately identified port-scan check alert. The ordered alert, group, case-membership and score digests matched across revisions. Three titles changed from Sweep to the neutral wording. All factor payloads matched, including the stored L3 reasons on this replay. The separate synthetic fixture below exercises the R2 L3 wording change. Relative to stored alerts, the group and case reductions were 97.32% and 99.93% respectively. Ingestion took 98.41 s with peak RSS of 59,936 KiB. The timings are single stage measurements on the project host. They do not establish latency percentiles or a performance difference between revisions. The script, configuration and outputs are private under `~/netseer-data/evidence/report-first/b0/comparison.hejpSg/`.
 
 ### B0 · Source-log coverage decision
 
@@ -117,7 +153,7 @@ Ran five sequential P0/P1 pairs on the target CPU, alternating variant order bet
 | P0 `058d61a` | 5 | 12.99 (12.53–13.06) | 446,236–446,812 |
 | P1 `ac55260` | 5 | 13.08 (12.36–13.40) | 446,128–446,708 |
 
-All runs matched their pinned alert, group, case membership and score digests. The final database file was 1,043,660,800 bytes each time. The input database, EVE and replay script hashes were unchanged. The observed ranges describe this ACP stage on this input. They provide a baseline for candidate comparisons. Agreed limits for candidate stages remain pending. The 100 MB capture-to-ACP requirement in Table 3.2 uses its own benchmark. Runs, input hashes and coverage scripts are private under `/tmp/netseer-scratch/report-first/b0/resource-baseline.p6nCOu/`.
+All runs matched their pinned alert, group, case membership and score digests. The final database file was 1,043,660,800 bytes each time. The input database, EVE and replay script hashes were unchanged. The observed ranges describe this ACP stage on this input. They provide a baseline for candidate comparisons. Agreed limits for candidate stages remain pending. The 100 MB capture-to-ACP requirement in Table 3.2 uses its own benchmark. Runs, input hashes and coverage scripts are private under `~/netseer-data/evidence/report-first/b0/resource-baseline.p6nCOu/`.
 
 ### B0 · Repeated local model baseline
 
@@ -128,11 +164,11 @@ The timing input is P1 scratch case 1 from the pinned RUSSEL replay, an R1/R2 ca
 | Unloaded | 1 | 168.75 | 51.13 | 625 |
 | Resident, repeated prompt | 3 | 101.38 median (90.01–121.49) | 0.20–0.21 | 487–646 |
 
-Ollama reported 2,080 prompt tokens for each run. All four finished with schema-valid replies on the first attempt and no automated verifier flags. Independent judgment of factual support and guidance remains pending. This single case establishes a fixed-workload comparison point. A p95 latency estimate and stage acceptance limits still require a broader benchmark and agreed targets. The private run directory `/tmp/netseer-scratch/report-first/b0/model-baseline.mMBu28/` contains the script, model digest, frozen request, replies and measured outcomes.
+Ollama reported 2,080 prompt tokens for each run. All four finished with schema-valid replies on the first attempt and no automated verifier flags. Independent judgment of factual support and guidance remains pending. This single case establishes a fixed-workload comparison point. A p95 latency estimate and stage acceptance limits still require a broader benchmark and agreed targets. The private run directory `~/netseer-data/evidence/report-first/b0/model-baseline.mMBu28/` contains the script, model digest, frozen request, replies and measured outcomes.
 
 ### Synthetic defect trace
 
-Raw EVE for SID 700001 contained only the signature “Synthetic policy match”, with category “Potential Corporate Privacy Violation”. The logger preserved the records and mapped the category to `policy-violation`. For four destinations it produced four single cases. For five and six destinations it produced one R2 case each, titled “Sweep”. L3 was 5 with the reason “sweep/scan”. The same title appeared in the generated AI evidence without a model call. The first scan wording appeared in the contextor title. The scorer introduced separate scan wording. A1 now reports “Alerts across 5 destination addresses” and the corresponding six-destination wording, with the same L3 value and case counts. On a cleaned RUSSEL copy, three legacy titles were updated. Case IDs, rules, scores and group memberships matched their baseline digests. A second initialisation produced identical values. The scratch script and log are in `/tmp/netseer-scratch/report-first/`.
+Raw EVE for SID 700001 contained only the signature “Synthetic policy match”, with category “Potential Corporate Privacy Violation”. The logger preserved the records and mapped the category to `policy-violation`. For four destinations it produced four single cases. For five and six destinations it produced one R2 case each, titled “Sweep”. L3 was 5 with the reason “sweep/scan”. The same title appeared in the generated AI evidence without a model call. The first scan wording appeared in the contextor title. The scorer introduced separate scan wording. A1 now reports “Alerts across 5 destination addresses” and the corresponding six-destination wording, with the same L3 value and case counts. On a cleaned RUSSEL copy, three legacy titles were updated. Case IDs, rules, scores and group memberships matched their baseline digests. A second initialisation produced identical values. The scratch script and log are in `~/netseer-data/evidence/report-first/`.
 
 ### A2 · Correlation provenance
 
@@ -146,7 +182,7 @@ A separate synthetic timing check placed five same-signature groups 30 minutes a
 
 The candidate pairs one offline case with a caller-supplied single-run EVE snapshot. It verifies that each eligible representative alert appears once as the same raw record. Additional observations require a matching flow ID, TCP or UDP protocol and endpoint tuple. DNS and HTTP also require a matching transaction ID. The case's last alert sets the cutoff. For flows, the recorded flow end determines whether the observation fits. The evaluator streams the snapshot once and emits up to five distinct observations with the snapshot digest, source line, anchor lines and case scope. It sends typed observations into the prompt and retains source locators in the private evidence export.
 
-The pinned RUSSEL replay case 1 and the “What should I do now?” intent exported five flow observations and retained all 19 mandatory facts. Exact, BM25 and combined retrieval returned 4, 2 and 6 reference items respectively. The six baseline export files matched byte for byte before and after this change. The candidate file digest matched the pinned EVE digest. This single invocation scanned 1,315,712 lines and 889,755,990 bytes, took 14.75 s end to end, and reached 51,924 KiB peak RSS. It includes all three exports and excludes model generation. Private artifacts and the verification script are under `/tmp/netseer-scratch/report-first/k1.2JUvrq/`.
+The pinned RUSSEL replay case 1 and the “What should I do now?” intent exported five flow observations and retained all 19 mandatory facts. Exact, BM25 and combined retrieval returned 4, 2 and 6 reference items respectively. The six baseline export files matched byte for byte before and after this change. The candidate file digest matched the pinned EVE digest. This single invocation scanned 1,315,712 lines and 889,755,990 bytes, took 14.75 s end to end, and reached 51,924 KiB peak RSS. It includes all three exports and excludes model generation. Private artifacts and the verification script are under `~/netseer-data/evidence/report-first/k1.2JUvrq/`.
 
 The rule KB stores SID without revision. Candidate exports expose that gap and keep the original rubric labeled as knowledge coverage. Capture locators establish where an observation came from. Independent relevance, revision-qualified guidance, token-budget sufficiency and live-run provenance remain open.
 
@@ -168,13 +204,13 @@ Both private episode-adjudication sheets contained headers only. RF-1 still need
 
 The pinned RUSSEL case 1 combined-method export reproduced the archived G1 request and its canned linked-observation result. The preflight sent the selection schema, allowed steps, context ID and five observation IDs and types to local Ollama. On one initially unloaded `llama3.2:3b` request, the provider returned a valid selection in 16.02 s (215 prompt tokens, 66 reply tokens). It chose `review_case_alerts` with no observation ID. The accepted result cited `E1` and showed the same first check as the deterministic control, with no fallback used. The provider saw no observation content or knowledge passages. The run checks schema and selection compatibility. It supplies no independent first-action judgment or evidence ablation.
 
-The request, model digest, token counts, reply, deterministic control and checked result are archived under `/tmp/netseer-scratch/report-first/e1/preflight.AOFJoM/`. The pinned B0 full-explanation latency uses a separate workload.
+The request, model digest, token counts, reply, deterministic control and checked result are archived under `~/netseer-data/evidence/report-first/e1/preflight.AOFJoM/`. The pinned B0 full-explanation latency uses a separate workload.
 
 ### E1 · Readiness and run order (2026-12-24)
 
 The imported PCAP and private B0 EVE still match their recorded SHA-256 digests. The analysis-directory EVE differs in size, and the current Suricata log fails its recorded digest. Use the archived B0 EVE and corresponding replay DB copy for RF-1. Retain the original pin and record the log mismatch as a provenance gap. Keep the private artifacts in approved durable storage before the scratch files expire.
 
-The current offline exporter reproduced the combined-method guidance request and candidate evidence byte for byte using the archived A2 replay DB, pinned EVE, case 1 and `what_to_do`. This is a development check for the pinned input. The new export and report preview are under `/tmp/netseer-scratch/report-first/e1/ready.5HDXWe/`.
+The current offline exporter reproduced the combined-method guidance request and candidate evidence byte for byte using the archived A2 replay DB, pinned EVE, case 1 and `what_to_do`. This is a development check for the pinned input. The new export and report preview are under `~/netseer-data/evidence/report-first/e1/ready.5HDXWe/`.
 
 | Gate | Current state | What closes it |
 |---|---|---|
@@ -189,7 +225,7 @@ Start with the private `b0/clock-review/REVIEWER.md` and its episode worksheet. 
 
 The development pilot pairs the pinned RUSSEL TCP case with the separate SSDP discovery capture. Use the same intent, local model, response schema, generation settings and context ceiling for the base and evidence-bearing calls. The base request has mandatory facts and the case-alert check. The full request also has admitted operational observations and retrieved references, with the linked check available when an observation is admitted. A deterministic result on the full bundle is the control. The comparison measures the combined change in available evidence and steps. Independent review of the shuffled output cards is needed to judge first-action quality.
 
-The verifier accepted both full-bundle selections from local `llama3.2:3b`. The RUSSEL request included five observations and six reference passages. The SSDP request included one observation and zero reference passages. Both base-only replies selected an unavailable step and fell back. All three displayed checks and escalation instructions matched within each case. The four calls took 27.63–89.49 s while other verification work ran. This range describes the pilot and provides no stage limit or p95 estimate. Keep the deterministic first check as the default. The private run folder `/tmp/netseer-scratch/report-first/e1/pilot.3hg4VT/` contains the source evidence, six shuffled cards, a blank scoring sheet, and a separate variant key.
+The verifier accepted both full-bundle selections from local `llama3.2:3b`. The RUSSEL request included five observations and six reference passages. The SSDP request included one observation and zero reference passages. Both base-only replies selected an unavailable step and fell back. All three displayed checks and escalation instructions matched within each case. The four calls took 27.63–89.49 s while other verification work ran. This range describes the pilot and provides no stage limit or p95 estimate. Keep the deterministic first check as the default. The private run folder `~/netseer-data/evidence/report-first/e1/pilot.3hg4VT/` contains the source evidence, six shuffled cards, a blank scoring sheet, and a separate variant key.
 
 For the live check, feed recorded TCP/HTTP and UDP/DNS EVE into the normal live tailer in separate isolated sessions. Each first tick consumed a flow and application record without creating a case. Each second tick consumed one alert, retained its raw record and created a case in that session. Each repeat tick consumed zero records. The shared case-alert check is available for live cases. The richer K1/G1 exporter refused both live cases under its offline-only provenance rule. The check starts at EVE and leaves link-to-dashboard timing open for the physical mirror test.
 

@@ -2,11 +2,11 @@
 
 **Agent handoff · 24 December 2026 · AI-Assisted Alert Interpretation System for Intrusion Detection Monitoring**
 
-> **Plan in force.** Written 24 December 2026; the text below is as handed over. Ticket status: `docs/README.md`. `UPDATE.md` is now `docs/history/update-1-supervisor-scope.md`, `WRITEUP.md` is in `report/`, and the RAD build record is `docs/history/build-record.md`. GitHub links to `UPDATE.md` on main no longer resolve.
+> **Plan in force.** Written 24 December 2026; the text below is as handed over. Ticket status: `docs/README.md`. `UPDATE.md` is now `docs/history/update-1-supervisor-scope.md`, `WRITEUP.md` is in `report/`, and the RAD build record is `docs/history/build-record.md`. Repository links were changed to local paths on 25 December; read the local files, never GitHub.
 
 ## Start here
 
-Work from the root of [notassa/netseer](https://github.com/notassa/netseer). The target user is a beginner or intermediate administrator responsible for a small network. Success means they can explain the observation, name a sensible first check and recognise when to ask for help. Preserve access to technical details. Keep all recommendations advisory.
+Work from the root of this local checkout. The target user is a beginner or intermediate administrator responsible for a small network. Success means they can explain the observation, name a sensible first check and recognise when to ask for help. Preserve access to technical details. Keep all recommendations advisory.
 
 **First work package** — inventory the checkout read-only, then revise the report source and methods. Complete the report consistency checks below before changing executable code, tests, production settings, schema or rules. Continue to implementation once the report describes the intended work coherently. Keep measurements blank until collected. Never sign off on behalf of a supervisor, reviewer or participant.
 
@@ -16,19 +16,19 @@ Read applicable AGENTS.override.md, AGENTS.md and CLAUDE.md, then docs/README.md
 
 ## 1. Findings that change the plan
 
-Browser review of selected files on main, not an executed checkout. Links reference a moving branch. Resolve permanent links against the agent's checkout. Compare the observed latest commit prefix 1ff0573 with HEAD. Recheck any changed lines.
+Browser review of selected files on main, not an executed checkout. Line numbers date from 24 December and may have moved. Compare the observed latest commit prefix 1ff0573 with HEAD. Recheck any changed lines.
 
 | Evidence | Consequence for the agent |
 |---|---|
-| [UPDATE](https://github.com/notassa/netseer/blob/main/docs/UPDATE.md) §§1–4 and [RAD plan](https://github.com/notassa/netseer/blob/main/docs/RAD-PLAN.md) | Supervisor scope retains ACP, severity with factors, offline and live operation, separate local/cloud modes, evidence confidence and verification. Preserve these. Device/network roll-ups remain secondary. |
-| [Progress](https://github.com/notassa/netseer/blob/main/docs/progress.md), 21–24 Dec | Bundle metadata, 0–3 evidence rubric, atomic ingestion changes, versioned caching and bundle export have recorded work. Test these before opening duplicate tickets. Include overall summary and PDF in regressions. |
-| [contextor.py](https://github.com/notassa/netseer/blob/main/netseer/src/engine/contextor.py#L136-L188) lines 58, 94–95, 136–162, 187–188 | Group key includes source, destination, SID, protocol and destination port. R2 buckets by source and SID, then counts destinations in a run. R2 can link non-recon records. The title says Sweep. A high destination count alone cannot establish scanning. |
-| [scorer.py](https://github.com/notassa/netseer/blob/main/netseer/src/engine/scorer.py#L28) lines 28, 147 and constants.py | R2 explanation says sweep/scan and feeds L3. Fixing only the case title leaves another route to overstatement. Audit every consuming surface and measure score changes separately. |
-| [Chapter 4](https://github.com/notassa/netseer/blob/main/report/src/04_ch4.txt) lines 46, 52 | The report itself interprets five destinations as a sweep and gives a scan example. Its table also omits the same-SID constraint. Fix this before coding. |
-| [rag.py](https://github.com/notassa/netseer/blob/main/netseer/ai/rag.py#L38) lines 38, 97 and retrieve wrapper | Existing identifier lookup and FTS5 playbook ranking already form a knowledge branch. Preserve exact, BM25 and combined modes. Distinguish extra operational retrieval from case facts already supplied. |
-| [verifier.py](https://github.com/notassa/netseer/blob/main/netseer/ai/verifier.py#L57-L105) | Valid citations and entity presence anywhere in the evidence can still permit a fact attributed to the wrong record. Add a deliberately swapped citation fixture. |
-| [acp_metrics.py](https://github.com/notassa/netseer/blob/main/netseer/eval/acp_metrics.py#L21-L30) | Reduction and band counts are useful. Add correctness and error analysis to detect over-merging. |
-| report/src/01_front_ch1.txt lines 19–24, 03_ch3.txt, docs/UPDATE.md | Existing objectives include user comprehension. Chapter 3 still describes UNSW validation. Separate that preliminary work from the planned AIT study and measured user work. |
+| `docs/history/update-1-supervisor-scope.md` §§1–4 and `docs/RAD-PLAN.md` | Supervisor scope retains ACP, severity with factors, offline and live operation, separate local/cloud modes, evidence confidence and verification. Preserve these. Device/network roll-ups remain secondary. |
+| `docs/progress.md`, 21–24 Dec | Bundle metadata, 0–3 evidence rubric, atomic ingestion changes, versioned caching and bundle export have recorded work. Test these before opening duplicate tickets. Include overall summary and PDF in regressions. |
+| `netseer/src/engine/contextor.py` lines 58, 94–95, 136–162, 187–188 | Group key includes source, destination, SID, protocol and destination port. R2 buckets by source and SID, then counts destinations in a run. R2 can link non-recon records. The title says Sweep. A high destination count alone cannot establish scanning. |
+| `netseer/src/engine/scorer.py` lines 28, 147 and constants.py | R2 explanation says sweep/scan and feeds L3. Fixing only the case title leaves another route to overstatement. Audit every consuming surface and measure score changes separately. |
+| `report/src/04_ch4.txt` lines 46, 52 | The report itself interprets five destinations as a sweep and gives a scan example. Its table also omits the same-SID constraint. Fix this before coding. |
+| `netseer/ai/rag.py` lines 38, 97 and retrieve wrapper | Existing identifier lookup and FTS5 playbook ranking already form a knowledge branch. Preserve exact, BM25 and combined modes. Distinguish extra operational retrieval from case facts already supplied. |
+| `netseer/ai/verifier.py` lines 57–105 | Valid citations and entity presence anywhere in the evidence can still permit a fact attributed to the wrong record. Add a deliberately swapped citation fixture. |
+| `netseer/eval/acp_metrics.py` lines 21–30 | Reduction and band counts are useful. Add correctness and error analysis to detect over-merging. |
+| report/src/01_front_ch1.txt lines 19–24, 03_ch3.txt, docs/history/update-1-supervisor-scope.md | Existing objectives include user comprehension. Chapter 3 still describes UNSW validation. Separate that preliminary work from the planned AIT study and measured user work. |
 
 A plausible false label path is established. The owner's specific incident remains unresolved without its evidence. It might start with the sensor signature, ACP, a cached explanation or UI text. Keep these separate in the defect ledger.
 

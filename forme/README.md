@@ -3,17 +3,18 @@
 Agents work from `docs/`. This folder is yours.
 
 ## Waiting on you
-1. **Dataset.** Your merged `log.pcap` was created on 25 December, after `RUSSEL` was imported. `RUSSEL` and all current results use only the first of the two captures. Choose: import the merged file and repeat the baseline, or keep the first capture and say so in the report.
-2. **Independent reviewer.** Someone other than you or the AI must label the test episodes. Without this, the Chapter 5 results stay blank.
-3. **Evidence storage.** The pinned evidence is in `/tmp/netseer-scratch/`, which a cleanup can delete. Approve a permanent place for it.
-4. **Demos.** Cycles C1–C5 have not been signed off. Each session gets a row in `docs/feedback-log.md`.
-5. **App restart.** Recent changes load only after `./startnetseer.sh`, if you have not restarted since 24 December.
+1. **Independent reviewer.** Someone other than you or the AI must label the test episodes. Without this, the Chapter 5 results stay blank.
+2. **Device types.** Open `RUSSEL merged` in NetSeer and confirm its devices.
+3. **Demos.** Cycles C1–C5 have not been signed off. Each session gets a row in `docs/feedback-log.md`.
+4. **For the demo:** show a saved explanation you have already read. In repeated runs, 2 of 8 local AI replies were slow (4–5 minutes) and got flagged.
+
+Your data: dataset in `~/netseer-data/ait-webserver/`, report evidence in `~/netseer-data/evidence/`, database backup from before the merged import in `~/netseer-data/backup/`. All on this one disk, so keep a copy elsewhere.
 
 ## Files
 - `Expert worksheet.md` / `.docx`: give this to the expert.
 - `Facilitator guide.md`: your steps for the expert session.
 - `Readiness and scope.md`: what was rehearsed and what is not ready.
-- `FYP2 Report Preview.docx`: report preview from 24 December.
+- `FYP2 Report Preview.docx`: old preview from 24 December. The current one is `~/netseer-data/evidence/b0-merged/report-preview.docx`.
 - Explaining NetSeer to an examiner, and the demo script: `report/WRITEUP.md`.
 
 ## Prompts to paste

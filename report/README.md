@@ -16,6 +16,6 @@ Screenshots come from `docs/screenshots/` (names in `docs/PROTOTYPE-BRIEF.md` §
 **Rules**
 - A number goes in the report only with its run recorded in `REVISION-NOTES.md`.
 - Chapter 5 held-out cells stay blank until measured.
-- Existing AIT results cover the first capture rotation only, not the merged `log.pcap`.
+- Say which AIT capture a number covers: B0 is the merged capture, K1, G1, A2 and E1 are the first rotation only.
 
 **Build:** `python report/tools/build_report.py`. Full steps: `REVISION-NOTES.md`, "Rebuild".
