@@ -1,0 +1,63 @@
+# NetSeer docs — start here (agents)
+
+`dump.md` → this file → only the sections the task needs → `report/` only for report or evidence work.
+Update "Now" whenever a task changes it. Keep this file under 100 lines.
+
+## Now (2026-12-25)
+- **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
+- **Last recorded full test run:** 407 passed (2026-12-25, `docs/history/build-record.md`).
+
+| Ticket (CURRENT-PLAN §6) | State | What is left |
+|---|---|---|
+| D0, D1 audit and report baseline | Done | Word pagination on Windows |
+| B0 freeze baseline and data | In progress | Independent episode labels, cross-host clock bounds, split, stage limits |
+| A1 neutral wording | Done | – |
+| A2 link provenance | Done | Quiet-gap linking kept; bounded groups not adopted |
+| K1 two-branch retrieval | Offline export checked | Independent relevance labels, sufficiency after truncation, model integration |
+| G1 checked guidance | Offline contract checked | Dashboard integration, independent quality review |
+| U1 first check in the UI | Done | Independent review of action quality |
+| E1 locked experiments | **Blocked** | Needs B0's labels and split. All 14 Chapter 5 result cells stay blank until measured |
+
+**Needs the owner or a reviewer** (details: `forme/README.md`):
+1. **Dataset mismatch.** The intended dataset is the merged `log.pcap` (2,364,461 packets), created 2026-12-25. `RUSSEL` (analysis 15) and every B0–E1 measurement use only its first rotation (2,065,276 packets). Do not describe existing numbers as covering the merged file. Re-pinning B0 on it needs the owner's decision.
+2. **Independent review** of episodes and labels. Both adjudication sheets are empty.
+3. **Evidence at risk.** The pinned B0–E1 artifacts are in `/tmp/netseer-scratch/`. They need durable storage.
+
+## Which file for which task
+| Task | Read | Skip |
+|---|---|---|
+| Next plan ticket | `CURRENT-PLAN.md` §6 row, then the section it names: §3 ACP, §4 retrieval and guidance, §5 evaluation | its §1 unless checking old findings |
+| Change a feature or page | `CONCEPTS.md` section for the rule, `PROTOTYPE-BRIEF.md` section for the build | the rest of both |
+| Risk scoring | CONCEPTS A5, brief §6b | – |
+| Retrieval, prompt, verifier | CONCEPTS A6–A8, brief §7 | – |
+| Live capture | CONCEPTS A13, brief §6c | – |
+| Accounts, security | CONCEPTS A9, A12, brief §8 | – |
+| Pages, layout | CONCEPTS A10, brief §9, `UI-STANDARDS.md` | – |
+| Devices, network map | CONCEPTS A14, A17, brief §6a | – |
+| Settings | CONCEPTS A15 | – |
+| Database | brief §5 and `netseer/src/database/schema.sql` | – |
+| Server and environment | brief §3a | brief §3 (original plan) |
+| Schedule, cutover | `RAD-PLAN.md` | – |
+| "Why is it like this?" | grep `history/decisions.md` | reading it whole |
+| Report text or results | `report/README.md` | – |
+
+Find a section with `grep -n '^##' <file>`, then read that line range.
+
+## Which file wins
+1. The owner's latest message.
+2. `CONCEPTS.md`: what NetSeer does today. Section numbers A0–A17 are cited in code; never renumber them.
+3. `PROTOTYPE-BRIEF.md`: how it is built. Same rule for its § numbers.
+4. `CURRENT-PLAN.md`: what to change next. Where it differs from CONCEPTS, propose the CONCEPTS edit first.
+5. `RAD-PLAN.md`: schedule.
+
+`history/` never overrides anything above. Its wording and paths may be out of date.
+
+## Files here
+- `CONCEPTS.md`, `PROTOTYPE-BRIEF.md`, `CURRENT-PLAN.md`, `RAD-PLAN.md`, `UI-STANDARDS.md`: as above.
+- `progress.md`: change log, one line per finished task.
+- `feedback-log.md`: real demo sessions only. Empty so far.
+- `screenshots/`: images the report build uses. Names in brief §12.
+- `history/`: `build-record.md` (test evidence per step), `decisions.md`, `dump-reviewed.md`, `risk-scoring-redesign.md`, `kickoff.md`, and the two superseded UPDATE documents (`update-1-supervisor-scope.md` §1 is the supervisor-approved scope that CURRENT-PLAN preserves; `update-2-rag-revamp-brief.md` was not adopted).
+
+## Data outside the repo
+AIT V2.1 `russellmitchell` webserver data: `~/netseer-data/ait-webserver/`. In `logs/suricata/`, `log.pcap` is the merge of `log.pcap.1642684648` and `log.pcap.1643023053`. Never commit captures or logs.

@@ -1,6 +1,8 @@
 # Not for the repo: copyrighted reference, personal notes, original and generated report binaries
 ref/
 report/reference/
+report/references/
+forme/*.docx
 docs/*.pdf
 NETSEER WRITEUP.docx
 FYP2-Report.pdf
@@ -25,6 +27,10 @@ netseer/src/database/eves/*
 !netseer/src/database/eves/.gitkeep
 *.pcap
 *.pcapng
+*.pcap.*
+eve.json
+# AIT dataset; lives in ~/netseer-data/ait-webserver
+docs/webserver/
 
 # Secrets
 .env

@@ -4,16 +4,17 @@ This is the shared rulebook for the **orchestrator**. Codex reads this file auto
 
 NetSeer is an AI-assisted alert interpretation layer for small flat networks (FYP2, UniKL). Suricata detects; NetSeer's deterministic Alert-Context Processing (ACP) turns alerts into scored cases; a local LLM (Ollama) explains them; a verifier checks the explanation. No machine learning.
 
-## Read these first, in this order
-1. `docs/CONCEPTS.md`: **what** to build. Source of truth for features, risk model (A5), accounts (A12), modes (A13), device types (A14) and settings (A15).
-2. `docs/PROTOTYPE-BRIEF.md`: **how** to build it: environment (§3), layout (§4), schema (§5), pipeline (§6), AI (§7), auth (§8), pages (§9), **build steps and checks (§10)**.
-3. `docs/RAD-PLAN.md`: **when**: cycles C1–C4 and the schedule.
-4. `docs/progress.md`: change log only, one line per finished task: `[YYYY-MM-DD] change`, newest first.
-   Build record (step Checks) and decisions to confirm: `docs/RAD-PLAN.md`. Report Tables 4.12/4.13 + demo commands: `docs/WRITEUP.md` §8/§10. Environment as built: `docs/PROTOTYPE-BRIEF.md` §3a.
-5. `dump.md`: the owner's idea inbox (see below).
+## Read in this order
+1. `dump.md`: the owner's idea inbox. Review anything under `## Inbox` (rules below).
+2. `docs/README.md`: current state, blockers, and which section to read for which task.
+3. Only the sections that file names for your task. Find them with `grep -n '^##'`; don't read whole documents.
+4. `report/README.md`: only for report or evidence work.
+
+`docs/` is for agents, `forme/` is for the owner. `docs/history/` is searched, not read. If documents disagree, use "Which file wins" in `docs/README.md`.
 
 ## Style: always caveman + ponytail
-- At session start, and whenever it applies, load the `caveman` skill (short, blunt replies, no filler) and the `ponytail` skill (smallest complete change, no unrequested extras, end with what was skipped + risks). Codex finds them in `~/.agents/skills/`; Claude Code names them `caveman:caveman` and `anthropic-skills:ponytail`.
+- At session start, and whenever it applies, load the `caveman` skill (short, blunt replies, no filler) and the `ponytail` skill (smallest complete change, no unrequested extras, end with what was skipped + risks). They live in `~/.agents/skills/`.
+- If a skill is not available, follow its description above.
 - Never cut for brevity: evidence, numbers, risks, safety, anything the owner asked for.
 - Worker briefs follow the same rules; workers load `caveman` and `ponytail` from `~/.config/opencode/skills/` as `AGENTS.md` requires.
 
@@ -51,13 +52,19 @@ NetSeer is an AI-assisted alert interpretation layer for small flat networks (FY
 
 ## dump.md: idea inbox
 - The owner writes new ideas under `## Inbox`.
-- Whenever the orchestrator reads it: compare each idea with the related parts of `docs/` (CONCEPTS, PROTOTYPE-BRIEF, RAD-PLAN incl. its decisions to confirm, WRITEUP) and give the owner a review per idea: **new / conflicts with <doc §> / duplicate of <doc §> / already done (<commit or progress line>)**, the docs it would change, risks, and a recommendation.
-- Execute only after the owner's go-ahead. Then move the idea to `## Reviewed` as `[YYYY-MM-DD] idea → verdict → commit`.
+- Whenever the orchestrator reads it: compare each idea with the related parts of `docs/` (CONCEPTS, PROTOTYPE-BRIEF, CURRENT-PLAN; search `history/decisions.md` and `history/dump-reviewed.md`) and give the owner a review per idea: **new / conflicts with <doc §> / duplicate of <doc §> / already done (<commit or progress line>)**, the docs it would change, risks, and a recommendation.
+- Execute only after the owner's go-ahead. Then move the idea to `## Reviewed` as `[YYYY-MM-DD] idea → verdict → commit`; keep the five newest there and move older ones to `docs/history/dump-reviewed.md`.
 - If an idea conflicts with CONCEPTS.md, CONCEPTS.md wins until the owner decides.
 
 ## How to work
-- Build **one brief §10 step (or one change request) at a time**: plan → brief workers → review → tests pass → pass its **Check**. Stop at the end of each cycle (C1–C4) for the owner's demo and go-ahead.
-- **After every finished task:** update the related `docs/` files (CONCEPTS/BRIEF when behaviour or spec changed, WRITEUP when the explanation changed, RAD-PLAN Build record/decisions and WRITEUP §8 numbers as needed, progress.md always: one change-log line), then commit and `git push origin main` (https://github.com/notassa/netseer), then summarise what changed.
+- Build **one CURRENT-PLAN §6 ticket (or one change request) at a time**: plan → brief workers → review → tests pass → pass its **Check**. Stop when a ticket needs the owner or an independent reviewer; never fill that gap yourself.
+- **After every finished task**, record each fact once, in its own place:
+  - always: one line in `docs/progress.md`, one evidence row in `docs/history/build-record.md`, and "Now" in `docs/README.md` if state or blockers changed;
+  - behaviour or spec changed: `docs/CONCEPTS.md` / `docs/PROTOTYPE-BRIEF.md`;
+  - the owner made a choice: `docs/history/decisions.md`;
+  - a measurement or report claim changed: `report/REVISION-NOTES.md`, `report/WRITEUP.md` §8, `report/src/`;
+  - the owner has to act: `forme/README.md`.
+  Then commit and `git push origin main` (https://github.com/notassa/netseer) and summarise what changed. Don't create new .md files in `docs/` without the owner's OK.
 - **Don't change** the risk constants, database schema, feature list or page set on your own. If something looks wrong, explain why and propose an edit to `docs/CONCEPTS.md` first.
 - Prefer small, readable modules matching the paths in CONCEPTS A2. Type hints, docstrings on public functions, no dead code.
 - Never commit secrets, API keys, pcaps, eve.json, databases or `.venv`; see `.gitignore`.
@@ -82,4 +89,4 @@ For anything that needs root (apt installs, `suricata-update`, files under `/etc
 
 ## Hand-back for the report (written on the Windows machine)
 - Screenshots go to `docs/screenshots/` with the names in brief §12 (`01-login.png` … `13-network-live.png`).
-- Record in `docs/WRITEUP.md` §8: per-cycle status (Completed / In progress / Planned) for report Table 4.12, and demo numbers for Table 4.13 (capture size, raw alerts, groups, cases, reduction %, processing time, LLM seconds per explanation, verified explanations, tests passed).
+- Record in `report/WRITEUP.md` §8: per-cycle status (Completed / In progress / Planned) for report Table 4.12, and demo numbers for Table 4.13 (capture size, raw alerts, groups, cases, reduction %, processing time, LLM seconds per explanation, verified explanations, tests passed).

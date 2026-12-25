@@ -1,6 +1,6 @@
 # NetSeer — Development Brief (for the orchestrator session (Claude Code or Codex) on the Ubuntu server)
 
-> Give this file and `docs/CONCEPTS.md` to the orchestrator (Claude Code or Codex) on the server: "Read docs/PROTOTYPE-BRIEF.md and docs/CONCEPTS.md, then build cycle C1." Build **one RAD cycle at a time** (§10). Each cycle ends at a checkpoint, a demo and a commit. `CONCEPTS.md` is the source of truth; this brief is how to build it. The schedule is in `docs/RAD-PLAN.md`.
+> Read by section; `docs/README.md` says which. Cycles C1–C4 (§10) are built; current work is in `docs/CURRENT-PLAN.md`. `CONCEPTS.md` is the source of truth; this brief is how to build it. The schedule is in `docs/RAD-PLAN.md`.
 
 ## 1. What NetSeer is (one paragraph)
 NetSeer is an AI-assisted alert interpretation layer for small flat networks. Suricata detects. NetSeer runs **Alert-Context Processing (ACP)**: a deterministic pipeline that normalises, enriches, aggregates, correlates and risk-scores Suricata alerts into *cases*. It then builds a structured evidence package that a **local LLM (Ollama)** explains in plain language for non-expert admins. A **verifier** checks every explanation against the evidence. There is **no machine learning**; the LLM never detects, scores or confirms a compromise. NetSeer works on **uploaded pcaps (offline)** and on **live traffic from a switch mirror port (real-time)**.
@@ -14,7 +14,7 @@ All features in `CONCEPTS.md`, built in four cycles:
 
 Out of scope: ML detection, IPS/blocking, multi-site, more than two accounts.
 
-## 3. Environment (Ubuntu Server 24.04 · i5-9500T · 16–24 GB RAM · 256 GB SATA SSD · 2 wired NICs)
+## 3. Environment (Ubuntu Server 24.04 · i5-9600T · 16–24 GB RAM · 256 GB SATA SSD · 2 wired NICs)
 ```bash
 sudo add-apt-repository -y ppa:oisf/suricata-stable && sudo apt update
 sudo apt install -y suricata jq python3-venv ieee-data tcpdump wireshark-common ethtool iproute2
@@ -32,7 +32,7 @@ pip install fastapi "uvicorn[standard]" jinja2 python-multipart argon2-cffi http
 | Item | Value |
 |---|---|
 | OS | Ubuntu 24.04.5 LTS, kernel 6.8.0-147-generic, timezone UTC |
-| CPU | Intel Core i5-**9600T** (6 cores, AVX2/FMA). The docs say i5-9500T; the box has the 9600T |
+| CPU | Intel Core i5-**9600T** (6 cores, AVX2/FMA). The original plan said i5-9500T |
 | RAM | 15 GiB + 4 GiB swap |
 | Disk | `/` 98 GB LVM volume, 85 GB free (the SSD has unallocated space left in the VG) |
 | Suricata | 8.0.7 (OISF PPA), config `netseer/config/suricata/netseer.yaml` |

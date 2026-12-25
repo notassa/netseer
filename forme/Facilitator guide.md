@@ -20,7 +20,7 @@
 ## Evidence locators for the facilitator
 
 - **A. Local discovery.** In the stored analysis, open case `1908` and use the Raw alerts table. The original capture and the five EVE offsets are recorded in the private trace at `/tmp/netseer-scratch/report-first/b0/disputed-case-trace.json`. The saved regression explanation is interpretation `4`. If you import the capture into a clean instance, select the matching title and time window because case IDs can differ.
-- **B. AIT webserver.** Select `RUSSEL` and open case `2208`. The case detail shows the first 200 raw alerts. Open the four records directly at `/api/alerts/827077`, `/api/alerts/827083`, `/api/alerts/828491` and `/api/alerts/828499` while signed in. The Apache and original EVE files are under `docs/webserver/logs/`. The pinned replay and the association list are in the private run folders recorded in [Readiness and scope.md](Readiness%20and%20scope.md).
+- **B. AIT webserver.** Select `RUSSEL` and open case `2208`. The case detail shows the first 200 raw alerts. Open the four records directly at `/api/alerts/827077`, `/api/alerts/827083`, `/api/alerts/828491` and `/api/alerts/828499` while signed in. The Apache and original EVE files are under `~/netseer-data/ait-webserver/logs/`. The pinned replay and the association list are in the private run folders recorded in [Readiness and scope.md](Readiness%20and%20scope.md).
 
 ## Record the outcome
 

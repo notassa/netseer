@@ -5,9 +5,13 @@ The original `FYP2-Report.pdf` is unchanged.
 
 ## Revision 3 · Report-first baseline and protocol RF-1 (2026-12-24)
 
-Report source is `report/src/`. The implementation baseline is `c2f248b`; the plan's `1ff0573` is eight commits earlier. At intake, `docs/UPDATE.md`, `dump.md` and `netseer/web/templates/ai.html` had local edits. The report-first plan and `report/references/` were untracked. The working-tree UPDATE is a broader RAG revamp proposal. The committed UPDATE records the earlier supervisor-scope list. Use that list as project context and `docs/CONCEPTS.md` A1–A17 as the implementation spec. Approval of changes to those requirements needs its own record. Neither `chapter2and3.pdf` nor `reportfixes.pdf` was found in this checkout.
+Report source is `report/src/`. The implementation baseline is `c2f248b`; the plan's `1ff0573` is eight commits earlier. At intake, `docs/UPDATE.md` (both versions are now in `docs/history/`), `dump.md` and `netseer/web/templates/ai.html` had local edits. The report-first plan and `report/references/` were untracked. The working-tree UPDATE is a broader RAG revamp proposal. The committed UPDATE records the earlier supervisor-scope list. Use that list as project context and `docs/CONCEPTS.md` A1–A17 as the implementation spec. Approval of changes to those requirements needs its own record. Neither `chapter2and3.pdf` nor `reportfixes.pdf` was found in this checkout.
 
 The baseline used Python 3.12.3, SQLite 3.45.1 with FTS5 and Suricata 8.0.7. The measured 358-test baseline applies to the working tree, including the existing AI template capitalisation change. Network health and I1 scoring references in Revision 2 below are historical. The current worked example uses `P(d)` of 0.216 and 0.494. Windows Word finalisation and missing screenshots remain open. Report results from separate runs retain their run context. RF-1 defines prospective methods. The AIT capture list, time alignment, scoring limits and independent labels still need to be frozen before tuning.
+
+### Dataset scope note (2026-12-25)
+
+The owner's intended dataset is the merged webserver capture `~/netseer-data/ait-webserver/logs/suricata/log.pcap`. It holds 2,364,461 packets from 2022-01-20 13:17:28 to 2022-01-25 06:56:56 UTC, the sum of the two rotations (2,065,276 + 299,185). SHA-256 starts `96a3040433c2`. The file was written on 2026-12-25, after the measurements below. `RUSSEL` (analysis 15) holds the first rotation only (SHA-256 starts `14c13ad15955`), so every B0–E1 result below covers that rotation. No analysis contains the merged file yet.
 
 ### Requirements and acceptance register
 
@@ -45,7 +49,7 @@ The owner identified `RUSSEL`, offline analysis 15, as the AIT V2.1 `russellmitc
 
 The earlier capture check recorded 15,246 TCP reassembly gaps. The PCAP/EVE hashes and case inventory from that run are stored in `/tmp/netseer-scratch/report-first/russel/`.
 
-### B0 · RUSSEL artifact pin and source alignment (2027-02-22)
+### B0 · RUSSEL artifact pin and source alignment (2026-12-24)
 
 P0 is pinned to `058d61a` and P1 to `ac55260`. The AIT V2.1 archive lists two webserver Suricata PCAP members. The local PCAP matches `gather/webserver/logs/suricata/log.pcap.1642684648` by byte size and ZIP CRC32. Its SHA-256 matches NetSeer's stored import hash. Its packets cover 2022-01-20 13:17:28.097486 through 2022-01-24 11:17:33.613297 UTC. The second rotation is outside this import. The scenario metadata lists January 21 to 25 without a timezone. The source archive has no labels under a Suricata log path. [AIT V2.1 archive](https://zenodo.org/records/19483937)
 
@@ -179,7 +183,7 @@ The current offline exporter reproduced the combined-method guidance request and
 | Guidance comparison | The offline exporter produces exact, BM25 and combined bundles. The G1 request carries observation IDs, types and allowed steps. The stored preflight does not expose observation content or knowledge passages to the model. | Rehearse the comparison on development data with the admitted branch content visible to the model. Check that base facts, intent, model, schema and token ceiling match and that toggling a branch changes only its admitted content. Review post-budget evidence, rejected drafts and deterministic fallbacks. Freeze the comparison before using holdout. |
 | Acceptance and reporting | Table 3.2 sets existing performance targets. The RF-1 default allows zero additional missed known scan episodes. Stage limits and independent first-action judgments are pending. | Agree stage limits for peak memory and p95 latency on the target host. Obtain blind case-intent labels for evidence relevance, required facts and acceptable first actions. Log eligible denominators, uncertainty, failures and cost before updating Chapters 5 and 6. |
 
-Start with the private `b0/clock-review/REVIEWER.md` and its episode worksheet. The eligibility decision comes before held-out execution. If eligible independent episodes remain unavailable, retain the descriptive ACP replay and report any separately reviewed development guidance as such. The architecture proposals in `docs/UPDATE.md` require a separate decision and are outside E1.
+Start with the private `b0/clock-review/REVIEWER.md` and its episode worksheet. The eligibility decision comes before held-out execution. If eligible independent episodes remain unavailable, retain the descriptive ACP replay and report any separately reviewed development guidance as such. The architecture proposals in `docs/history/update-2-rag-revamp-brief.md` require a separate decision and are outside E1.
 
 ### E1 · Development guidance pilot and live coverage
 
@@ -198,9 +202,9 @@ For live feature parity, keep the shared first check as the default. Before enab
 ### Pre-expert walkthrough
 
 
-The expert worksheet uses the SSDP discovery capture and one of six AIT HTTP transactions with exact UTC-second Apache and EVE associations. All six HTTP examples connect to checksum alerts in the same broad case. The AIT exercise asks for a scoped judgment about one flow. It is a development review sample. Membership labels and recall remain pending. The [facilitator guide](../docs/forme/Facilitator%20guide.md) and [readiness notes](../docs/forme/Readiness%20and%20scope.md) record the browser rehearsal, the real-capture verifier gap and the remaining hardware check.
+The expert worksheet uses the SSDP discovery capture and one of six AIT HTTP transactions with exact UTC-second Apache and EVE associations. All six HTTP examples connect to checksum alerts in the same broad case. The AIT exercise asks for a scoped judgment about one flow. It is a development review sample. Membership labels and recall remain pending. The [facilitator guide](../forme/Facilitator%20guide.md) and [readiness notes](../forme/Readiness%20and%20scope.md) record the browser rehearsal, the real-capture verifier gap and the remaining hardware check.
 
-### Owner-reported SSDP case (2027-02-22)
+### Owner-reported SSDP case (2026-12-24)
 
 The owner identified the laptop and router and reported ordinary browsing at the time. The stored capture contained 16 unicast SSDP discovery requests from one laptop to one router. All used the UPnP discovery method and search headers. Five packets matched ET Open SID 2019102 rev. 1 in EVE. The capture did not identify the sending application or show a response on the checked SSDP path. This trace provides no packet evidence of a flood or service impact. UPnP supports unicast discovery to a known device. [UPnP Device Architecture §1.2](https://openconnectivity.org/upnp-specs/UPnP-arch-DeviceArchitecture-v1.1.pdf#page=37)
 

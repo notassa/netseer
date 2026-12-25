@@ -1,12 +1,13 @@
 # NetSeer — progress
 
-Last updated: 2027-02-22
+Last updated: 2026-12-25
 
 ## Change log
-Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/RAD-PLAN.md` (Build record, decisions to confirm), `docs/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
-- [2027-02-22] Describe single-group SSDP matches as discovery and flag unsupported attack claims and disruptive advice in their explanations
-- [2027-02-22] Trace the owner-reported SSDP case from capture and sensor signature to case title and saved explanation
-- [2027-02-22] Pin the RUSSEL replay artifacts and measure timestamp agreement with the AIT webserver sensor
+Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-25] Restructure documentation: docs/README.md as the agent entry point, CURRENT-PLAN.md in force, history/ for past records, forme/ for the owner, AIT data moved out of the repo; correct three entries dated 2027-02-22 to their commit date
+- [2026-12-24] Describe single-group SSDP matches as discovery and flag unsupported attack claims and disruptive advice in their explanations
+- [2026-12-24] Trace the owner-reported SSDP case from capture and sensor signature to case title and saved explanation
+- [2026-12-24] Pin the RUSSEL replay artifacts and measure timestamp agreement with the AIT webserver sensor
 - [2026-12-24] Verify a fresh physical mirror case and measure alert arrival from EVE to case storage
 - [2026-12-24] Compare local and deterministic guidance on two development captures, prepare blind review, and verify live ingestion from TCP/HTTP and UDP/DNS EVE
 - [2026-12-24] Verify the pinned RF-1 replay inputs and offline guidance export, rebuild the report preview, and prepare the E1 review handoff

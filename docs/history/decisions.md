@@ -1,0 +1,114 @@
+# NetSeer — Decision log
+
+Why past choices were made. Search it before changing a behaviour. `docs/CONCEPTS.md` wins when they disagree. Owner questions still open are listed in `docs/RAD-PLAN.md`.
+
+## Decisions to confirm at the demo
+Moved from `docs/progress.md` (2026-11-18). Rules that the owner confirmed belong in CONCEPTS.md; remove them here once confirmed.
+
+### C1
+- **RBAC for changes:** uploads, deletes, device attribution and type changes are admin-only ("User = view only", A9/A12). Renaming is allowed for both accounts because A13 says "Users can rename; the admin can delete". Say if the User should be read-only for renames too.
+- **What counts as a device:** an internal IP that sent traffic or answered a flow. This keeps broadcast addresses and unanswered scan targets out of the inventory (brief §6a says "every internal IP in any event").
+- **Schema additions (no column changes):** `UNIQUE(analysis_id, ip)` on `devices` and a primary key `(analysis_id, hour)` on `packet_stats`, so re-processing (and C4's incremental logger) merges instead of duplicating.
+- **classtype:** eve.json alerts carry only the classtype description (`alert.category`); the logger maps it to the short name via `classification.config` for I3 in C2.
+- **AI** is a placeholder until C3 (Home and Incidents were built in C2).
+
+### C2
+- **Alert mix is a pie chart** (owner request, 2026-10-21). CONCEPTS A5.5 and brief §9 were updated. The top 7 slices are shown and the rest is folded into "other".
+- **Several rules on one incident:** union-find can link one incident by several rules. All of them are stored (e.g. `R4,R1,R2`, strongest first), and L3 and the title template use the strongest.
+- **R4 progression:** fires when one internal host has at least 2 distinct MITRE tactics within the correlation window, in any order. Titles list the tactics in time order.
+- **I2 service port:** the most sensitive port on either side of the alert. Suricata can report a C2 response with the server port (443) as the *source* port, so only checking the destination port would miss it.
+- **I1 with no internal device involved** (for example ext→ext) uses Unknown (5).
+- **Age reference for decay (offline):** the last alert of the analysis, not the time it was processed.
+- **Window/half-life changes re-run only the selected analysis** (A15 wording). Other analyses keep their results until they are re-analysed or `cli acp all` is run.
+- **LAN CIDRs:** the configuration form stores them, but they apply to the next analysis or a re-analyse. Directions and devices are set when the eve.json is read.
+- **The "big" analysis is UNSW-NB15 traffic** (Feb 2015; hosts 175.45.176.x / 149.171.126.x, which are public addresses). With the RFC1918 default those hosts are not devices, so Home shows health 100 and devices at 0%. For evaluation, set LAN CIDRs to `149.171.126.0/24` and `175.45.176.0/24`, re-analyse, then run `eval/unsw_validate.py` with `UNSW-NB15_GT.csv`. The GT file is not on the server yet; calibrating the windows waits for it.
+- **Data retention, LLM backend, KB rebuild, rules update, live interval** appear in Settings as "still to come" (C3/C4/cutover).
+- **Health model** (owner choice): rank-damped union over every non-Note incident (CONCEPTS A5.4). Home explains it with each incident's share of the drop (log-additive split, so the shares add up to 100 − health).
+- **Timeline:** drawn as an SVG Gantt with the labels pinned on the left, not as Chart.js. It is exact to the pixel and scrolls sideways; the plan had suggested a second Chart.js axis canvas, but this meets the same goal more reliably.
+- **Broadcast evidence** tries the common masks only (/16 for x.x.255.255, then /24, /25, /26), because an address like x.x.1.255 is also the broadcast of a /23.
+- **Network map for analyses made before this change** uses alert pairs and external peers for links (shown as "links from alerts only"). Re-analyse to get every flow and the VLAN/DHCP/gateway evidence.
+- **UNSW-NB15 networks** are flagged "looks local, outside LAN". To score them as your own, set LAN CIDRs to 59.166.0.0/24, 149.171.126.0/24 and 175.45.176.0/24, then re-analyse.
+
+### Subnet auto-adopt
+- **Rule:** networks outside the LAN CIDRs whose hosts talk among outside networks are adopted for that analysis when they hold more hosts than its internal devices. Once per analysis; the global LAN CIDRs stay RFC1918. Re-analyse keeps the adoption; delete removes it.
+- **Trade-off on UNSW-NB15:** the attacker range 175.45.176.0/24 is adopted too, so Suricata's `$EXTERNAL_NET → $HOME_NET` rules no longer fire between attacker and victims: alerts 1,630 → 1,342. To score only the victims and clients, set LAN CIDRs to `59.166.0.0/24` and `149.171.126.0/24` in Settings and re-analyse (then 175.45.176.0/24 is too small to be adopted).
+
+### C3
+- **Steps 9 and 10 are one commit**: the evidence package reads the TI cache, so they could not be split cleanly.
+- **Prompt size:** at most 5 hosts, 5 alert groups and about 10 knowledge items (250 characters each), so the prompt stays near 2,300 tokens inside `num_ctx` 4096. The first try (25 knowledge items, ~3,800 tokens) timed out.
+- **Ollama threads = 4** (`num_thread`) and **max 900 output tokens**: with the crash-looping `suricata.service` holding one core, 6 threads were much slower (step 0). Disabling that service (`sudo systemctl disable --now suricata`) should speed things up; then try 5–6 threads.
+- **Refs are required by the schema** (1–4 per claim and action), so the model's JSON grammar forces citations. Before that, 3 of 3 explanations were flagged only for missing refs.
+- The first C5 summary used a case as its storage anchor. The independent Overall Summary update saves it by analysis and migrates the existing entries. The evidence contains counts across the analysis and up to five non-Note case examples.
+- **Who may explain:** both accounts (it only reads the analysis); keys, backend and the KB rebuild are admin-only.
+- **Overclaim check** flags assertive wording ("was compromised", "gained access", "succeeded") unless the sentence hedges (may, might, no sign, whether…) or a `successful-*` classtype is in the evidence.
+- **TI runs only for public outside IPs** (`is_global`), at most 20 per analysis, after the analysis finishes. Analyses made before a key was added get TI on re-analyse.
+
+### C3 change request
+- **Why devices had no MAC:** UNSW-NB15 pcaps are Linux cooked (SLL) captures. They have no Ethernet header, so Suricata writes no MACs. A vendor list alone could not fix that, so NetSeer now reads the sender MAC that SLL keeps per packet (first 2 M packets, `tcpdump -e`).
+- **Router MACs are not given to hosts:** a MAC seen for 3 or more source IPs is a router's (UNSW: Palo Alto firewall for 20 servers, a randomised MAC for 13 hosts). Those hosts stay "unknown" instead of showing the router's MAC. On UNSW, 3 of 36 devices get their own MAC (VMware); your own Ethernet captures are unaffected (Suricata reads both MACs).
+- **Wireshark list:** stored as `src/database/manuf` (gitignored). The "version date" is the file's Last-Modified date on wireshark.org. Updating also refreshes vendors of stored devices. Wireshark asks not to download more than once a week.
+- **Clear log** deletes one tab's entries after a confirm dialog and keeps one entry saying who cleared how many (so a wipe is never invisible). No password prompt (Detonate has one).
+- **Saved explanations:** every explanation stays in `interpretations`; the AI page lists the analysis's last 100. One whose evidence changed since opens with a note.
+- **Map:** the Network (force) layout and the "only links with alerts" box are gone; "Reset layout" redraws the tree.
+- **Re-analyse "big"** to get the MACs (a single pass now: its LAN adoption is kept).
+
+### C3 change request 2 (algorithm review)
+- **R2/R3 need the same SID.** Before, a sweep/fan-in counted hosts across any signatures, so unrelated alerts between busy hosts chained into blobs (43% of "big"'s alerts in two incidents). "big": 45 → 204 incidents, largest incident 25% → 17% of alerts, health 41 → 44.
+- **R4 needs a forward kill-chain step** (ATT&CK tactic order). Reverse pairs such as "Lateral Movement → Initial Access" no longer fire it.
+- **Correlation window = longest quiet gap** inside an incident (chaining kept, now written down in CONCEPTS A4/A0).
+- **L5 is raise-only** (a clean reputation no longer lowers the top incidents); VirusTotal = min(1, malicious engines/5); VT with no engine results is unknown, not safe. Cached TI results are kept until Detonate and are not refetched by age, so older VT rows keep their old ratio.
+- **Device colour = worst incident band** on Devices, Home and the map; the % is still P(d). Home "devices at risk" = worst band Medium or above.
+- **Still open:** the largest "big" incident (17%) is one Suricata decoder event (STREAM ESTABLISHED packet out of window) between 10 → 10 hosts. With one SID it is a genuine R3 under the rules; leaving engine events (SIDs 2200000–2299999) out of R2/R3 would remove it.
+- **Munir check:** A5.1 now says the independence assumption is NetSeer's own (the thesis never states it and its department figures disagree, Eq. 3.3 vs 3.18). The PDF sits in `docs/`, gitignored.
+- **Glossary:** CONCEPTS A0.
+
+### C3 change request 3
+- **Why "realnetwork" missed the attack:** the nmap scan from 192.168.100.139 (998 ports on 7 hosts) was in the capture, but Suricata raised no scan alert: ET SCAN rules mostly need `$EXTERNAL_NET → $HOME_NET`, and Suricata has no port-scan tracker. The vulnerability scan of 192.168.100.142 was **not in the capture at all** (zero packets to .142): the capture point did not see it. Use the switch mirror port.
+- **Fixes:** Suricata runs with `EXTERNAL_NET=any`, and NetSeer adds its own port-scan alert from flow events (≥ 50 probed ports per host, SID 9000001). Re-analysed "realnetwork": 7 NETSEER scan alerts + ~30 ET SCAN alerts → one Medium incident "192.168.100.139 → 192.168.100.1: 14 different signatures" (R1, R2); the Attack → Victim panel lists all scanned hosts.
+- **Stop** (admin) kills Suricata within about a second, deletes the run's results and eve.json, keeps the capture; status `stopped`; Re-analyse works. A row left running by a restart is cleared at once.
+- **AI progress %** is an estimate (mean of the last 10 timed explanations, 90 s before any), held at 95% until done.
+- **Alert filters:** collapsible frame; search, IP/prefix/CIDR, SID, port, UTC time range; tick boxes for severity, direction, proto, class (values in a group are OR-ed, groups AND-ed); removable chips.
+- **Auto-logout toggle** (Settings > Accounts): global; off = no countdown, sessions still end 12 h after sign-in.
+
+### C3 change request 4
+- **ET SCAN alerts read as `attempted-recon`** (ET files many under bad-unknown/misc). **L1: "Informational" no longer overrides the priority** (other severities still do), so ET scans with priority 2 get L1 6. The A5.6 example is unchanged (health 62).
+- **Recon is its own incident:** recon groups link only with recon; R4 leaves them out; a later incident on the same hosts shows "Preceded by recon". Titles use the widest rule (R4 > R3 > R2 > R1). "realnetwork": "Sweep from 192.168.100.139 to 7 hosts (ET SCAN Potential SSH Scan OUTBOUND)", Medium.
+- **"Detect attacks from inside the LAN"** (EXTERNAL_NET = any) is now a setting, default on. On "big" it adds ~65,000 LAN policy alerts (1,337 → 66,569; one incident 93% of alerts), so the Table 4.13 run uses it **off**.
+- **Global data until Detonate:** TI results no longer expire (each IP looked up once); new `ip_names` table (IP → name from DNS/SNI/HTTP/DHCP) fills names an analysis lacks.
+- **Map:** clients hang under their gateway; right-drag pans; left click selects; left-drag moves a node with its subtree.
+- **Alerts page:** alerts per x minutes chart (shares the bin size) and top 5 devices by alerts.
+- **Tooltips** on every table column head (one shared map in `deps.COLUMN_HELP`).
+- **AI:** Stop closes the Ollama stream (verified on the real model: stopped 4 s into a long reply). While Ollama is still reading the prompt (up to ~50 s) no tokens arrive, so the model keeps working until its first token; the page shows "Stopped" at once and nothing is saved. Clear saved explanations (admin).
+
+### C3 change request 5
+- **Uploads:** refused when the file header is not a real pcap/pcapng (magic + version/snaplen or the pcapng section header) or when its SHA-256 is already stored in any analysis.
+- **Delete a file** from a session (admin): results cleared, status `pending`; the last file deletes the session.
+- **AI page:** one button toggles "Explain with AI" ↔ "Stop".
+- **Alerts page:** packets and alerts charts side by side, each with its own bin size; the pie is now "Detected Alert Classes".
+- **Map:** scroll to zoom (own wheel handler; Cytoscape's stops when user panning is off).
+- **Information → NetSeer details:** system facts and live usage/temperatures (5 s refresh), read from /proc and /sys only.
+- **Audit labels:** 15 new actions (stop, file delete, live, rules update, auto-logout…) were missing from the Information page catalogue; a test now checks every audited action has a label.
+
+### dump.md ideas (2026-11-18)
+- **Severity column** also replaced Priority + ET Severity on the incident page's raw-alerts table, so "Severity" means one thing everywhere. The incident Alert groups table still says "Priority".
+- **MAC vendor fallback** is on by default and reuses `ti_cache` (no schema change). In live mode a failed lookup is retried on the next tick (one request, 5 s timeout).
+- **Risk redesign:** network health no longer weights incidents by I1/9 (I1 is already in each incident's impact), so health numbers drop (A5.6 62 → 47); report Table 4.7 needs 47. Weighted mean rejected (more incidents would raise health); ATT&CK-breadth signal deferred. Confirm.
+- **Risk spec review:** I3 (attack type) dominates the bands on "unsw": ablating it to "other" (4) lifts recon incidents from Low to Medium. That is by design (A5.2: the attack type sets the ceiling), but say it in the report. Analyses scored before this change have no `_meta` until re-analysed or `cli acp <id>`.
+
+### Remote access (2026-11-23)
+- The owner reaches the site over Tailscale during development, while W9 plans UFW LAN-only. **Decided 2026-12-03:** Tailscale is for development only; W9 UFW LAN-only stands. Phase 4 (cutover) is not started.
+
+### dump.md ideas (2026-12-03)
+- **Network health removed** (owner decision): no P(N), no 0–100 health, no Home gauge, no saturation check. Risk is per case (band, R) and per device (P(d), worst band). Asset criticality I1 now feeds no score; it is kept as evidence in the factor table. Earlier build-record rows and decisions that mention health are history.
+- **"Possible incident" renamed to "case"** everywhere (owner decision): UI, URLs (`/cases`, `/api/cases/...`; old `/incidents` links now 404, no redirect), schema (`cases`, `case_groups`, `case_id`; `db._migrate` renames old tables in place), evidence `scope = "case"`. Cached AI explanations stay in the DB, but their evidence hash no longer matches, so each case is explained again on request (~1.5 min each on Ollama). The KB playbook text changed: rebuild the knowledge base (Settings → Rebuild) so retrieved playbooks say "case". Earlier build-record rows keep the old word as history.
+- **NetSeer stops everything it started** (owner decision): app shutdown and start-up close every open live session (stopping a live session on restart, which used to resume). A SIGKILLed app leaves its live unit running until the next start or `./stopnetseer.sh`.
+
+### dump.md ideas (2026-12-16)
+- **Live discovery scan** (owner decision, CONCEPTS A13 amended): NetSeer is no longer purely passive in live mode: one `arp-scan` + `nmap -sS --top-ports 100` from the LAN NIC at session start, in a second capability-only unit through sudoers; own-scan alerts dropped; setting `live_discovery_scan` default on. Not verified on hardware until the owner installs arp-scan/nmap, the unit and the sudoers line.
+- **Devices grouped by MAC** is a view only; the schema stays per IP (A14).
+
+### C5 (2026-12-21)
+- **Overall Summary** (analysis-level history and triage approved 2026-12-24). In AI, generate a summary for the analysis selected in the header. Check the plain-language next steps, what to share with IT, and the cited evidence. Reopen the RUSSEL summary from **Overall Summary** in saved history. An analysis with zero cases makes no new model call.
+- **Retrieval confidence rubric** (CONCEPTS A6): required knowledge kinds per intent and the 0–3 cut-offs are a NetSeer proposal; confirm, or label held-out bundles to validate them.
+- **Saved explanations** made before the new cache key no longer match and are regenerated on request.
+- **KB gap found**: no playbook matches shellcode-detect (case 1820); add a playbook or accept the gap.

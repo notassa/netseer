@@ -18,7 +18,7 @@ that way, what the results are, where it falls short, and how to demo it. The de
 | UNSW-NB15 | Public research dataset of attack traffic (pcaps with ground truth) |
 | "big" | The evaluation analysis: UNSW-NB15 files 14, 16, 17 and 18 (7.6 GB) |
 | "realnetwork" | A capture from the owner's own LAN while one host ran nmap scans against the others |
-| C1–C4 | The four RAD construction cycles; C4 (real-time mode) is still to be built |
+| C1–C5 | The RAD construction cycles; C4 is real-time mode, C5 is RAG evidence and evaluation |
 
 ---
 
@@ -47,7 +47,7 @@ says one did. The verifier enforces that wording in the AI output (§5.3).
 **Setting.** One small LAN, one mini PC (Intel i5, 16 GB RAM, no GPU) running Ubuntu Server. The dashboard is
 reachable only on the LAN. Two modes:
 - **Offline:** upload one or more pcap files. They are merged in time order and analysed.
-- **Real-time:** capture from a switch mirror port (cycle C4, planned).
+- **Real-time:** capture from a switch mirror port (cycle C4).
 
 ---
 
@@ -294,7 +294,7 @@ On the real database (2026-12-21, "What should I do now?", 267 cases), exact-plu
 
 ## 8. Results (report Tables 4.12 and 4.13)
 
-Updated after every change that moves a number. How each step was checked: `docs/RAD-PLAN.md` → Build record.
+Updated after every change that moves a number. How each step was checked: `docs/history/build-record.md`.
 
 The report-first revision maps current cycle evidence to Chapter 4, reserves Chapter 5 for RF-1 measurements and maps the three objectives to Chapter 6. The requirements register and synthetic R2 reproduction are in `report/REVISION-NOTES.md`. Use the DOCX preview to inspect the current report structure. Windows Word finalisation and the hardware live-mode screenshot remain pending.
 
@@ -326,7 +326,7 @@ The report-first revision maps current cycle evidence to Chapter 4, reserves Cha
 
 **Owner-reported SSDP case.** A capture trace found local discovery requests that triggered an ET Open signature. The case now uses an observation title and source/destination wording, with the original signature visible in the alert evidence. The verifier flags unsupported attack claims and disruptive advice that match its SSDP checks, including in the saved explanation. Verification ran on a database copy for this development regression. See `report/REVISION-NOTES.md`.
 
-**Expert-session rehearsal.** The browser uploaded and processed the small demonstration capture in 26.12 s to Awaiting attribution. It showed the case and raw EVE, generated a fresh local explanation in 95.69 s, and exported a one-page PDF. These are single rehearsal measurements on an isolated database copy. The fresh and historical explanations provide scoped verifier examples. Use the review worksheet to record the expert’s independent judgment. [Readiness and scope](forme/Readiness%20and%20scope.md)
+**Expert-session rehearsal.** The browser uploaded and processed the small demonstration capture in 26.12 s to Awaiting attribution. It showed the case and raw EVE, generated a fresh local explanation in 95.69 s, and exported a one-page PDF. These are single rehearsal measurements on an isolated database copy. The fresh and historical explanations provide scoped verifier examples. Use the review worksheet to record the expert’s independent judgment. [Readiness and scope](../forme/Readiness%20and%20scope.md)
 
 **Cycles (Table 4.12):**
 
@@ -336,7 +336,7 @@ The report-first revision maps current cycle evidence to Chapter 4, reserves Cha
 | C2 | ACP & risk (steps 5–7) | Completed (awaiting owner demo) |
 | C3 | Interpretation (steps 8–10) | Completed (awaiting owner demo) |
 | C4 | Real-time mode (steps 11–12) | Completed (awaiting owner demo) |
-| C5 | RAG evidence & evaluation (UPDATE.md items 1, 2, 4, 8a), overall analysis summary | Completed (awaiting owner demo) |
+| C5 | RAG evidence & evaluation (`docs/history/update-1-supervisor-scope.md` items 1, 2, 4, 8a), overall analysis summary | Completed (awaiting owner demo) |
 
 **Demo numbers (Table 4.13):**
 
@@ -398,7 +398,7 @@ The report-first revision maps current cycle evidence to Chapter 4, reserves Cha
 
 ## 10. Demo script (about 10 minutes)
 
-Use the [supervisor demo and expert-session guide](forme/Facilitator%20guide.md) for the upcoming review. It gives the rehearsed offline workflow and two scoped evidence examples.
+Use the [supervisor demo and expert-session guide](../forme/Facilitator%20guide.md) for the upcoming review. It gives the rehearsed offline workflow and two scoped evidence examples.
 
 1. **Login** as admin. Point out the session countdown and Extend button.
 2. **Network:** show the analyses list. Open "big" (UNSW-NB15). Show the capture checks: the 25-minute gap where a
