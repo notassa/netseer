@@ -28,13 +28,14 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 **Known weakness:** 2 of 8 repeated local model replies hit the 900-token limit and cited evidence that does not exist. The verifier flagged both.
 
 ## Up next
-`- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Items 1–3 repeat checks recorded in `report/REVISION-NOTES.md` (same section names); their scripts and first-rotation outputs are in `~/netseer-data/evidence/report-first/`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
+`- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Items 2–4 repeat checks recorded in `report/REVISION-NOTES.md` (same section names); their scripts and first-rotation outputs are in `~/netseer-data/evidence/report-first/`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-1. **A2 on `RUSSEL merged`.** Done when: current code's groups, memberships, titles, factors and scores are compared with P1 (`ac55260`) on the merged input, rule runs and linked cases are counted, and the result is recorded. Input: `b0-merged/`.
-2. **K1 on the merged capture.** Done when: exact, BM25 and combined exports exist for a case, the mandatory facts match across methods, and each observation traces to its EVE line.
-3. **G1, then the E1 trial run.** Done when: the G1 reply contract and fallback checks pass on the new K1 export, and the development pilot is repeated with the local model. Not held-out scoring.
-4. **K2 operational retrieval in the app** (CURRENT-PLAN §9). Needs the owner's approval of the CONCEPTS A6 edit first. Done when: an offline case's explanation can cite related flow, DNS or HTTP records, the page stays responsive, and fixtures K01, K03, A06 and G01 pass.
-5. **LLM reply length.** Done when: the cause of the two 900-token replies is shown from `b0-merged/model/` or new runs, and a fix is proposed. Don't apply it without the owner's OK.
+1. **ACP scan case study and checksum noise.** Input: `~/netseer-data/evidence/acp-scan-case/` (`scan-alerts.csv`, `netseer-copy.db`). Done when: the 12 Nmap alerts are traced through group, case, factors and score; the bands of cases 3386 (Low) and 3391 (High) are explained; the cause of case 3405 is shown; and results are given with and without "invalid checksum" alerts. Propose any fix, don't apply it. A case study, not an accuracy figure.
+2. **A2 on `RUSSEL merged`.** Done when: current code's groups, memberships, titles, factors and scores are compared with P1 (`ac55260`) on the merged input, rule runs and linked cases are counted, and the result is recorded. Input: `b0-merged/`.
+3. **K1 on the merged capture.** Done when: exact, BM25 and combined exports exist for a case, the mandatory facts match across methods, and each observation traces to its EVE line.
+4. **G1, then the E1 trial run.** Done when: the G1 reply contract and fallback checks pass on the new K1 export, and the development pilot is repeated with the local model. Not held-out scoring.
+5. **K2 operational retrieval in the app** (CURRENT-PLAN §9). Needs the owner's approval of the CONCEPTS A6 edit first. Done when: an offline case's explanation can cite related flow, DNS or HTTP records, the page stays responsive, and fixtures K01, K03, A06 and G01 pass.
+6. **LLM reply length.** Done when: the cause of the two 900-token replies is shown from `b0-merged/model/` or new runs, and a fix is proposed. Don't apply it without the owner's OK.
 
 **Blocked:** E1 held-out scoring, until an independent reviewer completes the episode labels.
 
@@ -74,4 +75,4 @@ Find a section with `grep -n '^##' <file>`, then read that line range.
 - `history/`: `build-record.md` (test evidence per step), `decisions.md`, `dump-reviewed.md`, `risk-scoring-redesign.md`, and the owner's two updates (`update-1-supervisor-scope.md`: supervisor-approved scope in §1, mostly built; `update-2-rag-revamp-brief.md`: RAG revamp, partly accepted). CURRENT-PLAN §9 holds the accepted parts.
 
 ## Data outside the repo
-AIT V2.1 `russellmitchell` webserver data: `~/netseer-data/ait-webserver/`. In `logs/suricata/`, `log.pcap` is the merge of `log.pcap.1642684648` and `log.pcap.1643023053`. Pinned evidence: `~/netseer-data/evidence/` (`b0-merged/` is the current baseline). Never commit captures or logs.
+AIT V2.1 `russellmitchell` webserver data: `~/netseer-data/ait-webserver/`. In `logs/suricata/`, `log.pcap` is the merge of `log.pcap.1642684648` and `log.pcap.1643023053`. Pinned evidence: `~/netseer-data/evidence/` (`b0-merged/` is the current baseline). Attack labels: `~/netseer-data/ait-labels/` (read its `README.txt` first). Never commit captures or logs.

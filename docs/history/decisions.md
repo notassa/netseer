@@ -124,3 +124,8 @@ The owner started the plan with its recommended choices unchanged. Details and t
 - **Two-branch retrieval is the core contribution; ACP stays as built.** Replacing ACP with on-demand SQL would need supervisor approval and would invalidate existing measurements.
 - **Embeddings, rank fusion and reranking** may be tested offline only (K3), after independent labels show that BM25 misses relevant passages.
 - **Live capture stays required.**
+
+### Project focus and ground truth (2026-12-25)
+- **RAG + LLM interpretation is the main contribution; ACP is the core engine.** The owner reports the supervisor confirmed this.
+- **RF-1 stays on the webserver capture.** The labelled service scan (12 Nmap alerts) is an ACP case study, not an accuracy score. The other labelled attack steps raise no recognisable alerts on this sensor.
+- **Reference data:** line labels from AIT Log Data Set V2.1, with `labels.csv` for phase times only. The AMiner and Wazuh JSON files are not ground truth.

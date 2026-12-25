@@ -252,6 +252,8 @@ The links below distinguish research precedent from project-specific decisions. 
 9. [How to Evaluate Entity Resolution Systems, 2024 manuscript](https://arxiv.org/abs/2404.05622). Pairwise evaluation adapted to grouped records. A methodological transfer from another domain.
 10. [ALCE, EMNLP 2023](https://aclanthology.org/2023.emnlp-main.398/) and [RAGAS, EACL 2024](https://aclanthology.org/2024.eacl-demo.16/). Citation correctness, completeness and faithfulness. Retain human adjudication for the primary study.
 11. [Kersten et al., SOUPS 2023](https://www.usenix.org/conference/soups2023/presentation/kersten). Structured first-line investigation. Adapt tasks for small-office administrators and test transfer explicitly.
+12. [AIT Log Data Set V2.1](https://doi.org/10.5281/zenodo.19483937). Line-level attack labels used as reference for the scan case study.
+13. [Landauer et al., CSET 2024](https://doi.org/10.1145/3675741.3675748) and the [AIT Alert Data Set](https://doi.org/10.5281/zenodo.8263181). Attack phase times in `labels.csv`.
 
 ## 9. Accepted parts of the owner's updates
 
