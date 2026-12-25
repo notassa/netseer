@@ -5,7 +5,7 @@ This is the shared rulebook for the **orchestrator**. Codex reads this file auto
 NetSeer is an AI-assisted alert interpretation layer for small flat networks (FYP2, UniKL). Suricata detects; NetSeer's deterministic Alert-Context Processing (ACP) turns alerts into scored cases; a local LLM (Ollama) explains them; a verifier checks the explanation. No machine learning.
 
 ## Read in this order
-1. `dump.md`: the owner's idea inbox. Review anything under `## Inbox` (rules below).
+1. `dump.md`: the owner's idea inbox. Act on what is under `## Inbox` (rules below).
 2. `docs/README.md`: current state, blockers, and which section to read for which task.
 3. Only the sections that file names for your task. Find them with `grep -n '^##'`; don't read whole documents.
 4. `report/README.md`: only for report or evidence work.
@@ -51,9 +51,15 @@ NetSeer is an AI-assisted alert interpretation layer for small flat networks (FY
 - Check library usage against the installed version (`.venv`), not memory.
 
 ## dump.md: idea inbox
-- The owner writes new ideas under `## Inbox`.
-- Whenever the orchestrator reads it: compare each idea with the related parts of `docs/` (CONCEPTS, PROTOTYPE-BRIEF, CURRENT-PLAN; search `history/decisions.md` and `history/dump-reviewed.md`) and give the owner a review per idea: **new / conflicts with <doc §> / duplicate of <doc §> / already done (<commit or progress line>)**, the docs it would change, risks, and a recommendation.
-- Execute only after the owner's go-ahead. Then move the idea to `## Reviewed` as `[YYYY-MM-DD] idea → verdict → commit`; keep the five newest there and move older ones to `docs/history/dump-reviewed.md`.
+- The owner writes under `## Inbox`: `next`, `next: <item>`, `idea: …` or `change: …`. No prefix means idea.
+- **`next`** is the owner's go-ahead for item 1 of "Up next" in `docs/README.md` (`next: <item>`: for that item). Then:
+  - do that one item only, pass its finish check, and stop with a report;
+  - if it is blocked, say what it needs and offer the next unblocked item; don't start another one yourself;
+  - move the line to `## Reviewed` with the result, so it can't run twice, and update "Up next" in `docs/README.md` and `dump.md` in the same commit;
+  - it does not approve changes to risk constants, schema, features or pages, or anything needing sudo. Ask for those.
+- **`change`** is reviewed like an idea, but show the `docs/CONCEPTS.md` edit first.
+- **Ideas:** whenever the orchestrator reads the Inbox, compare each idea with the related parts of `docs/` (CONCEPTS, PROTOTYPE-BRIEF, CURRENT-PLAN; search `history/decisions.md` and `history/dump-reviewed.md`) and give the owner a review per idea: **new / conflicts with <doc §> / duplicate of <doc §> / already done (<commit or progress line>)**, the docs it would change, risks, and a recommendation.
+- Build an idea or change only after the owner's go-ahead. Then move the idea to `## Reviewed` as `[YYYY-MM-DD] idea → verdict → commit`; keep the five newest there and move older ones to `docs/history/dump-reviewed.md`.
 - If an idea conflicts with CONCEPTS.md, CONCEPTS.md wins until the owner decides.
 
 ## How to work

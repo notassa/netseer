@@ -18,9 +18,9 @@ Your data: dataset in `~/netseer-data/ait-webserver/`, report evidence in `~/net
 - Explaining NetSeer to an examiner, and the demo script: `report/WRITEUP.md`.
 
 ## Prompts to paste
-- Continue: `Read dump.md, then docs/README.md. Continue with the next unblocked ticket.`
-- New ideas: write them under `## Inbox` in `dump.md`, then `Review the dump.md Inbox.`
+- Continue: write `- next` under `## Inbox` in `dump.md`, save, then `Read dump.md`. It does one item and stops. "Up next" in `dump.md` shows which one.
+- New ideas: write `- idea: <anything>` under `## Inbox`, save, then `Read dump.md`.
 - Approve ideas: `Build ideas 1 and 3 from the review.`
-- Change something: `Change request: <what>. Update docs/CONCEPTS.md first, show me the diff, then implement.`
+- Change something: write `- change: <what>` under `## Inbox`, save, then `Read dump.md`.
 - Report: `Update the report from the latest evidence. Start at report/README.md.`
 - After a demo: `Cycle C1 approved.`

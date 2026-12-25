@@ -2,9 +2,22 @@
 
 The orchestrator reads this first, then `docs/README.md`.
 
-- **Owner:** write ideas under **Inbox**, one bullet each. Rough wording is fine.
-- **Orchestrator:** review each Inbox idea against `docs/` (rules: `AGENTS.override.md`, "dump.md: idea inbox") and wait for the owner's go-ahead before building it.
-- **Reviewed** keeps the five newest as `[YYYY-MM-DD] idea → verdict → commit`. Older ones: `docs/history/dump-reviewed.md`.
+**What to write under Inbox**, one bullet each, then tell the agent `Read dump.md`:
+- `- next` → does item 1 of "Up next", then stops. This is your go-ahead.
+- `- next: <item>` → does that item instead, e.g. `- next: G1`.
+- `- idea: <anything>` → reviewed first, built only after you approve. No prefix means idea.
+- `- change: <what>` → like an idea, but shows you the `docs/CONCEPTS.md` edit first.
+
+Agent rules: `AGENTS.override.md`, "dump.md: idea inbox". Reviewed keeps the five newest; older ones are in `docs/history/dump-reviewed.md`.
+
+## Up next
+Kept in step with `docs/README.md`, which has the details.
+1. A2: rerun the case-link check on `RUSSEL merged`
+2. K1: rerun the evidence retrieval check on the merged capture
+3. G1: rerun the guidance check, then the E1 trial run with the local AI
+4. LLM: find out why 2 of 8 local AI replies ran too long, and propose a fix
+
+Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Inbox
 
