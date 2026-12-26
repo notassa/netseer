@@ -31,8 +31,8 @@ Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Reviewed
 
+- [2026-12-26] audit live monitoring mode for bugs → new: 8 bugs found; 1–5 fixed after the owner's go-ahead, 453 tests passed; 6–8 (names split across updates, alerts without a case after a failed scoring, pages not refreshing after a link drop) await a go-ahead → this commit
 - [2026-12-26] next (A2) → done: the link change altered no case (795 on both sides, 33 rule runs in 19 linked cases); today's rules turn the same alerts into 51 cases, no code changed, 448 tests passed → this commit
 - [2026-12-26] next (scoring cases) → done: 30 random cases, an explanation with and without RAG for each, blinded rating form and UAT/SUS form, 448 tests passed; reference answers still to be written → this commit
 - [2026-12-26] next (output scoring) → done: script gives each saved explanation a keyword score and injects 7 error types, 439 tests passed; 28 of 50 altered copies detected, wrong citations of real evidence and reversed meaning never detected → this commit
 - [2026-12-26] next (LLM reply length) → cause shown, fix approved and applied, 434 tests passed: 2 of 4 baseline first replies hit the 900-token cap, 0 of 6 with field limits; advice quality is still weak → this commit
-- [2026-12-26] next (K2) → done: offline explanations include up to 5 related network records, wrong-device citations are flagged, 431 tests passed; the local model cited no record in the one measured run → this commit

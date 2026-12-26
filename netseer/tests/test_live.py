@@ -37,6 +37,12 @@ def sys_net(tmp_path):
     return root
 
 
+@pytest.fixture(autouse=True)
+def _unit_active_ok(monkeypatch):
+    """No test should call the real systemctl `is-active` for the capture unit."""
+    monkeypatch.setattr(live, "_unit_active", lambda nic: True)
+
+
 def test_interfaces_skip_lo_and_virtual(sys_net):
     names = {n["name"]: n for n in live.interfaces(sys_net)}
     assert set(names) == {"eno1", "mirror0"}
@@ -209,6 +215,9 @@ def test_network_page_opens_and_stops_a_live_session(admin_client, monkeypatch):
     conn = db.connect(admin_client.app.state.db_path)
     sid = conn.execute("SELECT id FROM analyses WHERE mode = 'live'").fetchone()[0]
     assert admin_client.get(f"/api/analyses/{sid}/status").json()["message"].startswith("Waiting for both")
+    conn.execute("UPDATE analyses SET status = 'running', error = ? WHERE id = ?", (live.UNIT_DOWN, sid))
+    page = admin_client.get("/network").text
+    assert live.UNIT_DOWN in page and "Capturing on" not in page       # a dead capture must not look like a quiet one
     admin_client.post(f"/network/live/{sid}/stop", data={"csrf_token": csrf(admin_client, "/network")})
     assert conn.execute("SELECT status FROM analyses WHERE id = ?", (sid,)).fetchone()[0] == "stopped"
 
@@ -481,3 +490,72 @@ def test_a_page_commit_during_a_tick_does_not_lock_it(conn, tmp_path, monkeypatc
     assert live.tick(conn, tmp_path, 8) == 1
     page.join(5)
     assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'page'").fetchone()[0] == 1
+
+
+def test_down_capture_unit_sets_error_once_then_clears(conn, sys_net, tmp_path, monkeypatch):  # noqa: F811
+    state = {"active": False}
+    monkeypatch.setattr(live, "_unit_active", lambda nic: state["active"])
+    sid = live.create_session(conn, "mirror0", "eno1", sys_net)
+    conn.execute("UPDATE analyses SET status = 'running', started_at = 'x' WHERE id = ?", (sid,))
+    nic(sys_net, "mirror0", carrier="1", rx=50)
+    live.advance(conn, tmp_path, sys_net)
+    live.advance(conn, tmp_path, sys_net)
+    row = conn.execute("SELECT status, error FROM analyses WHERE id = ?", (sid,)).fetchone()
+    assert row["status"] == "running" and row["error"] == live.UNIT_DOWN
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'live_capture_down'").fetchone()[0] == 1
+    state["active"] = True                                   # back within a minute: the warning stays
+    live.advance(conn, tmp_path, sys_net)
+    assert conn.execute("SELECT error FROM analyses WHERE id = ?", (sid,)).fetchone()[0] == live.UNIT_DOWN
+    live._unit_down[sid] -= live.UNIT_OK_S + 1               # a minute has passed
+    live.advance(conn, tmp_path, sys_net)
+    assert conn.execute("SELECT error FROM analyses WHERE id = ?", (sid,)).fetchone()[0] is None
+
+
+def test_monitor_thread_survives_failed_advance_and_audit(conn, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(live, "POLL_S", 0.01)
+    calls = {"n": 0}
+
+    def failing_advance(conn, data_dir):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            raise SystemExit
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(live, "advance", failing_advance)
+    monkeypatch.setattr(live.db, "audit", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("audit boom")))
+    thread = live.start_monitor(tmp_path / "t.db", tmp_path)
+    thread.join(5)
+    assert not thread.is_alive()
+    assert calls["n"] == 3
+
+
+def test_stop_records_last_read_failure_and_closes(conn, sys_net, tmp_path, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(live, "_systemctl", lambda action, nic: None)
+    monkeypatch.setattr(live.discovery, "stop_scan", lambda lan_if: None)
+    sid = live.create_session(conn, "mirror0", "eno1", sys_net)
+    conn.execute("UPDATE analyses SET status = 'running', started_at = 'x' WHERE id = ?", (sid,))
+    monkeypatch.setattr(live, "tick", lambda conn, data_dir, analysis_id: (_ for _ in ()).throw(RuntimeError("boom")))
+    live.stop(conn, tmp_path, sid)
+    row = conn.execute("SELECT status, error FROM analyses WHERE id = ?", (sid,)).fetchone()
+    assert row["status"] == "stopped" and "Reprocess" in row["error"]
+    audited = conn.execute("SELECT detail FROM audit_log WHERE action = 'live_error'").fetchone()
+    assert audited and f"analysis {sid}" in audited[0] and "last read failed" in audited[0] and "boom" in audited[0]
+
+
+def test_reprocess_reimports_scan_only_devices_with_mac(conn, tmp_path):  # noqa: F811
+    sid = conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) "
+                       "VALUES (2, 'Live', 'live', 'stopped', 'x')").lastrowid
+    conn.execute("INSERT INTO devices(analysis_id, ip, type, criticality, attributed) "
+                 "VALUES (2, '10.0.0.9', 'server', 3, 1)")
+    out = ingest.eve_dir(tmp_path, sid)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "scan.done").write_text("1730000000\n")
+    (out / "arp-scan.txt").write_text("10.0.0.9\taa:bb:cc:dd:ee:ff\n")
+    (out / "scan.imported").write_text("done\n")            # imported during the live session
+    (out / "eve.json").write_text(eve_line(1))
+    live.begin_reprocess(conn, tmp_path, sid)
+    live.run_reprocess(tmp_path / "t.db", tmp_path, sid)
+    row = conn.execute("SELECT ip, mac, type, criticality, attributed FROM devices "
+                       "WHERE analysis_id = 2 AND ip = '10.0.0.9'").fetchone()
+    assert row is not None and row["mac"] == "aa:bb:cc:dd:ee:ff"
+    assert (row["type"], row["criticality"], row["attributed"]) == ("server", 3, 1)

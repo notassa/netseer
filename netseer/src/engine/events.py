@@ -53,6 +53,7 @@ EVENTS: dict[str, tuple[str, str, str]] = {
     "live_scan_error": ("process", "warning", "Live discovery scan failed"),
     "live_stopped": ("process", "info", "Live session stopped"),
     "live_link_down": ("process", "warning", "Live link dropped (data kept)"),
+    "live_capture_down": ("process", "error", "Live capture not running (Suricata stopped)"),
     "live_error": ("process", "error", "Live monitor error"),
     "rules_update": ("process", "info", "Suricata rules update started"),
     "rules_updated": ("process", "info", "Suricata rules updated"),

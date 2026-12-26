@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import logging
 import subprocess
 import threading
 import time
@@ -35,12 +36,15 @@ MESSAGES = {
     "running": "Capturing on {mirror}.",
     "stopped": "Stopped.",
 }
+UNIT_DOWN = "Suricata is not running, so nothing is being captured. Stop this session and open a new one if this stays."
+UNIT_OK_S = 60  # the unit restarts itself every few seconds and looks active while loading, so only a minute without a failure clears the warning
 
 _rx: dict[int, int] = {}             # session → mirror rx_packets at the last poll
 _inode: dict[int, int] = {}          # session → inode of its eve.json at the last read (rotation check)
 _last_tick: dict[int, float] = {}
 # shortcut: kept in memory only, so an app restart mid-session restarts it; Reprocess rebuilds it from eve.json.
 _evidence: dict[int, NetEvidence] = {}   # session → network evidence of all ticks so far
+_unit_down: dict[int, float] = {}        # session → monotonic time its capture unit was last seen down
 _lock = threading.Lock()              # one advance/tick pass at a time (monitor thread and Stop button)
 
 
@@ -148,6 +152,8 @@ def next_state(status: str, mirror: dict | None, lan: dict | None, rx_before: in
 
 def message(row) -> str:
     """Plain-language stall message for a session."""
+    if row["status"] == "running" and row["error"] == UNIT_DOWN:
+        return UNIT_DOWN
     return MESSAGES.get(row["status"], "").format(mirror=row["mirror_if"], lan=row["lan_if"])
 
 
@@ -156,6 +162,16 @@ def _systemctl(action: str, nic: str) -> None:
     r = subprocess.run(["sudo", "-n", "systemctl", action, unit], capture_output=True, text=True)
     if r.returncode != 0:
         raise LiveError(f"Could not {action} {unit}: {(r.stderr or r.stdout).strip()[:300]}")
+
+
+def _unit_active(nic: str) -> bool:
+    """True when the capture unit for `nic` is active; unknown is not a failure."""
+    try:
+        r = subprocess.run(["systemctl", "is-active", f"netseer-live@{nic}.service"],
+                           capture_output=True, text=True)
+    except OSError:
+        return True
+    return r.stdout.strip() == "active"
 
 
 def _env_file(data_dir: Path, nic: str) -> Path:
@@ -196,14 +212,22 @@ def stop(conn, data_dir: Path, analysis_id: int) -> None:
         row = conn.execute("SELECT * FROM analyses WHERE id = ? AND mode = 'live'", (analysis_id,)).fetchone()
         if row is None or row["status"] not in OPEN_STATES:
             raise LiveError("This live session is not open.")
+        error = None
         if row["started_at"]:
             if row["lan_if"]:
                 discovery.stop_scan(row["lan_if"])
             _systemctl("stop", row["mirror_if"])
-            tick(conn, data_dir, analysis_id)
-        conn.execute("UPDATE analyses SET status = 'stopped', stopped_at = ? WHERE id = ?", (db.utcnow(), analysis_id))
+            try:
+                tick(conn, data_dir, analysis_id)
+            except Exception as exc:  # noqa: BLE001 - the session still closes; Reprocess rebuilds it from the stored eve.json
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                db.audit(conn, None, "live_error", f"analysis {analysis_id}: last read failed: {exc}"[:500])
+                error = "The last events could not be read. Press Reprocess to rebuild this session from its stored data."
+        conn.execute("UPDATE analyses SET status = 'stopped', stopped_at = ?, error = ? WHERE id = ?",
+                     (db.utcnow(), error, analysis_id))
         db.audit(conn, None, "live_stopped", f"analysis {analysis_id}")
-        for state in (_rx, _inode, _last_tick, _evidence):
+        for state in (_rx, _inode, _last_tick, _evidence, _unit_down):
             state.pop(analysis_id, None)
 
 
@@ -285,6 +309,7 @@ def advance(conn, data_dir: Path, sys_net: Path = SYS_NET) -> None:
             mirror, lan = nics.get(row["mirror_if"]), nics.get(row["lan_if"])
             status = row["status"]
             new = next_state(status, mirror, lan, _rx.get(row["id"]))
+            stored_error = row["error"]
             if status == "running" and new == "waiting_interfaces":
                 conn.execute("UPDATE analyses SET status = ?, error = ? WHERE id = ?",
                              (new, "A link dropped while capturing; data so far is kept.", row["id"]))
@@ -293,10 +318,20 @@ def advance(conn, data_dir: Path, sys_net: Path = SYS_NET) -> None:
                 # the capture was started before: links are back, so carry on capturing
                 conn.execute("UPDATE analyses SET status = 'running', error = NULL WHERE id = ?", (row["id"],))
                 new = "running"
+                stored_error = None
             elif new != status:
                 conn.execute("UPDATE analyses SET status = ? WHERE id = ?", (new, row["id"]))
             if mirror:
                 _rx[row["id"]] = mirror["rx_packets"]
+            if new == "running":
+                if not _unit_active(row["mirror_if"]):
+                    _unit_down[row["id"]] = time.monotonic()
+                    if stored_error != UNIT_DOWN:
+                        conn.execute("UPDATE analyses SET error = ? WHERE id = ?", (UNIT_DOWN, row["id"]))
+                        db.audit(conn, None, "live_capture_down", f"analysis {row['id']}")
+                elif stored_error == UNIT_DOWN and time.monotonic() - _unit_down.get(row["id"], 0) >= UNIT_OK_S:
+                    conn.execute("UPDATE analyses SET error = NULL WHERE id = ?", (row["id"],))
+                    _unit_down.pop(row["id"], None)
             if new == "running" and time.monotonic() - _last_tick.get(row["id"], 0) >= interval:
                 tick(conn, data_dir, row["id"])
 
@@ -305,15 +340,26 @@ def start_monitor(db_path: Path, data_dir: Path) -> threading.Thread:
     """Run `advance` every POLL_S seconds in a daemon thread for the app's lifetime."""
     def loop() -> None:
         while True:
-            conn = db.connect(db_path)
+            conn = None
             try:
-                advance(conn, data_dir)
-            except Exception as exc:  # noqa: BLE001 - keep monitoring; the failure is logged
-                if conn.in_transaction:
-                    conn.execute("ROLLBACK")
-                db.audit(conn, None, "live_error", str(exc)[:500])
-            finally:
-                conn.close()
+                conn = db.connect(db_path)
+            except Exception:  # noqa: BLE001 - a failed connect must not end the thread
+                logging.getLogger(__name__).exception("live monitor could not connect")
+            else:
+                try:
+                    advance(conn, data_dir)
+                except Exception as exc:  # noqa: BLE001 - keep monitoring; the failure is logged
+                    try:
+                        if conn.in_transaction:
+                            conn.execute("ROLLBACK")
+                        db.audit(conn, None, "live_error", str(exc)[:500])
+                    except Exception:  # noqa: BLE001 - a failed audit must not end the thread
+                        logging.getLogger(__name__).exception("live monitor could not record a failure")
+                finally:
+                    try:
+                        conn.close()
+                    except Exception:  # noqa: BLE001 - a failed close must not end the thread
+                        logging.getLogger(__name__).exception("live monitor could not close its connection")
             time.sleep(POLL_S)
     thread = threading.Thread(target=loop, name="netseer-live", daemon=True)
     thread.start()
@@ -362,6 +408,9 @@ def run_reprocess(db_path: Path, data_dir: Path, analysis_id: int) -> None:
                                    on_progress=lambda f: set_progress(analysis_id, "processing", 100 * f),
                                    own_ips=own_ips(conn, lan_if), own_host=own_identity(),
                                    own_scan=_own_scan(data_dir, analysis_id))
+            # re-import the discovery scan: its scan-only devices are not in eve.json and were cleared above
+            (eve_dir(data_dir, analysis_id) / "scan.imported").unlink(missing_ok=True)
+            discovery.import_scan(conn, analysis_id, eve_dir(data_dir, analysis_id), str(app_config("oui_csv")))
             conn.executemany("UPDATE devices SET type = ?, criticality = ?, attributed = ? "
                              "WHERE analysis_id = ? AND ip = ?",
                              [(r["type"], r["criticality"], r["attributed"], analysis_id, r["ip"]) for r in kept])

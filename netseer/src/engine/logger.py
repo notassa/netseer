@@ -629,9 +629,18 @@ class EveLogger:
             )
         for ip, ext in self._externals.items():
             hostname = ext.names.most_common(1)[0][0] if ext.names else self._dns_names.get(ip)
-            direction_ = "both" if ext.inbound and ext.outbound else "inbound" if ext.inbound else \
-                "outbound" if ext.outbound else None
-            # shortcut: counts add up and lists are replaced on conflict; fine while offline re-runs reset the rows first.
+            existing = conn.execute(
+                "SELECT direction, ports_json, peers_json FROM external_hosts WHERE analysis_id = ? AND ip = ?",
+                (self.analysis_id, ip),
+            ).fetchone()
+            old_direction, old_ports, old_peers = existing or (None, None, None)
+            old_ports, old_peers = json.loads(old_ports or "[]"), json.loads(old_peers or "[]")
+            ports = (old_ports + sorted(ext.ports - set(old_ports)))[:EXTERNAL_LIST_CAP]
+            peers = (old_peers + sorted(ext.peers - set(old_peers), key=ipaddress.ip_address))[:EXTERNAL_LIST_CAP]
+            inbound = ext.inbound or old_direction in ("inbound", "both")
+            outbound = ext.outbound or old_direction in ("outbound", "both")
+            direction_ = "both" if inbound and outbound else "inbound" if inbound else \
+                "outbound" if outbound else None
             conn.execute(
                 "INSERT INTO external_hosts(analysis_id, ip, hostname, direction, first_seen, last_seen, n_flows, "
                 "n_alerts, bytes, ports_json, peers_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
@@ -642,7 +651,7 @@ class EveLogger:
                 "first_seen = MIN(COALESCE(first_seen, excluded.first_seen), COALESCE(excluded.first_seen, first_seen)), "
                 "last_seen = MAX(COALESCE(last_seen, excluded.last_seen), COALESCE(excluded.last_seen, last_seen))",
                 (self.analysis_id, ip, hostname, direction_, ext.first_seen, ext.last_seen, ext.n_flows, ext.n_alerts,
-                 ext.bytes, json.dumps(sorted(ext.ports)), json.dumps(sorted(ext.peers, key=ipaddress.ip_address))),
+                 ext.bytes, json.dumps(sorted(ports)), json.dumps(sorted(peers, key=ipaddress.ip_address))),
             )
         self.evidence.write_links(conn, self.analysis_id)
         # Global IP → name memory: learn this analysis's names, then fill the names it lacks from earlier analyses.

@@ -254,6 +254,52 @@ def test_external_sources(processed):
     assert c2["n_alerts"] == 2 and c2["n_flows"] == 0 and c2["direction"] is None
 
 
+def test_external_hosts_merge_across_live_ticks(tmp_path):
+    path = tmp_path / "live.db"
+    db.init_db(path)
+    conn = db.connect(path)
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 't', 'live', 'processing', 'x')")
+    nets = logger.parse_networks(setting_defaults()["lan_cidrs"])
+    classtypes = logger.load_classtypes(CLASSIFICATION)
+
+    def flow(src, dest, port):
+        return json.dumps({"timestamp": "2026-10-21T10:00:00.0+0000", "event_type": "flow",
+                           "src_ip": src, "dest_ip": dest, "proto": "TCP", "dest_port": port,
+                           "flow": {"start": "2026-10-21T10:00:00.0+0000", "end": "2026-10-21T10:00:00.5+0000",
+                                    "pkts_toserver": 6, "pkts_toclient": 0,
+                                    "bytes_toserver": 600, "bytes_toclient": 0}})
+
+    # Batch 1: an internal host opens a flow to 8.8.8.8:443 (outbound).
+    log = logger.EveLogger(1, nets, OUI, classtypes)
+    log.feed(conn, flow("192.168.100.50", "8.8.8.8", 443))
+    log.finish(conn)
+
+    # Batch 2: 8.8.8.8 opens a flow to another internal host (inbound).
+    log = logger.EveLogger(1, nets, OUI, classtypes)
+    log.feed(conn, flow("8.8.8.8", "192.168.100.60", 443))
+    log.finish(conn)
+
+    row = conn.execute("SELECT * FROM external_hosts WHERE ip = '8.8.8.8'").fetchone()
+    assert row["direction"] == "both"
+    assert json.loads(row["ports_json"]) == [443]
+    assert json.loads(row["peers_json"]) == ["192.168.100.50", "192.168.100.60"]
+    assert row["n_flows"] == 2
+
+    # Cap: 20 stored ports keep the list unchanged when a new one arrives.
+    log = logger.EveLogger(1, nets, OUI, classtypes)
+    for port in range(1, 21):
+        log.feed(conn, flow("192.168.100.50", "8.8.4.4", port))
+    log.finish(conn)
+
+    log = logger.EveLogger(1, nets, OUI, classtypes)
+    log.feed(conn, flow("192.168.100.50", "8.8.4.4", 9999))
+    log.finish(conn)
+
+    row = conn.execute("SELECT * FROM external_hosts WHERE ip = '8.8.4.4'").fetchone()
+    ports = json.loads(row["ports_json"])
+    assert ports == list(range(1, 21)) and 9999 not in ports
+
+
 def test_is_external():
     nets = logger.parse_networks(setting_defaults()["lan_cidrs"])
     assert logger.is_external("8.8.8.8", nets)
