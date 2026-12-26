@@ -154,6 +154,7 @@
         <button class="btn small" type="submit">Reprocess</button>
       </form>
       {% endif %}
+      <a class="btn small" href="/network/analyses/{{ a.id }}/eve.json" title="Raw Suricata events; contains addresses, DNS and HTTP records">Download eve.json</a>
       <form method="post" action="/network/analyses/{{ a.id }}/delete" onsubmit="return confirm('Delete this analysis and its stored files?')">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="btn small danger" type="submit">Delete</button>

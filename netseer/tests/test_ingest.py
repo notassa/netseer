@@ -496,3 +496,75 @@ def test_busy_analysis_warns_before_queuing_another(client, tmp_path, monkeypatc
     conn.execute("UPDATE analyses SET status = 'pending' WHERE id = ?", (aid1,))
     conn.commit()
     assert "const busy = []" in client.get("/network").text
+
+
+def _seed_analysis(client, analysis_id: int, status: str):
+    conn = db.connect(client.app.state.db_path)
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (?, ?, 'offline', ?, 't')",
+                 (analysis_id, f"analysis {analysis_id}", status))
+    conn.close()
+
+
+def _write_eve(client, analysis_id: int, content: bytes):
+    path = ingest.eve_dir(client.app.state.data_dir, analysis_id) / "eve.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+
+
+def test_admin_downloads_eve_json(client):
+    admin(client)
+    eve = b'{"timestamp":"2025-01-01T00:00:00.000000+0000","event_type":"alert"}\n'
+    _seed_analysis(client, 1, "done")
+    _write_eve(client, 1, eve)
+    r = client.get("/network/analyses/1/eve.json")
+    assert r.status_code == 200
+    assert r.content == eve
+    assert r.headers["content-type"] == "application/x-ndjson"
+    disposition = r.headers["content-disposition"]
+    assert "attachment" in disposition and 'filename="netseer-analysis-1-eve.json"' in disposition
+    conn = db.connect(client.app.state.db_path)
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'eve_exported'").fetchone()[0] == 1
+
+
+def test_eve_json_export_refused_for_non_admin(client):
+    from netseer.tests.test_auth import login
+    admin(client)
+    token = csrf(client, "/settings")
+    client.post("/settings/users", data={"csrf_token": token, "username": "viewer",
+                                         "password": USER_PW, "confirm": USER_PW})
+    _seed_analysis(client, 1, "done")
+    _write_eve(client, 1, b'{"event_type":"alert"}\n')
+    client.post("/logout", data={"csrf_token": token})
+    login(client, "viewer", USER_PW)
+    r = client.get("/network/analyses/1/eve.json")
+    assert r.status_code == 403
+    conn = db.connect(client.app.state.db_path)
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'eve_exported'").fetchone()[0] == 0
+
+
+def test_eve_json_export_running_redirects_to_network(client):
+    admin(client)
+    _seed_analysis(client, 1, "running_suricata")
+    _write_eve(client, 1, b'{"event_type":"alert"}\n')
+    r = client.get("/network/analyses/1/eve.json")
+    assert r.status_code == 303 and r.headers["location"] == "/network"
+    conn = db.connect(client.app.state.db_path)
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'eve_exported'").fetchone()[0] == 0
+
+
+def test_eve_json_export_missing_file_redirects_to_network(client):
+    admin(client)
+    _seed_analysis(client, 1, "done")
+    r = client.get("/network/analyses/1/eve.json")
+    assert r.status_code == 303 and r.headers["location"] == "/network"
+    conn = db.connect(client.app.state.db_path)
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'eve_exported'").fetchone()[0] == 0
+
+
+def test_eve_json_export_button_only_for_finished_analyses(client):
+    admin(client)
+    _seed_analysis(client, 1, "done")
+    _seed_analysis(client, 2, "running_suricata")
+    page = client.get("/network").text
+    assert 'href="/network/analyses/1/eve.json"' in page
+    assert 'href="/network/analyses/2/eve.json"' not in page

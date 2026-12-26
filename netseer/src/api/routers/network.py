@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.requests import ClientDisconnect
 
@@ -244,6 +244,22 @@ def reprocess_analysis(request: Request, analysis_id: int, background: Backgroun
     response = redirect("/network", "info", "Reprocessing the stored eve.json; this page updates by itself.")
     set_cookie(response, ANALYSIS_COOKIE, str(analysis_id))
     return response
+
+
+@router.get("/network/analyses/{analysis_id}/eve.json")
+def download_eve_json(request: Request, analysis_id: int, admin=Depends(require_admin),
+                      conn: sqlite3.Connection = Depends(get_db)):
+    """Stream an analysis's stored eve.json to the administrator (can be 1 GB, so never read into memory)."""
+    row = _analysis(conn, analysis_id)
+    if row["status"] in ingest.ACTIVE_STATUSES + live.OPEN_STATES:
+        return redirect("/network", "error",
+                        "This analysis is still running; download its eve.json when it has finished.")
+    path = ingest.eve_dir(request.app.state.data_dir, analysis_id) / "eve.json"
+    if not path.is_file():
+        return redirect("/network", "error", "This analysis has no stored eve.json.")
+    audit(conn, admin["id"], "eve_exported", f"analysis {analysis_id}")
+    return FileResponse(path, media_type="application/x-ndjson",
+                        filename=f"netseer-analysis-{analysis_id}-eve.json")
 
 
 @router.post("/api/analyses/{analysis_id}/stop", dependencies=[Depends(verify_csrf_header)])
