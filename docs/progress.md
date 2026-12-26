@@ -4,6 +4,7 @@ Last updated: 2026-12-26
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-26] Reframe the report from Oriental Tech to small networks in general, on the supervisor's advice; no app code changed
 - [2026-12-26] Adopt the owner's problem statement in §1.3 and the plan; no app code changed
 - [2026-12-26] Adopt the owner's report aim in §1.4 and the plan; no app code changed
 - [2026-12-26] Adopt the owner's three report objectives, amend iii with metrics, dataset and baseline, and add RAG output accuracy scoring to the evaluation plan; no app code changed
