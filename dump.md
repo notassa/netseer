@@ -13,7 +13,7 @@ Agent rules: `AGENTS.override.md`, "dump.md: idea inbox". Reviewed keeps the fiv
 ## Up next
 Kept in step with `docs/README.md`, which has the details.
 1. ACP sources: done, rules approved 2026-12-26
-2. ACP build: the approved rules, plus a "How this works" popup on the case page (`next` runs this one)
+2. ACP build: the approved rules, leaving out "invalid checksum" alerts, plus a "How this works" popup on the case page (`next` runs this one)
 3. ACP held-out check: test the new rules on a CTU day not used to design them
 4. K1: rerun the evidence retrieval check on the merged capture
 5. G1: rerun the guidance check, then the E1 trial run with the local AI
@@ -23,7 +23,6 @@ Kept in step with `docs/README.md`, which has the details.
 9. Scoring cases with and without RAG, and the lecturer's forms (30 cases)
 10. A2: rerun the case-link check on `RUSSEL merged`
 
-Your decision before item 4: leave "invalid checksum" alerts out of ACP?
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Inbox

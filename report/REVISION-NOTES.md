@@ -37,7 +37,7 @@ The wider scan ranks higher, which is reasonable. The two-step band gap comes fr
 | Reduction to groups / cases | 97.39% / 99.93% | 99.79% / 99.82% |
 | ACP time, one run | 13.7 s | 0.7 s |
 
-Nine of the ten High cases disappear or lose High; the one left is scan case 3391. Case 3405 holds 212,319 alerts, 212,292 of them checksum alerts. Both scan cases are unchanged. No rule or constant was changed; the fix is with the owner.
+Nine of the ten High cases disappear or lose High; the one left is scan case 3391. Case 3405 holds 212,319 alerts, 212,292 of them checksum alerts. Both scan cases are unchanged. No rule or constant was changed; the owner approved leaving these alerts out of ACP on 2026-12-26 (CONCEPTS A4, not built yet).
 
 ### B0 repeated on the merged capture (2026-12-25)
 

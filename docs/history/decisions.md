@@ -138,6 +138,9 @@ The owner started the plan with its recommended choices unchanged. Details and t
 - ACP stays deterministic, with no machine learning.
 - **Approved (owner, 2026-12-26):** Elastic entity risk scoring replaces the A5 model, and same-address cases replace R1–R4, including the 5 h window, which comes from an example value in Microsoft's API reference. Splunk was not chosen: it needs an impact and confidence per detection, and its tactic threshold differs between versions. Accepted trade-offs: no Critical cases, and a scan of many hosts gives one case per host. Audit: `~/netseer-data/evidence/acp-accuracy/proposal-sourced-rules.md`.
 
+### Checksum alerts (owner, 2026-12-26)
+- **"Invalid checksum" alerts are left out of ACP** but stay stored and visible (CONCEPTS A4). Under the approved scoring they could only make a case Low; the reasons are wrong case titles and extra cases. AIT results are reported with and without them. CTU-SME-11 has none.
+
 ### K2 operational retrieval (owner, 2026-12-26)
 - **CONCEPTS A6 edit and the K2 ticket approved.** Build after the K1 and G1 reruns.
 

@@ -35,6 +35,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
    - rule names, explanations and sources live in one Python file, and a test fails if a rule or number has no source;
    - a button on the case page (that page only) opens a dialog with the rules that fired, how they work, this case's values, and a link and quote per source. It works by keyboard, on a phone and offline, and is checked in a browser;
    - `label_check.py` before and after is recorded for analysis 19, and band and case counts for analysis 18. Every malicious-majority case that leaves High or Critical is listed with the reason;
+   - "invalid checksum" alerts (SIDs 2200073–2200079) stay stored and visible but form no group or case, the analysis shows how many were left out, and analysis 18 is reported with and without them;
    - the full suite passes and the code is committed. Don't open the held-out day in this item.
 3. **ACP rules: held-out check.** Only after item 2 is committed. Merge the 2023-02-20 captures (recipe in the evidence `README.txt`), replay them on a database copy with the code before and after item 2, and run `label_check.py` on both. Done when: both results are recorded in `report/REVISION-NOTES.md` whatever they show, and no rule was changed because of them.
 4. **K1 on the merged capture.** Done when: exact, BM25 and combined exports exist for a case, the mandatory facts match across methods, and each observation traces to its EVE line.
@@ -44,8 +45,6 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 8. **Output scoring: keyword score and mutation test** (CURRENT-PLAN §5, step 4). Evaluation code in `netseer/eval/` only, no app change. Done when: a script gives each explanation a 0.00–1.00 keyword score from its case evidence, injects each listed error type, and reports the mutation score per type with false alarms on unaltered copies; tests cover one caught and one missed error.
 9. **Scoring cases and the lecturer's forms.** After items 2, 6 and 7, because they change cases or explanations. Done when: the cases are picked at random within each severity band before anyone sees their explanations, RAG-R0 and RAG-R3 explanations are saved for each, and `forme/` holds a blinded rating form (0–4) and a UAT/SUS form. Sample size: 30 cases (owner, 2026-12-26).
 10. **A2 on `RUSSEL merged`.** Done when: current code's groups, memberships, titles, factors and scores are compared with P1 (`ac55260`) on the merged input, rule runs and linked cases are counted, and the result is recorded. Input: `b0-merged/`.
-
-**Owner decision, before item 4:** leave "invalid checksum" alerts out of ACP? They cause 9 of the 10 High cases (`report/REVISION-NOTES.md`, "ACP scan case study"). It changes the baseline.
 
 **Blocked:** E1 held-out scoring, until an independent reviewer completes the episode labels.
 

@@ -62,6 +62,7 @@ Enable the eve.json types `alert, anomaly, flow, dns, http, tls, dhcp, smb, ssh,
 - **Multi-tactic host:** one internal host with alerts of medium severity or higher from **at least 2 rules** covering **at least 3 ATT&CK tactics** within **8 hours**. Tactic order does not matter. It adds one score of 73 (high) to the device (A5.4) and a flag on the host's cases. It does not merge cases or change their band. [E4]
 - **Title:** the case's most frequent signature. A single-group case for ET Open SID 2019102 on UDP destination port 1900 is titled "SSDP discovery requests observed"; that signature identifies a discovery pattern, and intent and service impact require further evidence.
 - Each case stores the rule, time range and exact alert-group IDs that formed it, and any multi-tactic flag with the alerts behind it.
+- **Checksum alerts are left out of ACP.** Suricata's seven "invalid checksum" alerts (SIDs 2200073–2200079) are stored and stay visible as raw alerts, but they do not form groups or cases, set titles or change any score. The analysis shows how many were left out. Reason: checksum offloading makes valid outgoing packets look invalid at the capture point [W1, S2]; leaving them out of ACP is NetSeer's design choice. Limit: a real checksum error, from faulty hardware or an evasion attempt, does not raise a case.
 - **Removed, no source for the numbers:** R1–R4, the 300 s and 30 min gaps, the 5-host thresholds, the recon-only linking and its "Preceded by recon" link.
 
 ### A5. Risk scoring: Elastic entity risk scoring
