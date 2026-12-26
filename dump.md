@@ -16,8 +16,8 @@ Kept in step with `docs/README.md`, which has the details.
 2. ACP build: done 2026-12-26, with the "How this works" popup
 3. ACP held-out check: done 2026-12-26, mixed result, no rule changed
 4. K1: done 2026-12-26, evidence retrieval passed on the merged capture
-5. G1: rerun the guidance check, then the E1 trial run with the local AI (`next` runs this one)
-6. K2: use related network records in the app's explanations (CONCEPTS edit approved)
+5. G1 and the E1 trial run: done 2026-12-26, checks passed, the AI added nothing to the first check
+6. K2: use related network records in the app's explanations (CONCEPTS edit approved) (`next` runs this one)
 7. LLM: find out why 2 of 8 local AI replies ran too long, and propose a fix
 8. Output scoring: keyword score, and the fake data (mutation) test
 9. Scoring cases with and without RAG, and the lecturer's forms (30 cases)
@@ -29,8 +29,8 @@ Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Reviewed
 
+- [2026-12-26] next (G1, E1 trial run) → done: guidance checks passed on 3 merged-capture cases; pilot on 4 cases showed the same first check with or without the AI, no code changed → this commit
 - [2026-12-26] next (K1) → done: passed on 3 merged-capture cases, all 11 observations trace to their EVE lines, no code changed → e9aab49, corrected after the reanalysis
 - [2026-12-26] next (ACP held-out check) → done: High worse (12 of 14 malicious to 2 of 7), Medium and Low better, no rule changed → this commit
 - [2026-12-26] CTU reanalyze failed with "database is locked" → new bug: a page load during the device save failed the run; fixed for offline and live, 417 tests passed → this commit
 - [2026-12-26] next (ACP build) → done: sourced rules and the "How this works" popup built, 414 tests passed, before and after recorded → this commit
-- [2026-12-26] review docs/NEW-RAG-IDEA.md → mostly a duplicate of Update 2 and CURRENT-PLAN §9, conflicts with CONCEPTS A6 (embeddings) and the approved ACP scope; filed as `docs/history/update-3-dashboard-rag-brief.md` → this commit

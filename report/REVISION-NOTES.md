@@ -354,6 +354,30 @@ A fresh physical mirror session (analysis 16) recorded a 561-packet rise in the 
 
 For live feature parity, keep the shared first check as the default. Before enabling richer live guidance, qualify observations against a bounded snapshot of committed records from the same capture run. Check the analysis, case membership, flow and transaction anchors, and cutoff at generation and display. On rotation, restart or an evidence change, reject stale or unverified observations and fall back to the case-alert check. Check two sessions, delayed records and partial writes on isolated data first. Then use ordinary authorized traffic on the mirror port to verify packet counts, a known safe alert path, and time to dashboard visibility.
 
+### G1 and the E1 pilot repeated on the merged capture (2026-12-26)
+
+**G1 contract.** Fresh `--guidance` exports of the three K1 cases (5076, 5075, 5074; analysis 18, database copy, same EVE snapshot). Observations, references and gaps equal the K1 export. Only device-type lines differ, because device types were set in the app after K1 ran. A script then sent canned replies to all nine requests (three cases, three retrieval methods): 168 checks passed. The case step and the linked step for every admitted observation were accepted. Malformed JSON, extra, missing or repeated fields, a stale context, an unknown step, an unknown or reference ID, a mismatched step, a smaller observation budget and changed evidence were all rejected. Each malformed or invalid reply gave the deterministic check, with no rejected text in the guidance. One canned linked reply also passed through the command line.
+
+**Pilot.** Same script, model (`llama3.2:3b`), settings and seed as the first pilot, on the three cases plus the unchanged SSDP case. One run each.
+
+| Case | Request | Observations, references | Prompt tokens | Seconds | Result |
+|---|---|---|---:|---:|---|
+| 5076 | base | 0, 0 | 1,069 | 39.61 | rejected, fell back |
+| 5076 | full | 4, 8 | 2,223 | 59.25 | accepted, case-alert check |
+| 5075 | base | 0, 0 | 713 | 20.79 | rejected, fell back |
+| 5075 | full | 2, 6 | 1,387 | 37.41 | accepted, case-alert check |
+| 5074 | base | 0, 0 | 982 | 26.92 | rejected, fell back |
+| 5074 | full | 5, 6 | 2,007 | 53.07 | accepted, case-alert check |
+| SSDP 1908 | base | 0, 0 | 900 | 25.11 | rejected, fell back |
+| SSDP 1908 | full | 1, 0 | 1,074 | 29.62 | accepted, case-alert check |
+
+- **Same pattern as the first pilot:** 4 of 4 full requests accepted, 4 of 4 base requests rejected. Both SSDP replies are identical to those of 2026-12-24.
+- **Why base fails:** the model chose the linked-observation step although only the case-alert step was allowed. The fixed system text describes both steps even when one is unavailable. That is a possible cause, not a tested one.
+- **No gain shown:** no accepted reply chose an observation. The first check and escalation text are identical in all three variants of every case, so the model added nothing to the displayed guidance. Keep the deterministic first check.
+- **Limits:** four development cases, three from one capture, one run each. Not held-out scoring, and not evidence about explanation quality. The 12 reviewer cards are identical within each case, so scoring them cannot separate the variants.
+
+Scripts, exports and pilot outputs: `~/netseer-data/evidence/g1-merged/`.
+
 ### Pre-expert walkthrough
 
 
