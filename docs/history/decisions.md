@@ -142,7 +142,8 @@ The owner started the plan with its recommended choices unchanged. Details and t
 - **CONCEPTS A6 edit and the K2 ticket approved.** Build after the K1 and G1 reruns.
 
 ### Report objectives (owner, 2026-12-26)
-- **A lecturer will do the user test.** Whether the lecturer also acts as the independent reviewer is not decided.
+- **A lecturer, an expert in cybersecurity, will do the user test.** Whether they also act as the independent reviewer is not decided.
+- **The aim keeps "improves"** and the participant-study wording stays. The owner declined the softer wording; the risk raised was that one expert's test does not show better understanding for non-expert users.
 - **The report targets small networks in general, not Oriental Tech.** The supervisor asked for this. Oriental Tech stays as the iFYP industry partner; the original plan to capture its network is dropped.
 - **The owner's problem statement is the official one** (§1.3), with grammar fixes and a source added for the third reason (Alhuzali, 2025).
 - **The owner's aim is the official one** and replaces the report's earlier wording (§1.4).
