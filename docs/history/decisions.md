@@ -136,3 +136,4 @@ The owner started the plan with its recommended choices unchanged. Details and t
 - **The scoring model may be replaced** (Munir 2014 and OWASP) if a published one fits better. The exact rules still need the owner's approval.
 - **A "How this works" popup** shows how the rules work and their sources, on the case page only.
 - ACP stays deterministic, with no machine learning.
+- **Approved (owner, 2026-12-26):** Elastic entity risk scoring replaces the A5 model, and same-address cases replace R1–R4, including the 5 h window, which comes from an example value in Microsoft's API reference. Splunk was not chosen: it needs an impact and confidence per detection, and its tactic threshold differs between versions. Accepted trade-offs: no Critical cases, and a scan of many hosts gives one case per host. Audit: `~/netseer-data/evidence/acp-accuracy/proposal-sourced-rules.md`.

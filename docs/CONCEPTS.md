@@ -1,6 +1,6 @@
 # NetSeer — Concepts (single source of truth)
 
-**Decisions:** FastAPI backend · Ollama local LLM (llama3.2:3b) · offline mode **and** real-time mode, with real-time built after offline · the code follows the existing `netseer/` skeleton · hybrid risk model (OWASP-style factors per case, probabilistic roll-up for devices and the network).
+**Decisions:** FastAPI backend · Ollama local LLM (llama3.2:3b) · offline mode **and** real-time mode, with real-time built after offline · the code follows the existing `netseer/` skeleton · risk model from Elastic entity risk scoring (A5; approved 2026-12-26, build pending).
 
 Source of requirements: `dump.md`. When this file and other docs disagree, this file wins.
 
@@ -10,14 +10,12 @@ Source of requirements: `dump.md`. When this file and other docs disagree, this 
 | Term | Meaning |
 |---|---|
 | **Alert** | One Suricata alert event from eve.json. |
-| **Alert group** | Alerts with the same (src_ip, dest_ip, SID, proto, dest_port) and no silence longer than the aggregation gap. Reduces volume; removes nothing. |
+| **Alert group** | Alerts in one case with the same (src_ip, dest_ip, SID, proto, dest_port). Reduces volume; removes nothing. |
 | **Aggregation gap** | The longest silence inside one alert group (default 300 s). |
-| **Case** | Alert groups linked by R1–R4, or one unlinked group (rule "single"). Called a **case** (renamed from "possible incident" on 2026-12-03, owner decision): NetSeer correlates alerts and never confirms an incident in the NIST SP 800-61 sense, so a set of linked alerts to review is a case, as in SOC case management. Recon is always its own case. |
+| **Case** | Alerts between the same source and destination address within 5 hours (A4). Called a **case** (renamed from "possible incident" on 2026-12-03, owner decision): NetSeer correlates alerts and never confirms an incident in the NIST SP 800-61 sense, so a set of related alerts to review is a case, as in SOC case management. |
 | **Correlation window** | The longest quiet gap inside one case (default 30 min). It does not cap a case's length. |
-| **Multi-destination match (R2)** | One source matches the same SID across at least five destination values inside the window. |
-| **Fan-in (R3)** | ≥5 sources hit one destination with the same SID inside the window. |
-| **Tactic progression (R4)** | On one internal host, a later group shows an ATT&CK tactic further along the kill chain than an earlier group. |
-| **Band** | Note / Low / Medium / High / Critical, from the OWASP matrix of the likelihood and impact levels (A5.3). The main ranking. |
+| **Multi-tactic host** | One internal host with medium or higher alerts from at least 2 rules and 3 ATT&CK tactics within 8 hours (A4). |
+| **Band** | Case ranking: Note / Low / Medium / High, from the highest alert severity in the case (A5.3). Devices use the levels in A5.4. |
 | **Score R** | 10 · (L/9) · (I/9), 0–10. Sorts cases inside a band and feeds the roll-up. |
 | **Device risk** | P(d), the rank-damped union of the decayed case probabilities involving a device, as a %. Coloured by the device's worst band. |
 
@@ -53,106 +51,57 @@ Enable the eve.json types `alert, anomaly, flow, dns, http, tls, dhcp, smb, ssh,
 - **Ignore NetSeer and Tailscale alerts** (setting `ignore_own_traffic`, default off, development only): live sessions do not store alerts on flows the NetSeer LAN NIC started, or on UDP 41641 to or from it. Flows, traffic, devices and eve.json are kept; offline analysis is unaffected. Keep it off for evaluation results.
 - **ET SCAN signatures are read as `attempted-recon`.** ET files many of them under `bad-unknown` or `misc-activity`; the rule's own category stays in the alert's category and raw JSON.
 - **IP names and threat intelligence are global** and kept until Detonate: every name seen for an IP (DNS answers, TLS SNI, HTTP host, DHCP) goes into `ip_names` and fills the names an analysis lacks; AbuseIPDB/VirusTotal results stay in `ti_cache`, so each IP is looked up once.
-- **NetSeer port-scan check (the one thing NetSeer detects itself).** Suricata has no port-scan tracker. From `flow` events, a source that probes **≥ 50 TCP ports on one host** (flows with ≤ 3 packets to the server) gets one alert per host: SID 9000001 "NETSEER Port scan: N ports probed", classtype attempted-recon, priority 2, ATT&CK TA0007/T1046. It is deterministic and goes through ACP like any Suricata alert, so those alerts can link through R2 when the same SID matches across several destinations. For one-port-many-hosts activity, Suricata signatures can supply scan evidence while R2 links related alerts.
+- **NetSeer port-scan check (the one thing NetSeer detects itself; revised rule approved 2026-12-26, not built yet, see A4).** Suricata has no port-scan tracker. From `flow` events, an internal source that contacts **≥ 50 different ports, or ≥ 5 sensitive ports, on one host within the same clock minute** over one transport (TCP or UDP) raises an alert: SID 9000001 "NETSEER Port scan: N ports probed", classtype attempted-recon, priority 3 (low), ATT&CK TA0007/T1046. Sensitive ports: 21, 22, 23, 53, 88, 139, 389, 445, 3389, 5900, 5985, 5986, 9389. There is no packet limit. Source: Elastic rule `discovery_potential_port_scan_detected` [E5].
 - **Capture placement matters.** On a switch, a capture sees only the traffic that reaches its port. In "realnetwork" the vulnerability scan of 192.168.100.142 never reached the capture (zero packets to .142), so nothing can detect it; use the switch's mirror port (C4).
 
 ### A4. Aggregation & correlation: deterministic rules, each one recorded
-- **Aggregate** on the key `(src_ip, dest_ip, signature_id, proto, dest_port)`. A gap longer than the aggregation window (default 300 s, configurable) starts a new group. A group stores first_seen, last_seen, count, a representative alert and every raw alert ID. Report this as *volume reduction*, never as *false-positive removal*.
-- **Correlate** groups into a *possible* case when a rule fires within the correlation window (default 30 min, configurable). The window is the **longest quiet gap** allowed inside a case: a group joins when it starts within the window of the latest end so far, so a slow scan that keeps going stays one case however long it lasts.
-  - R1: same attacker → same victim, different SIDs
-  - R2: one source → ≥5 destination values **with the same SID**. R2 alone describes a multi-destination match. Scan attribution needs separate evidence.
-  - R3: ≥5 sources → one destination **with the same SID** (brute force / DoS)
-  - R4: MITRE tactic progression on one internal host: a later group shows a tactic **further along the kill chain** (ATT&CK tactic order) than an earlier group (e.g. Initial Access → Execution → C2). Two tactics in reverse order do not fire it.
-  - **Recon stays its own case:** groups of recon classtypes (attempted-recon, network-scan, successful-recon-*) link only with recon groups, and R4 leaves them out. A case that follows a recon case on the same hosts shows "Preceded by recon" with a link.
-  - The title uses the widest rule that fired (R4 > R3 > R2 > R1). An R2 title reads "Alerts across N destination addresses", with N counting the known destination addresses in the case. Source signatures remain in the evidence. L3 keeps its existing weight and describes the shared signature match.
-  - A single-group case for ET Open SID 2019102 on UDP destination port 1900 is titled "SSDP discovery requests observed". The detail shows source and destination and keeps the sensor signature in Alert groups and Raw alerts. The signature identifies a discovery pattern. Intent and service impact require further evidence.
-- Same SID for R2/R3: without it, unrelated signatures between busy hosts chained into one case (on UNSW-NB15 the two largest cases held 43% of the alerts). Forward order for R4: it gets the strongest L3 (9), so it must mean an actual progression.
-- Each case stores *which rules linked it*. Each qualifying rule run records the applicable scope, time range, quiet-gap setting, reason and exact alert-group IDs under a versioned case evidence record. The case detail identifies the groups for each run. A rule can apply to a subset of the case. For R2/R3 the detail reports the distinct known addresses and indicates missing endpoints. Older linked cases gain run details on reprocessing. Windows are tuned on UNSW-NB15.
+> **Status: approved by the owner 2026-12-26, not built yet.** Until "Up next" item 2 in `docs/README.md` is done, the app still runs the previous rules (model A5-1.2). Their text: `git show 065aa4a:docs/CONCEPTS.md`. Sources with quotes: `~/netseer-data/evidence/acp-accuracy/proposal-sourced-rules.md`; [E1]–[M3] below are its source IDs.
 
-### A5. Risk scoring (hybrid model): fills dump.md's "based on ?"
+- **Case:** alerts with the same source and destination address, within **5 hours of the case's first alert**. A later alert starts a new case. The signature does not matter. [M2: group when all entities match, Microsoft's recommended setting. The 5 h value is from M3, an example in Microsoft's API reference; it is not confirmed as the default.]
+- **Alert group:** alerts in one case with the same `(src_ip, dest_ip, signature_id, proto, dest_port)`. There is no separate time gap. A group stores first_seen, last_seen, count, a representative alert and every raw alert ID. Report this as *volume reduction*, never as *false-positive removal*.
+- **Multi-tactic host:** one internal host with alerts of medium severity or higher from **at least 2 rules** covering **at least 3 ATT&CK tactics** within **8 hours**. Tactic order does not matter. It adds one score of 73 (high) to the device (A5.4) and a flag on the host's cases. It does not merge cases or change their band. [E4]
+- **Title:** the case's most frequent signature. A single-group case for ET Open SID 2019102 on UDP destination port 1900 is titled "SSDP discovery requests observed"; that signature identifies a discovery pattern, and intent and service impact require further evidence.
+- Each case stores the rule, time range and exact alert-group IDs that formed it, and any multi-tactic flag with the alerts behind it.
+- **Removed, no source for the numbers:** R1–R4, the 300 s and 30 min gaps, the 5-host thresholds, the recon-only linking and its "Preceded by recon" link.
 
-#### A5.1 Basis: what was taken from Munir (2014)
-The reference thesis (Munir, R., 2014, *A Quantitative Security Assessment of Modern Cyber Attacks*, PhD thesis, University of Bradford; local copy in `docs/`, not committed) offers three techniques:
+### A5. Risk scoring: Elastic entity risk scoring
+> **Status: approved 2026-12-26, not built yet.** See the note in A4.
 
-| Thesis technique | What it does | Fit for NetSeer | Verdict |
-|---|---|---|---|
-| Ch.3: CVSS severity counts per node → probability of attack; inclusion–exclusion union over nodes → department → whole network (example result: 28.9%) | Scores **vulnerability-scan** data (Nexpose) | NetSeer has no vulnerability scanner, so the inputs don't exist. The **aggregation step** transfers: P(at least one) = 1 − Π(1 − pᵢ) is the closed form of the thesis's inclusion–exclusion sums (Eq. 3.17, 3.27) **under an independence assumption the thesis does not state** (it never defines P(Nᵢ) or the intersections, and its department results are not internally consistent, e.g. Eq. 3.3 vs 3.18), so cite the method, not its numbers | **Adopt the aggregation** for device and network roll-up (A5.4) |
-| Ch.4: OWASP Risk Rating (8 likelihood + 8 impact factors, each 0–9, averaged; levels [0,3) Low, [3,6) Medium, [6,9] High; 3×3 matrix → Note/Low/Medium/High/Critical) | Rates one scenario by hand | The factors are manual and subjective, and business-impact factors (financial, reputation) can't be known from traffic. The **structure** is transparent and suits non-experts | **Adapt**: evidence-derived factors on the same 0–9 scale, the same levels and the same matrix (A5.2–A5.3) |
-| Ch.5: SL(Aᵢ) = nᵢ / N per classtype and per priority, read as "X% secure" | Shares of alerts | Not a risk measure: shares dilute (adding low-priority alerts shrinks every other share), and "46.4% of alerts ⇒ 53.6% secure" doesn't follow. Its classtype → priority table (Table 5.3) is useful | **Descriptive only**: "alert mix" chart (A5.5); classtype priorities inform factor I3 (I3 raises attempted-dos and default-login-attempt above Table 5.3's Medium) |
+#### A5.1 Basis
+- **Model:** Elastic entity risk scoring [E1, E2]. It publishes its scores, rank weights, bands, look-back and a worked example.
+- Elastic scores devices, not cases, so the case band follows Microsoft Defender [M1]. The mapping from Suricata priority to severity follows Security Onion [S1].
+- **Every rule and number here has an opened source.** A number without one is not used (owner, 2026-12-26).
+- **Replaced:** the OWASP-style factors (L1–L5, I1–I3) and the roll-up from Munir (2014). Munir Ch.5 remains only as the descriptive alert mix (A5.5). Earlier reviews: `docs/history/risk-scoring-redesign.md`.
 
-**Citation note.** The thesis is from 2014, so it breaks the "latest 5 years" rule. Cite it as methodological precedent only. The primary sources are the **OWASP Risk Rating Methodology** (OWASP Foundation), **NIST SP 800-30 Rev.1** (risk = f(likelihood, impact)) and **CVSS v4.0** (FIRST, 2023; environmental requirement modifiers).
-
-#### A5.2 Case factors (0–9 scale, computed automatically from evidence)
-**Likelihood factors.** L = mean of the available factors.
-
-| ID | Factor | Values |
+#### A5.2 Alert score
+| Suricata priority | Severity [S1] | Score [E3] |
 |---|---|---|
-| L1 | Detection confidence | Suricata priority 1/2/3/4 → 9/6/3/1. If ET `signature_severity` is present it overrides: Critical 9, Major 7, Minor 4, Informational 1, except **Informational, which yields to the priority** (ET marks many real scans Informational). Take the max over the case's groups |
-| L2 | Activity volume | min(9, 3·log10(1 + n_alerts)) |
-| L3 | Correlation strength | single 2 · R1 6 · R2 5 · R3 7 · R4 9 |
-| L4 | Exposure | ext→int 9 · int→ext 7 · int→int 6 · ext→ext 1 (dominant direction of the case) |
-| L5 | Threat reputation *(optional)* | max(AbuseIPDB confidence/100, min(1, VT malicious engines/5)) × 9. **Raise-only:** it enters the mean only when it is above the mean of L1–L4, because no reports is not evidence of safety (and TI runs only for the top cases' IPs, so a two-sided L5 would lower exactly those). **Left out** when TI is off or the result is unknown (VT with no engine results); unknown never counts as safe. VT is scaled by engine count because a ratio over ~90 engines stays near 0 even for known-bad IPs |
+| 1 | High | 73 |
+| 2 | Medium | 47 |
+| 3 | Low | 21 |
+| 4 or missing | Unscored | none |
 
-**Impact factors.**
+Threat intelligence, device type, direction, port, classtype and ET `signature_severity` are shown as evidence. They do not change a score.
 
-| ID | Factor | Values |
-|---|---|---|
-| I1 | Asset criticality | Highest value among the internal devices involved, from Device Attribution (A14). **Not part of I since model A5-1.2:** kept as evidence; not used in any score since network health was removed (2026-12-03) |
-| I2 | Service sensitivity | 9: ports 21, 22, 23, 139, 445, 1433, 3306, 3389, 5432, 5900 · 6: 80, 443, 8080, 8443 · 4: other |
-| I3 | Potential technical impact (by Suricata classtype; worst in the case) | 9: trojan-activity, command-and-control, successful-admin, successful-user · 8: attempted-admin, shellcode-detect, exploit-kit · 7: attempted-user, web-application-attack · 6: attempted-dos, denial-of-service, default-login-attempt, credential-theft · 3: attempted-recon, network-scan, successful-recon-limited · 2: policy-violation, misc-activity · 1: not-suspicious · 4: other/unknown |
+#### A5.3 Case band and score
+- **Band** = the highest alert severity in the case; **score** = that alert's score. [M1]
+- A case with only unscored alerts has the band **Note** and no score.
+- **No case is Critical**, because Suricata's top priority maps to High. Only a device can reach Critical.
+- Cases sort by score, then first_seen and id, so ties always come out in the same order.
+- **Breakdown** (`factors_json`): the deciding alert (ID, SID, priority), its severity and score, the rules that fired and the model version. The UI and the LLM both read it.
 
-**Impact combination.** The attack type sets the ceiling, and the service scales it:
-
-`I = I3 × (0.5 + 0.5 × I2 / 9)`
-
-Why not a plain mean: averaging let the service outvote the attack type. With a mean, an external port scan against an SSH server came out Critical. With the modifier, a scan stays at most Medium impact, while malware traffic on a workstation stays High.
-
-#### A5.3 Band and sort score
-- **Levels** for L and for I: Low [0,3) · Medium [3,6) · High [6,9].
-- **Band** comes from the OWASP matrix:
-
-| Likelihood \ Impact | Low | Medium | High |
-|---|---|---|---|
-| **Low** | Note | Low | Medium |
-| **Medium** | Low | Medium | High |
-| **High** | Medium | High | Critical |
-
-- **Score** R = 10 · (L/9) · (I/9), on a 0–10 scale (NIST likelihood × impact). Cases sort by band first, then by R, then first_seen and id, so ties always come out in the same order.
-- **Breakdown** (stored as `factors_json`): every factor's value, the evidence it came from (alert IDs, device, port, classtype) and a one-line reason, e.g. `"L2": {"value": 6.0, "why": "100 alerts"}`. The UI and the LLM both read it, so "why is this High?" is always answerable from stored data. It also carries `_meta`: the model version (`A5-1.0`; bump it when A5 rules change) and data-quality flags (`unattributed_devices`, `no_internal_device`, `ti_checked`). The case page shows them under the factor table, and an unconfirmed device type becomes an unknown in the LLM evidence.
-
-#### A5.4 Device risk (probabilistic roll-up from Munir Ch.3, rank-damped)
-- **Per-case probability proxy:** pᵢ = (Rᵢ / 10) · 0.5^(ageᵢ / half_life). Note-band cases are excluded. Age runs from the case's last_seen to the analysis end (offline) or to now (live). `half_life_days` is one configurable value: **0.125 days (3 h) by default for the demo**, so risk visibly fades, and 7 days for production. Elastic's 30-day entity-risk default is a lookback window, not a half-life.
-- **Rank-damped union.** Munir's union P = 1 − Π(1 − xᵢ) assumes independent events. Its result also grows with the *number* of cases, and that number depends on how the contextor splits the same alerts. NetSeer therefore damps each term by its rank (p = 1.5). This exponent is a **NetSeer heuristic**: no published source states it. Elastic's docs give no formula, but their worked example (70, 45, 21, 21, 21 → 36.16) matches Σ score/k^1.5 ÷ 2.612, the same rank weight (our inference). It is justified by the split-stability measurement below:
-  `D(x₁ ≥ x₂ ≥ … ≥ xₙ) = 1 − Π_k (1 − x_k / k^1.5)`
-  - One value: D = x, which is the plain union.
-  - Adding values never lowers D.
-  - D stays below 1 even for unlimited values, because Σ k^-1.5 converges, so it does not saturate.
-  - It hardly changes when one case is split into two. On UNSW-NB15 the (since removed) network health was 56/55/55 at correlation windows of 60/30/5 minutes, against 7/2/0 for the plain union.
-- **Device risk:** P(d) = D over pᵢ of the cases involving device d, shown as a percentage. The device's **colour and label are the worst band** among its non-Note cases (Low when it has none), so a device in a High case always shows High. Percentage cut-offs (<40 Low · 40–69 Medium · 70–89 High · ≥90 Critical) are not used for device colours: pᵢ = R/10, and R ≥ 9 needs L and I both ≥ 8.5, so %-based device colours disagreed with the bands. Home lists as "devices at risk" those whose worst band is Medium or above, by P(d).
-- **Network health removed (2026-12-03, owner decision):** NetSeer no longer computes a network risk P(N), a 0–100 health score or the Home gauge. Risk is shown per case (band, R) and per device (P(d), worst band). Asset criticality (I1) stays as evidence only. The reviews below are kept as history.
-- **Model evaluation** (`eval/risk_eval.py`, report only): sensitivity (% of bands that change when one factor moves ±20%), ablation (band counts with each factor removed: L factors left out, I1/I2/I3 set to Unknown 5 / other 4 / other 4) and Spearman agreement with an expert's ranking (`--expert ranks.csv`). `eval/unsw_validate.py` also counts **suppressed** attacks: ground-truth attacks matched only by Low or Note cases count as missed.
-- **Weighted-sum alternative reviewed (2026-11-18):** an owner spec (since removed) proposed a 5-factor weighted sum. Not adopted: our R never collapses to zero (L is a mean, I scales attack impact by 0.5–1.0), the spec drops attack type, service and direction, and its "critical asset + severity ≥ 0.67 → High" floor would make scans of servers High (A5.2 keeps them at most Medium). Its audit fields, stable ordering and evaluation tasks were adopted above.
-- **Redesign review (2026-11-18, `docs/history/risk-scoring-redesign.md`):** adopted: I1 counted once (above), k^1.5 relabelled as a NetSeer heuristic, health framed as a triage index; model version A5-1.1. Not adopted: weighted-mean roll-up (it is not monotonic: one Critical case at 0.9 plus ten Low at 0.1 averages 0.17, so more cases would raise health), EMA alert intensity (source metrics inconsistent), a fixed lookback window instead of the half-life. Deferred: ATT&CK-breadth signal (≥3 distinct tactics on one host), a new feature needing its own spec.
-- **Aggregation review (2026-11-24, model A5-1.2, owner go-ahead):** adopted Option B and the short demo half-life; kept D. A clamped rank-sum saturates ([0.9, 0.9] → 1). Elastic-style normalisation caps one maximum case at 38%, so health could not approach 0. No rank aggregation can keep "adding never lowers" and also guarantee "a split never raises" for identical cases (only max() does), so the test bounds the rise of D to below 0.09.
+#### A5.4 Device risk
+- `risk(d) = Σ_k (s_k / k^1.5) ÷ Σ_(k=1..10,000) (1 / k^1.5)`, over the scores of the device's alerts sorted highest first, at most 10,000 alerts. A multi-tactic flag counts as one more score of 73. [E1, E2]
+- **Look-back:** the last 30 days, ending at the analysis end (offline) or now (live). There is no half-life. [E1]
+- **Level:** Unknown < 20 · Low 20–40 · Moderate 40–70 · High 70–90 · Critical > 90. It sets the device's label and colour. Elastic's ranges share their end points; NetSeer puts 20, 40 and 70 in the higher level and 90 in High. [E1]
+- One high alert alone gives about 28 (Low). A device can therefore be Low while one of its cases is High; show both.
+- **Not modelled:** asset criticality. Elastic has weights (0.5, 1, 1.5, 2), but NetSeer's device types have no published mapping to them.
 
 #### A5.5 Alert mix (Munir Ch.5, descriptive only)
 On the Alerts page, show nᵢ / N by classtype and by severity (the Suricata priority shown as High, Medium, Low, Info) as a scrollable horizontal bar chart titled **"Detected Alert Classes"** (with the note that shares are not risk). It never feeds any score.
 
 #### A5.6 Worked example (use as a unit-test fixture)
-LAN 10.0.0.0/24. Server 10.0.0.5 is typed **Server** (I1 9). Workstation 10.0.0.23 is typed **Workstation** (I1 6).
-
-**Case (a): external sweep, 60 alerts, R2, ET Minor, attempted-recon, SSH on the server.**
-- L = (4 + 5.36 + 5 + 9) / 4 = **5.84** → Medium
-- I = 3 × (0.5 + 0.5 × 9/9) = **3.0** → Medium
-- Band **Medium**; R = 10 × 0.649 × 0.333 = **2.16**
-
-**Case (b): workstation → external C2, 12 alerts, single, ET Critical, trojan-activity, port 443.**
-- L = (9 + 3.34 + 2 + 7) / 4 = **5.34** → Medium
-- I = 9 × (0.5 + 0.5 × 6/9) = **7.5** → High
-- Band **High**; R = 10 × 0.593 × 0.833 = **4.94**
-
-**Roll-up (no decay):**
-- P(server) = 0.216; P(workstation) = 0.494 (one case each, so D = p)
+Elastic's published example [E1]: alert scores 70, 45, 21, 21, 21 give a device risk of **36.16** (Low).
 
 ### A6. RAG: what is retrieved, and how
 The knowledge base lives in SQLite (`ai/kb/build_kb.py`), **built offline** once and rebuildable from Settings:
@@ -270,7 +219,7 @@ Still open: fill Table 4.12 statuses and the Table 4.13 numbers after building; 
 - **Stopping NetSeer stops everything it started.** On shutdown (`./stopnetseer.sh`, Ctrl-C) every open live session is stopped as if Stop was pressed (unit stopped, remaining eve.json read, status `stopped`). A session left open by a crash is closed the same way at the next start; it never resumes silently. Offline tools (Suricata, mergecap, tcpdump) run under `setpriv --pdeathsig TERM`, so they end even when the app is killed.
 
 ### A14. Device attribution
-Seven types, used as I1 (0–9):
+Seven types, shown as evidence. The values are not used in any score (A5.2):
 
 | Type | Value |
 |---|---|
@@ -289,10 +238,10 @@ Stored in the `settings` table, with defaults from `config/netseer.toml`:
 
 | Setting | Default |
 |---|---|
-| Aggregation gap | 300 s |
-| Correlation window | 30 min |
+| Aggregation gap | Removed with the A4 rules approved 2026-12-26 (300 s until built) |
+| Correlation window | 5 h, fixed by its source (A4); 30 min until built |
 | Live processing interval | 30 s |
-| Risk decay half-life | 0.125 days (3 h, demo); 7 days for production; Settings accepts 0.01–365 |
+| Risk decay half-life | Removed with A5.4 (0.125 days until built) |
 | LAN CIDRs | RFC1918 + IPv6 ULA `fc00::/7` (no CGNAT 100.64.0.0/10: Tailscale uses it; no `fe80::/10`: every IPv6 host has one, so devices would double). A **live** session uses its LAN adapter's subnet automatically unless the admin changed this list; offline captures use this list (and may adopt looks-local networks, A17) |
 | Detect attacks from inside the LAN | on (EXTERNAL_NET = any, A3); applies to the next analysis or Re-analyse |
 | Scan the LAN when a live session starts | on (`live_discovery_scan`, A13: one arp-scan + nmap top 100 TCP ports from the LAN NIC) |
@@ -306,7 +255,7 @@ Stored in the `settings` table, with defaults from `config/netseer.toml`:
 | Data Representation | byte; or bit, packet (unit of the Home Traffic Volume chart) |
 | Data retention | keep all, or delete analyses older than N days |
 
-Changing a window or the half-life re-runs ACP 3–6 for the selected analysis.
+Until the approved A4/A5 rules are built, changing a window or the half-life re-runs ACP 3–6 for the selected analysis.
 
 ### A16. Capture checks (shown as Info under each analysis)
 The captures are checked so that gaps in the evidence are visible next to the results. Each finding is stored in `analysis_info` (`kind = 'capture'`, level `info` or `warning`) and listed under the analysis on the Network page.
