@@ -28,7 +28,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 **Known weakness:** 2 of 8 repeated local model replies hit the 900-token limit and cited evidence that does not exist. The verifier flagged both.
 
 ## Up next
-`- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Items 4, 5 and 7 repeat checks recorded in `report/REVISION-NOTES.md` (same section names); their scripts and first-rotation outputs are in `~/netseer-data/evidence/report-first/`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
+`- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Items 4, 5 and 10 repeat checks recorded in `report/REVISION-NOTES.md` (same section names); their scripts and first-rotation outputs are in `~/netseer-data/evidence/report-first/`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
 1. **ACP rules: sources and proposal.** Done and approved 2026-12-26; CONCEPTS A3 (port scan), A4 and A5 hold the new rules, marked "not built yet". Audit and sources: `~/netseer-data/evidence/acp-accuracy/proposal-sourced-rules.md`. **`next` now means item 2.**
 2. **ACP rules: build them, with the "How this works" popup.** Approved; build CONCEPTS A3 port scan, A4 and A5. Also update the settings, pages and LLM evidence that use the old factors or R1–R4, `PROTOTYPE-BRIEF.md` §6b, CONCEPTS A10, and the A5.6 numbers in `AGENTS.override.md`; remove the "not built yet" notes. Plan step 4. Work on a database copy. Done when:
@@ -40,8 +40,10 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 4. **K1 on the merged capture.** Done when: exact, BM25 and combined exports exist for a case, the mandatory facts match across methods, and each observation traces to its EVE line.
 5. **G1, then the E1 trial run.** Done when: the G1 reply contract and fallback checks pass on the new K1 export, and the development pilot is repeated with the local model. Not held-out scoring.
 6. **K2 operational retrieval in the app** (CURRENT-PLAN §9). CONCEPTS A6 edit approved 2026-12-26. Done when: an offline case's explanation can cite related flow, DNS or HTTP records, the page stays responsive, and fixtures K01, K03, A06 and G01 pass.
-7. **A2 on `RUSSEL merged`.** Done when: current code's groups, memberships, titles, factors and scores are compared with P1 (`ac55260`) on the merged input, rule runs and linked cases are counted, and the result is recorded. Input: `b0-merged/`.
-8. **LLM reply length.** Done when: the cause of the two 900-token replies is shown from `b0-merged/model/` or new runs, and a fix is proposed. Don't apply it without the owner's OK.
+7. **LLM reply length.** Done when: the cause of the two 900-token replies is shown from `b0-merged/model/` or new runs, and a fix is proposed. Don't apply it without the owner's OK.
+8. **Output scoring: keyword score and mutation test** (CURRENT-PLAN §5, step 4). Evaluation code in `netseer/eval/` only, no app change. Done when: a script gives each explanation a 0.00–1.00 keyword score from its case evidence, injects each listed error type, and reports the mutation score per type with false alarms on unaltered copies; tests cover one caught and one missed error.
+9. **Scoring cases and the lecturer's forms.** After items 2, 6 and 7, because they change cases or explanations. Done when: the cases are picked at random within each severity band before anyone sees their explanations, RAG-R0 and RAG-R3 explanations are saved for each, and `forme/` holds a blinded rating form (0–4) and a UAT/SUS form. Needs the owner's sample size (30 proposed).
+10. **A2 on `RUSSEL merged`.** Done when: current code's groups, memberships, titles, factors and scores are compared with P1 (`ac55260`) on the merged input, rule runs and linked cases are counted, and the result is recorded. Input: `b0-merged/`.
 
 **Owner decision, before item 4:** leave "invalid checksum" alerts out of ACP? They cause 9 of the 10 High cases (`report/REVISION-NOTES.md`, "ACP scan case study"). It changes the baseline.
 

@@ -4,6 +4,7 @@ Last updated: 2026-12-26
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-26] Amend objective iii (short version), add keyword score, mutation test and expert rating to the evaluation plan, and queue them as "Up next" items 8 and 9; no app code changed
 - [2026-12-26] Add the approved operational retrieval rule (K2) to CONCEPTS A6, marked not built yet; no app code changed
 - [2026-12-26] Reframe the report from Oriental Tech to small networks in general, on the supervisor's advice; no app code changed
 - [2026-12-26] Adopt the owner's problem statement in §1.3 and the plan; no app code changed

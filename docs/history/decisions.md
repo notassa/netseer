@@ -147,5 +147,6 @@ The owner started the plan with its recommended choices unchanged. Details and t
 - **The report targets small networks in general, not Oriental Tech.** The supervisor asked for this. Oriental Tech stays as the iFYP industry partner; the original plan to capture its network is dropped.
 - **The owner's problem statement is the official one** (§1.3), with grammar fixes and a source added for the third reason (Alhuzali, 2025).
 - **The owner's aim is the official one** and replaces the report's earlier wording (§1.4).
-- **The owner's three objectives are the official set** and replace the report's earlier wording. Objective iii was amended to name its metrics, dataset (CTU-SME-11) and baseline (the same LLM without retrieval, RAG-R0).
+- **The owner's three objectives are the official set** and replace the report's earlier wording. Objective iii names its dataset (CTU-SME-11) and baseline (the same LLM without retrieval, RAG-R0). The owner chose the short version: alert prioritisation, RAG output accuracy, robustness to injected errors, recommendation quality.
+- **From the supervisor discussion:** a keyword score (0.00–1.00), fake data injection to test the scoring (mutation testing), RAG against no RAG, and recommendation evaluation. Another student of the supervisor uses the keyword and injection method.
 - **RAG output accuracy scoring** was requested by the supervisor. It uses faithfulness, correctness, completeness and citation precision. "Usefulness" was dropped because it needs participants.

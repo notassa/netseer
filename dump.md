@@ -18,8 +18,10 @@ Kept in step with `docs/README.md`, which has the details.
 4. K1: rerun the evidence retrieval check on the merged capture
 5. G1: rerun the guidance check, then the E1 trial run with the local AI
 6. K2: use related network records in the app's explanations (CONCEPTS edit approved)
-7. A2: rerun the case-link check on `RUSSEL merged`
-8. LLM: find out why 2 of 8 local AI replies ran too long, and propose a fix
+7. LLM: find out why 2 of 8 local AI replies ran too long, and propose a fix
+8. Output scoring: keyword score, and the fake data (mutation) test
+9. Scoring cases with and without RAG, and the lecturer's forms (needs your sample size, 30 proposed)
+10. A2: rerun the case-link check on `RUSSEL merged`
 
 Your decision before item 4: leave "invalid checksum" alerts out of ACP?
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.
