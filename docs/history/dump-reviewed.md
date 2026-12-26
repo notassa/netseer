@@ -2,6 +2,7 @@
 
 Newest first. The five newest stay in `dump.md`; move the oldest one here when a new one is added.
 
+- [2026-12-26] next (ACP held-out check) → done: High worse (12 of 14 malicious to 2 of 7), Medium and Low better, no rule changed → this commit
 - [2026-12-26] CTU reanalyze failed with "database is locked" → new bug: a page load during the device save failed the run; fixed for offline and live, 417 tests passed → this commit
 - [2026-12-26] next (ACP build) → done: sourced rules and the "How this works" popup built, 414 tests passed, before and after recorded → this commit
 - [2026-12-26] review docs/NEW-RAG-IDEA.md → mostly a duplicate of Update 2 and CURRENT-PLAN §9, conflicts with CONCEPTS A6 (embeddings) and the approved ACP scope; filed as `docs/history/update-3-dashboard-rag-brief.md` → this commit

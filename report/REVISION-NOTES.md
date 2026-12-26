@@ -418,6 +418,32 @@ All six new replies were valid and had no verifier flags.
 
 **Check of the applied code,** one reply each, live database read-only: case 5076 (Nmap) took 100.7 s of model time and gave 3 actions with no SSDP text; case 1908 (SSDP) took 64.2 s and gave the read-only SSDP check. Both were valid with no verifier flags. Advice remains generic ("Verify network segmentation"), and some reasons still name evidence IDs. Explanations saved before this change used the old prompt.
 
+### Output scoring trial
+
+Date: 2026-12-26. Script: `netseer/eval/ai_eval.py`, run on a copy of the six saved case explanations (five `deepseek-flash`, one `llama3.2:3b`). Files: `~/netseer-data/evidence/output-scoring/`. No app code changed.
+
+**Keyword score.** Up to six keywords come from the case evidence: band, alert count, and the source, destination, port and rule of the first listed alert group. Scores: 1.00, 0.83, 1.00, 0.83 and 1.00 for `deepseek-flash`; 0.17 for `llama3.2:3b`, which stated only the band.
+
+**Mutation test.** One injected error per copy, on the five explanations the verifier accepts unaltered. Detected means the keyword score fell or the verifier flagged the copy.
+
+| Error type | Detected / copies |
+|---|---|
+| Missing fact | 3/5 |
+| False IP | 5/5 |
+| Wrong band | 5/5 |
+| Non-existent citation | 5/5 |
+| Unsupporting citation | 0/5 |
+| Overclaim | 10/20 |
+| Reversed meaning | 0/5 |
+| All | 28/50 |
+
+**What it shows.** The checks catch invented addresses, bands and evidence IDs. They do not catch a real evidence ID that does not support its claim, or a sentence whose meaning was reversed. A missing fact is missed when the explanation states it again elsewhere or the deleted sentence held no unique keyword.
+
+**Unaltered copies.** One of six was flagged: explanation 6 says "low-risk activity" about the alert types, and the verifier read "low" as a wrong band. It counts as a false alarm only once a person has checked that explanation as correct.
+
+**Limits of this result.** Nobody has checked these six explanations as correct, which the plan requires, so this is a trial of the script and not a report result. Four overclaim sentences per explanation give that type 20 of the 50 copies, so report the rates per type. The injected errors were written with the verifier's rules known. The explanations were saved before the reply-length change.
+
+
 ### Pre-expert walkthrough
 
 
