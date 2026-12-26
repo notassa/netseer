@@ -27,7 +27,7 @@ INTENTS = {
     "explain_simple": ("Explain simply",
                        "Explain this case to someone with no security background. Short sentences, no jargon."),
     "what_to_do": ("What should I do now?",
-                   "Focus on recommended_actions: 3 to 5 concrete, safe steps in order, each with its reason."),
+                   "Focus on recommended_actions: up to 3 concrete, safe steps in order, each with its reason."),
     "is_serious": ("Is this serious?",
                    "Answer whether this needs attention now. Restate the band and explain what drives it."),
     "technical": ("Explain technically",
@@ -62,9 +62,11 @@ Rules:
 - Plain language, about {max_words} words or fewer in total.
 Reply with JSON only, matching the schema."""
 
+SSDP_RULE = ("This case consists of SSDP discovery: suggest read-only checks such as confirming that the "
+             "destination offers SSDP/UPnP.\n- ")
 SYSTEM_PROMPT = _SYSTEM_PROMPT.format(
-    scope_rule="For a case consisting of SSDP discovery, suggest read-only checks such as confirming that the "
-               "destination offers SSDP/UPnP.",
+    scope_rule='{ssdp_rule}Keep every "reason", claim and text field to one short sentence. Do not copy facts '
+               'or list IDs in the text; put IDs only in "refs". Give at most 3 different actions.',
     risk_rule='In "risk_explanation", restate NetSeer\'s band exactly as given ({band}); do not re-score it.',
     max_words=250,
 )
@@ -349,9 +351,17 @@ def evidence_hash(evidence: dict) -> str:
     return hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()[:16]
 
 
+def _system(evidence: dict) -> str:
+    """The system prompt for this evidence package's scope."""
+    if evidence["scope"] == "analysis":
+        return ANALYSIS_SYSTEM_PROMPT
+    return SYSTEM_PROMPT.format(band=evidence["band"],
+                                ssdp_rule=SSDP_RULE if evidence.get("ssdp_discovery_only") else "")
+
+
 def cache_key(evidence: dict, intent: str, model: str) -> str:
     """The interpretation cache key: evidence, system prompt, intent template, model and verifier version."""
-    system = ANALYSIS_SYSTEM_PROMPT if evidence["scope"] == "analysis" else SYSTEM_PROMPT
+    system = _system(evidence)
     return hashlib.sha256(json.dumps(
         {"evidence": evidence, "system": system, "intent": INTENTS[intent], "model": model,
          "verifier": VERIFIER_VERSION}, sort_keys=True).encode()).hexdigest()[:16]
@@ -363,10 +373,30 @@ def messages(evidence: dict, intent: str) -> tuple[str, str]:
     package = {"facts": evidence["facts"], "unknowns": evidence["unknowns"],
                "knowledge": [{k: item[k] for k in ("id", "kind", "key", "title", "text")}
                              for item in evidence["knowledge"]]}
-    system = ANALYSIS_SYSTEM_PROMPT if evidence["scope"] == "analysis" else SYSTEM_PROMPT.format(band=evidence["band"])
+    system = _system(evidence)
     return system, f"{instruction}\n\nEvidence package:\n{json.dumps(package, ensure_ascii=False)}"
 
 
-def output_schema() -> dict:
-    """The JSON schema the backend must follow."""
-    return ExplainOutput.model_json_schema()
+def output_schema(evidence: dict | None = None) -> dict:
+    """The JSON schema the backend must follow.
+
+    For a case, length and ref limits are kept in this schema only, not in pydantic, so stored and cloud
+    replies still parse.
+    """
+    schema = ExplainOutput.model_json_schema()
+    if evidence is None or evidence["scope"] == "analysis":
+        return schema
+    props = schema["properties"]
+    props["summary"]["maxLength"] = 120
+    for field in ("what_happened", "why_it_matters", "risk_explanation", "uncertainty"):
+        props[field]["maxLength"] = 200
+    defs = schema["$defs"]
+    defs["Action"]["properties"]["action"]["maxLength"] = 100
+    defs["Action"]["properties"]["reason"]["maxLength"] = 160
+    defs["Cited"]["properties"]["text"]["maxLength"] = 160
+    props["recommended_actions"]["maxItems"] = 3
+    props["claims"]["maxItems"] = 3
+    ids = [item["id"] for item in evidence["facts"] + evidence["knowledge"]]
+    defs["Action"]["properties"]["refs"]["items"] = {"type": "string", "enum": ids}
+    defs["Cited"]["properties"]["refs"]["items"] = {"type": "string", "enum": ids}
+    return schema

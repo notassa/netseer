@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from netseer.ai import prompt_maker
-from netseer.ai.llm_caller import LLMBackend, LLMError, Stopped, backend_for
+from netseer.ai.llm_caller import LLMBackend, LLMError, OllamaBackend, Stopped, backend_for
 from netseer.ai.verifier import parse, verify
 from netseer.src.database import db
 from netseer.src.engine import operational
@@ -102,7 +102,8 @@ def generate(conn: sqlite3.Connection, subject_id: int, intent: str, backend: LL
     if hit is not None:
         return hit["id"]
     system, user = prompt_maker.messages(evidence, intent)
-    schema = prompt_maker.output_schema()
+    # limits were measured on Ollama only and strict cloud schemas may reject them
+    schema = prompt_maker.output_schema(evidence if isinstance(backend, OllamaBackend) else None)
     with _llm_lock:
         started = time.monotonic()
         raw = _chat(backend, system, user, schema, stop)

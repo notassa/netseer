@@ -7,6 +7,7 @@ import json
 import pytest
 
 from netseer.ai import explain, guidance, prompt_maker, verifier
+from netseer.ai.llm_caller import OllamaBackend
 from netseer.ai.schemas import ExplainOutput
 from netseer.src.config import set_setting
 from netseer.src.database import db
@@ -198,6 +199,33 @@ def test_ssdp_discovery_package_uses_observation_and_read_only_guidance(scored):
     assert any("an SSDP discovery pattern" in f["text"] for f in summary["facts"] if f["kind"] == "case")
 
 
+def test_normal_case_prompt_has_no_ssdp_rule_or_leftover_placeholder(case):
+    _, conn, inc = case
+    ev = prompt_maker.build_evidence(conn, inc["id"])
+    system, _ = prompt_maker.messages(ev, "explain_simple")
+    assert "SSDP" not in system and "{" not in system
+
+
+def test_output_schema_limits_case_and_keeps_analysis_plain(case):
+    _, conn, inc = case
+    ev = prompt_maker.build_evidence(conn, inc["id"])
+    schema = prompt_maker.output_schema(ev)
+    props = schema["properties"]
+    defs = schema["$defs"]
+    assert props["summary"]["maxLength"] == 120
+    for field in ("what_happened", "why_it_matters", "risk_explanation", "uncertainty"):
+        assert props[field]["maxLength"] == 200
+    assert defs["Action"]["properties"]["action"]["maxLength"] == 100
+    assert defs["Action"]["properties"]["reason"]["maxLength"] == 160
+    assert defs["Cited"]["properties"]["text"]["maxLength"] == 160
+    assert props["recommended_actions"]["maxItems"] == 3 and props["claims"]["maxItems"] == 3
+    ids = [item["id"] for item in ev["facts"] + ev["knowledge"]]
+    assert defs["Action"]["properties"]["refs"]["items"] == {"type": "string", "enum": ids}
+    assert defs["Cited"]["properties"]["refs"]["items"] == {"type": "string", "enum": ids}
+    analysis = explain.evidence_for(conn, 1, "summarise_analysis")
+    assert prompt_maker.output_schema(analysis) == prompt_maker.output_schema()
+
+
 class StubBackend:
     model = "stub"
 
@@ -223,6 +251,34 @@ def test_generate_retries_once_verifies_and_caches(case, monkeypatch):
     assert explain.status(conn, inc["id"], "explain_simple") == {"state": "done", "interpretation": first}
     conn.execute("UPDATE devices SET type = 'guest' WHERE ip = ?", (WORKSTATION,))      # new evidence → not cached
     assert explain.status(conn, inc["id"], "explain_simple") == {"state": "none"}
+
+
+def test_generate_passes_limited_schema_to_ollama_and_plain_schema_otherwise(case, monkeypatch):
+    _, conn, inc = case
+    ev = prompt_maker.build_evidence(conn, inc["id"])
+    schemas = []
+
+    def chat(self, system, user, schema, stop=None):
+        schemas.append(schema)
+        return json.dumps(clean_output(ev))
+
+    monkeypatch.setattr(OllamaBackend, "chat", chat)
+    backend = OllamaBackend("m", url="http://localhost:11434")
+    explain.generate(conn, inc["id"], "explain_simple", backend)
+    assert schemas == [prompt_maker.output_schema(ev)]
+
+    class RecordingBackend(StubBackend):
+        def __init__(self, replies):
+            super().__init__(replies)
+            self.schemas = []
+
+        def chat(self, system, user, schema, stop=None):
+            self.schemas.append(schema)
+            return super().chat(system, user, schema, stop=stop)
+
+    stub = RecordingBackend([json.dumps(clean_output(ev))])
+    explain.generate(conn, inc["id"], "what_to_do", stub)
+    assert stub.schemas == [prompt_maker.output_schema()]
 
 
 def test_cache_key_includes_model_and_system_prompt(case, monkeypatch):

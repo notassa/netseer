@@ -414,7 +414,9 @@ All six new replies were valid and had no verifier flags.
 
 **Limits of this result.** One case and three replies per option. A prompt-only option was not run, so its share of the effect is unknown. Shorter is not better advice: some reasons are cut mid-sentence, some only list evidence IDs despite the new rule, and "remove suspicious traffic" is not a usable step. The verifier flagged none of this.
 
-**Proposal, waiting for the owner:** apply the field limits to the schema sent to the model, add the short-sentence rule, and send the SSDP rule only for SSDP cases.
+**Applied 2026-12-26 after the owner's approval.** Field limits go to the local Ollama model only; cloud models and the Overall Summary keep the schema without them. The prompt change applies to case explanations on every model, and "What should I do now?" asks for up to 3 steps. The SSDP rule is sent only for SSDP cases.
+
+**Check of the applied code,** one reply each, live database read-only: case 5076 (Nmap) took 100.7 s of model time and gave 3 actions with no SSDP text; case 1908 (SSDP) took 64.2 s and gave the read-only SSDP check. Both were valid with no verifier flags. Advice remains generic ("Verify network segmentation"), and some reasons still name evidence IDs. Explanations saved before this change used the old prompt.
 
 ### Pre-expert walkthrough
 
