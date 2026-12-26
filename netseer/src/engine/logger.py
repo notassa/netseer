@@ -290,6 +290,7 @@ class EveLogger:
     _externals: dict[str, _External] = field(default_factory=dict)
     _dns_names: dict[str, str] = field(default_factory=dict)     # IP → name, from DNS answers
     _mdns_names: dict[str, str] = field(default_factory=dict)    # IP → name, from mDNS responses
+    _web_named: set[str] = field(default_factory=set)            # external IPs named by HTTP/TLS, which DNS never replaces
     _protos: dict[tuple[str, str, str], list[int]] = field(default_factory=dict)   # (ip, kind, name) → [flows, packets, bytes]
     _scan: dict[tuple[str, str, str, str], list] = field(default_factory=dict)   # (src, dest, proto, minute) → [first start, probed ports]
     evidence: NetEvidence = field(default_factory=NetEvidence)   # subnet/VLAN evidence and map links (A17)
@@ -428,6 +429,7 @@ class EveLogger:
                 name = (event.get("http") or {}).get("hostname") or (event.get("tls") or {}).get("sni")
                 if name:
                     ext.names[name] += 1
+                    self._web_named.add(ip)
 
     def _flow(self, event: dict[str, Any]) -> None:
         flow = event.get("flow") or {}
@@ -482,6 +484,8 @@ class EveLogger:
         for key in ("assigned_ip", "client_ip"):
             ip = dhcp.get(key)
             if ip and ip not in NULL_IPS:
+                for old in [m for m, held in self._mac_ip.items() if held == ip and m != mac]:
+                    del self._mac_ip[old]      # the address moved: its earlier holder must not name the new one
                 self._mac_ip[mac] = ip
 
     def _proto(self, event: dict[str, Any], packets: int, nbytes: int) -> None:
@@ -671,11 +675,11 @@ class EveLogger:
             if name is not None and name != hostname:
                 conn.execute("UPDATE devices SET hostname = ? WHERE analysis_id = ? AND ip = ?",
                              (name, self.analysis_id, ip))
-        # Fill still-unnamed externals from the DNS answers seen so far (never over a stored HTTP/TLS name).
-        for (ip,) in conn.execute(
-                "SELECT ip FROM external_hosts WHERE analysis_id = ? AND hostname IS NULL", (self.analysis_id,)).fetchall():
+        # Name externals from the DNS answers seen so far: over a remembered name, never over an HTTP/TLS name.
+        for ip, hostname in conn.execute(
+                "SELECT ip, hostname FROM external_hosts WHERE analysis_id = ?", (self.analysis_id,)).fetchall():
             name = self._dns_names.get(ip)
-            if name is not None:
+            if name is not None and name != hostname and ip not in self._web_named:
                 conn.execute("UPDATE external_hosts SET hostname = ? WHERE analysis_id = ? AND ip = ?",
                              (name, self.analysis_id, ip))
         self.evidence.write_links(conn, self.analysis_id)

@@ -367,6 +367,56 @@ def test_dns_name_does_not_replace_stored_sni(conn, tmp_path):  # noqa: F811
         .fetchone()[0] == "stored.example"
 
 
+def _live_eve(conn, tmp_path, session):  # noqa: F811
+    """A running live session with an empty eve.json; returns the file."""
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (?, 'Live', 'live', 'running', 'x')",
+                 (session,))
+    eve = ingest.eve_dir(tmp_path, session) / "eve.json"
+    eve.parent.mkdir(parents=True)
+    eve.write_text("")
+    return eve
+
+
+def _append(eve, etype, second, **fields):
+    ts = f"2026-10-22T10:00:{second:02d}.0+0000"
+    if etype == "flow":
+        fields |= {"proto": "TCP", "dest_port": 443,
+                   "flow": {"start": ts, "end": ts, "pkts_toserver": 6, "pkts_toclient": 5,
+                            "bytes_toserver": 600, "bytes_toclient": 500}}
+    with open(eve, "a") as fh:
+        fh.write(json.dumps({"timestamp": ts, "event_type": etype, **fields}) + "\n")
+
+
+def test_dns_name_replaces_a_remembered_name(conn, tmp_path):  # noqa: F811
+    eve, ip = _live_eve(conn, tmp_path, 21), "93.184.216.34"
+    conn.execute("INSERT INTO ip_names(ip, name, updated_at) VALUES (?, 'old.example', 'x')", (ip,))
+    name = lambda: conn.execute("SELECT hostname FROM external_hosts WHERE analysis_id = 21 AND ip = ?", (ip,)).fetchone()[0]  # noqa: E731
+    _append(eve, "flow", 1, src_ip="10.0.0.5", dest_ip=ip)
+    live.tick(conn, tmp_path, 21)
+    assert name() == "old.example"
+    _append(eve, "dns", 2, src_ip="10.0.0.5", dest_ip="8.8.8.8", proto="UDP", dest_port=53,
+            dns={"answers": [{"rrtype": "A", "rrname": "new.example", "rdata": ip}]})
+    live.tick(conn, tmp_path, 21)
+    assert name() == "new.example"
+
+
+def test_reassigned_address_takes_the_new_devices_name(conn, tmp_path):  # noqa: F811
+    eve, ip = _live_eve(conn, tmp_path, 22), "10.0.0.50"
+    old, new = "02:00:00:00:00:0a", "02:00:00:00:00:0b"
+    name = lambda: conn.execute("SELECT hostname FROM devices WHERE analysis_id = 22 AND ip = ?", (ip,)).fetchone()[0]  # noqa: E731
+    lease = {"src_ip": "0.0.0.0", "dest_ip": "255.255.255.255", "proto": "UDP"}
+    _append(eve, "dhcp", 1, **lease, dhcp={"client_mac": old, "assigned_ip": ip, "hostname": "alice-laptop"})
+    _append(eve, "flow", 2, src_ip=ip, dest_ip="93.184.216.34", ether={"src_mac": old})
+    live.tick(conn, tmp_path, 22)
+    assert name() == "alice-laptop"
+    _append(eve, "dhcp", 3, **lease, dhcp={"client_mac": new, "assigned_ip": ip})
+    _append(eve, "mdns", 4, src_ip=ip, dest_ip="224.0.0.251", proto="UDP",
+            mdns={"type": "response", "answers": [{"rrname": "bob-phone.local", "rrtype": "A", "a": ip}]})
+    _append(eve, "flow", 5, src_ip=ip, dest_ip="93.184.216.34", ether={"src_mac": new})
+    live.tick(conn, tmp_path, 22)
+    assert name() == "bob-phone.local"
+
+
 def test_acp_runs_next_tick_when_it_failed_after_commit(conn, tmp_path, monkeypatch):  # noqa: F811
     conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (10, 'Live', 'live', 'running', 'x')")
     eve = ingest.eve_dir(tmp_path, 10) / "eve.json"

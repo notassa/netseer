@@ -16,6 +16,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from netseer.src.config import adopt_lan, analysis_lan, app_config, get_setting, setting_defaults
 from netseer.src.database import db
@@ -45,7 +46,7 @@ _last_tick: dict[int, float] = {}
 # shortcut: kept in memory only, so an app restart mid-session restarts it; Reprocess rebuilds it from eve.json.
 _evidence: dict[int, NetEvidence] = {}   # session → network evidence of all ticks so far
 _unit_down: dict[int, float] = {}        # session → monotonic time its capture unit was last seen down
-_names: dict[int, dict[str, dict]] = {}  # session → the logger's name tables, so names outlive their tick
+_names: dict[int, dict[str, Any]] = {}  # session → the logger's name tables, so names outlive their tick
 _acp_due: set[int] = set()               # sessions whose ACP 3–6 still needs running after the tick committed
 _lock = threading.Lock()              # one advance/tick pass at a time (monitor thread and Stop button)
 
@@ -284,12 +285,12 @@ def tick(conn, data_dir: Path, analysis_id: int) -> int:
             run_acp(conn, analysis_id)
             _acp_due.discard(analysis_id)
         return 0
-    names = _names.setdefault(analysis_id, {k: {} for k in ("_mac_hostname", "_mac_ip", "_dns_names", "_mdns_names")})
+    names = _names.setdefault(analysis_id, {"_mac_hostname": {}, "_mac_ip": {}, "_dns_names": {}, "_mdns_names": {},
+                                            "_web_named": set()})
     log = EveLogger(analysis_id, parse_networks(analysis_lan(conn, analysis_id)), str(app_config("oui_csv")),
                     load_classtypes(classification_file()), own_ips=own_ips(conn, row["lan_if"]),
                     own_host=own_identity(), own_scan=_own_scan(data_dir, analysis_id), own_tx=False,
-                    _mac_hostname=names["_mac_hostname"], _mac_ip=names["_mac_ip"],
-                    _dns_names=names["_dns_names"], _mdns_names=names["_mdns_names"])
+                    **names)
     conn.execute("BEGIN IMMEDIATE")       # finish() reads before it writes, see EveLogger.finish
     try:
         for line in lines:

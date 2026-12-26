@@ -4,6 +4,7 @@ Last updated: 2026-12-26
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-26] Fix two live naming bugs found in review: a DNS answer replaces a remembered name again, and a reassigned address no longer keeps the earlier device's DHCP name
 - [2026-12-26] Fix the remaining live monitoring bugs: names across updates, retry of failed scoring, refresh after a link drop, duplicate ports, alerts with Unicode line breaks
 - [2026-12-26] Fix five live monitoring bugs: dead capture shown, monitor thread survives errors, Stop always closes, Reprocess keeps scan results, external hosts merge across updates
 - [2026-12-26] Repeat the A2 case-link check on the merged capture: links match P1, and current rules give 51 cases instead of 795; no app code changed
