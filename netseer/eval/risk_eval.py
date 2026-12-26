@@ -1,10 +1,9 @@
-"""Risk-model evaluation for the report: recompute, sensitivity, ablation and expert-rank agreement.
+"""Risk-model evaluation for the report: expert-rank agreement.
 
-Read-only on the database; no scorer changes. Reuses the pure model from `netseer.src.engine.scorer` and the
-`BANDS` order from `netseer.src.engine.constants`.
+Read-only on the database; no scorer changes. Reuses the `BANDS` order from `netseer.src.engine.constants`.
 
 Usage:
-  python -m netseer.eval.risk_eval <analysis_id> [--db path] [--expert ranks.csv]
+  python -m netseer.eval.risk_eval <analysis_id> [--db path] --expert ranks.csv
 
 `--expert` CSV has columns case_id,expert_rank (1 = most urgent); the rank is compared with NetSeer's order
 (band in `BANDS` order, Critical first, then score descending) by Spearman rho with average ranks for ties.
@@ -13,9 +12,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import copy
 import csv
-import json
 import sqlite3
 import sys
 from pathlib import Path
@@ -23,63 +20,6 @@ from pathlib import Path
 from netseer.src.config import DEFAULT_DB_PATH
 from netseer.src.database import db
 from netseer.src.engine.constants import BANDS
-from netseer.src.engine.scorer import band, impact, likelihood
-
-FACTORS = ("L1", "L2", "L3", "L4", "L5", "I2", "I3")
-_NEUTRAL = {"I2": 4, "I3": 4}   # other / other (CONCEPTS A5.2)
-
-
-def _parsed(row: sqlite3.Row) -> dict:
-    return json.loads(row["factors_json"] or "{}")
-
-
-def recompute(factors: dict) -> str:
-    """Band from the stored factor values: L = mean of L1..L5 present, I = impact(I2, I3)."""
-    L = likelihood(factors[k]["value"] for k in ("L1", "L2", "L3", "L4", "L5"))  # noqa: N806
-    I = impact(factors["I2"]["value"], factors["I3"]["value"])  # noqa: E741, N806
-    return band(L, I)
-
-
-def sensitivity(rows: list[sqlite3.Row], delta: float = 0.2) -> dict[str, float]:
-    """% of cases whose band changes when each factor moves ±delta (clipped to [0, 9]); None is skipped."""
-    counts = {k: 0 for k in FACTORS}
-    n = 0
-    for row in rows:
-        factors = _parsed(row)
-        base = recompute(factors)
-        n += 1
-        for k in FACTORS:
-            value = factors.get(k, {}).get("value")
-            if value is None:
-                continue
-            changed = False
-            for scale in (1 - delta, 1 + delta):
-                perturbed = copy.deepcopy(factors)
-                perturbed[k]["value"] = min(9.0, max(0.0, value * scale))
-                changed = changed or recompute(perturbed) != base
-            counts[k] += int(changed)
-    return {k: 100 * counts[k] / n if n else 0.0 for k in FACTORS}
-
-
-def _histogram(bands: list[str]) -> dict[str, int]:
-    out = {b: 0 for b in BANDS}
-    for b in bands:
-        if b in out:
-            out[b] += 1
-    return out
-
-
-def ablation(rows: list[sqlite3.Row]) -> dict[str, dict[str, int]]:
-    """Band histogram per factor ablated (L set None, I2 4, I3 4) plus the baseline over stored values."""
-    result = {"baseline": _histogram([recompute(_parsed(r)) for r in rows])}
-    for k in FACTORS:
-        bands = []
-        for row in rows:
-            factors = copy.deepcopy(_parsed(row))
-            factors[k]["value"] = None if k.startswith("L") else _NEUTRAL[k]
-            bands.append(recompute(factors))
-        result[k] = _histogram(bands)
-    return result
 
 
 def _average_ranks(values: list[float]) -> list[float]:
@@ -130,11 +70,11 @@ def _netseer_ranks(rows: list[sqlite3.Row]) -> dict[int, float]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Print sensitivity, ablation and (with --expert) the Spearman agreement as plain-text tables."""
+    """Print the Spearman agreement between NetSeer's ranking and expert ranks."""
     parser = argparse.ArgumentParser(prog="risk_eval")
     parser.add_argument("analysis_id", type=int)
     parser.add_argument("--db", type=Path, default=DEFAULT_DB_PATH)
-    parser.add_argument("--expert", type=Path, help="expert ranks CSV (case_id, expert_rank)")
+    parser.add_argument("--expert", type=Path, required=True, help="expert ranks CSV (case_id, expert_rank)")
     args = parser.parse_args(argv)
     conn = db.connect(args.db)
     try:
@@ -142,29 +82,16 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         conn.close()
 
-    print("Sensitivity (% of cases whose band changes when the factor moves ±20%):")
-    for k, pct in sensitivity(rows).items():
-        print(f"  {k:<3} {pct:5.1f}%")
-
-    ablation_table = ablation(rows)
-    width = max(len(name) for name in ablation_table)
-    header = " " * (width + 2) + "".join(f"{b:>10}" for b in BANDS)
-    print("\nAblation (band counts with the factor removed / neutralised):")
-    print(header)
-    for name, hist in ablation_table.items():
-        print(f"  {name:<{width}}" + "".join(f"{hist[b]:>10}" for b in BANDS))
-
-    if args.expert:
-        with open(args.expert, newline="", encoding="utf-8", errors="replace") as fh:
-            expert = {int(r["case_id"]): float(r["expert_rank"]) for r in csv.DictReader(fh)}
-        ranks = _netseer_ranks(rows)
-        netseer_order, expert_order = [], []
-        for iid, erank in expert.items():
-            if iid in ranks:
-                netseer_order.append(ranks[iid])
-                expert_order.append(erank)
-        rho = spearman(netseer_order, expert_order)
-        print(f"\nSpearman vs expert ranks (n={len(netseer_order)}): {rho:.3f}")
+    with open(args.expert, newline="", encoding="utf-8", errors="replace") as fh:
+        expert = {int(r["case_id"]): float(r["expert_rank"]) for r in csv.DictReader(fh)}
+    ranks = _netseer_ranks(rows)
+    netseer_order, expert_order = [], []
+    for iid, erank in expert.items():
+        if iid in ranks:
+            netseer_order.append(ranks[iid])
+            expert_order.append(erank)
+    rho = spearman(netseer_order, expert_order)
+    print(f"Spearman vs expert ranks (n={len(netseer_order)}): {rho:.3f}")
     return 0
 
 

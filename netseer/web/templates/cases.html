@@ -6,8 +6,8 @@
 {% if not selected %}
 <div class="card">Choose an analysis in the header, or upload a capture on the <a href="/network">Network</a> page.</div>
 {% else %}
-<p class="muted" id="cases-intro" data-live>Cases: alert groups that NetSeer linked with a correlation rule, scored by likelihood × impact.
-  {{ n_alerts }} alerts → {{ n_groups }} alert groups → {{ total }} cases. Fewer rows means less to read, not fewer threats.</p>
+<p class="muted" id="cases-intro" data-live>Cases: alerts between the same source and destination within {{ case_window_h }} hours, ranked by their highest alert severity.
+  {{ n_alerts }} alerts → {{ n_groups }} alert groups → {{ total }} cases. Fewer rows means less to read, not fewer threats.{% if left_out %} {{ '{:,}'.format(left_out) }} "invalid checksum" alerts left out of cases.{% endif %}</p>
 <h2>Cases <span class="muted" style="font-weight:normal" id="cases-count" data-live>({{ rows | length }} matching)</span></h2>
 <form method="get" action="/cases" class="filters">
   <div><label for="f-q">Search</label>{{ search_input("f-q", "q", params.q, options, "title or IP") }}</div>
@@ -17,7 +17,7 @@
     </select></div>
   <div><label for="f-rule">Rule</label>
     <select id="f-rule" name="rule"><option value="">any</option>
-      {% for r in rules %}<option {{ 'selected' if params.rule == r }}>{{ r }}</option>{% endfor %}
+      {% for r in rules %}<option value="{{ r.id }}" {{ 'selected' if params.rule == r.id }}>{{ r.name }}</option>{% endfor %}
     </select></div>
   <div><button class="btn primary" type="submit">Filter</button> <a class="btn" href="/cases">Clear</a> {{ reset_sort("cases-table") }}</div>
 </form>
@@ -29,9 +29,9 @@
   <tr class="clickable" data-href="/cases/{{ i.id }}">
     <td>{{ i.id }}</td>
     <td data-sort="{{ i.band_rank }}">{{ band_chip(i.band) }}</td>
-    <td data-sort="{{ '%.3f' | format(i.score or 0) }}">{{ '%.2f' | format(i.score or 0) }}</td>
+    <td data-sort="{{ i.score if i.score is not none else -1 }}">{{ i.score | int if i.score is not none else '—' }}</td>
     <td><a href="/cases/{{ i.id }}">{{ i.title }}</a>{% if i.title == ssdp_title %}<br><span class="muted">{{ evidence_limit }}</span>{% endif %}</td>
-    <td>{{ i.rule | replace(',', ', ') }}</td>
+    <td>{% for r in i.rule.split(',') %}{{ rule_names.get(r, r) }}{{ ', ' if not loop.last }}{% endfor %}</td>
     <td>{{ i.src_ips[:3] | join(', ') }}{% if i.src_ips | length > 3 %} +{{ i.src_ips | length - 3 }}{% endif %}
         → {{ i.dest_ips[:3] | join(', ') }}{% if i.dest_ips | length > 3 %} +{{ i.dest_ips | length - 3 }}{% endif %}</td>
     <td data-sort="{{ i.first_seen }}">{{ i.first_seen[:19] | replace('T', ' ') }}<br><span class="muted">to {{ i.last_seen[:19] | replace('T', ' ') }}</span></td>
@@ -43,6 +43,6 @@
   </tbody>
 </table>
 </div>
-<div class="field-hint">Sorted by band, then score (0–10). Click a row for the factor breakdown and its alerts.</div>
+<div class="field-hint">Sorted by band, then score (0–100). Click a row for the case and its alerts.</div>
 {% endif %}
 {% endblock %}

@@ -16,7 +16,7 @@ import sqlite3
 from collections import defaultdict
 
 from netseer.src.engine.networks import broadcast_prefix, stored
-from netseer.src.engine.scorer import device_bands
+from netseer.src.engine.scorer import device_levels
 
 MAX_EXTERNALS = 40               # outside sources drawn one by one; the rest become "other"
 MAX_NETWORK_HOSTS = 250          # hosts drawn per network
@@ -34,7 +34,7 @@ def _addr(ip: str):
 def build_map(conn: sqlite3.Connection, analysis_id: int) -> dict:
     """{"nodes": [...], "edges": [...], "summary": {...}} for one analysis."""
     devices = {r["ip"]: r for r in conn.execute("SELECT * FROM devices WHERE analysis_id = ?", (analysis_id,))}
-    bands = device_bands(conn, analysis_id)
+    levels = device_levels(conn, analysis_id)
     nets = stored(conn, analysis_id)
     parsed = sorted(((ipaddress.ip_network(n["prefix"]), n) for n in nets), key=lambda t: -t[0].prefixlen)
     links = conn.execute("SELECT a, b, flows, bytes, alerts FROM host_links WHERE analysis_id = ?",
@@ -96,7 +96,7 @@ def build_map(conn: sqlite3.Connection, analysis_id: int) -> dict:
                     "bytes": bytes_by_ip[ip], "gateway": bool(net and net["gateway"] == ip)}
             if d:
                 data |= {"mac": d["mac"], "vendor": d["vendor"], "hostname": d["hostname"], "type": d["type"],
-                         "risk": round(100 * d["risk"]), "band": bands.get(ip, "Low").lower()}
+                         "risk": round(100 * d["risk"]), "band": levels.get(ip, "unknown").lower()}
             data["label"] = ip + (f"\n{d['hostname']}" if d and d["hostname"] else "")
             nodes.append({"data": data})
             parent = gateway if gateway and ip != gateway else net_id

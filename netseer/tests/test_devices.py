@@ -71,9 +71,9 @@ def test_saved_types_persist_and_finish_the_analysis(analysed):
             f"type_{ids['192.168.100.50']}": "workstation", f"type_{ids['192.168.100.60']}": "unknown"}
     assert client.post("/devices/attribute", data=form).status_code == 303
     rows = {r["ip"]: r for r in conn.execute("SELECT ip, type, criticality, attributed FROM devices")}
-    assert (rows["192.168.100.24"]["type"], rows["192.168.100.24"]["criticality"]) == ("server", 9)
-    assert (rows["192.168.100.1"]["type"], rows["192.168.100.1"]["criticality"]) == ("network", 8)
-    assert (rows["192.168.100.50"]["type"], rows["192.168.100.50"]["criticality"]) == ("workstation", 6)
+    assert (rows["192.168.100.24"]["type"], rows["192.168.100.24"]["criticality"]) == ("server", 5)
+    assert (rows["192.168.100.1"]["type"], rows["192.168.100.1"]["criticality"]) == ("network", 5)
+    assert (rows["192.168.100.50"]["type"], rows["192.168.100.50"]["criticality"]) == ("workstation", 5)
     assert all(r["attributed"] == 1 for r in rows.values())
     assert conn.execute("SELECT status FROM analyses WHERE id = 1").fetchone()[0] == "done"
     page = client.get("/devices").text
@@ -95,7 +95,7 @@ def test_type_can_be_changed_later(analysed):
     device = _device_ids(conn)["192.168.100.60"]
     assert client.post(f"/devices/{device}/type", data={"csrf_token": token, "type": "guest"}).status_code == 303
     row = conn.execute("SELECT type, criticality FROM devices WHERE id = ?", (device,)).fetchone()
-    assert (row["type"], row["criticality"]) == ("guest", 3)
+    assert (row["type"], row["criticality"]) == ("guest", 5)
     assert client.post(f"/devices/{device}/type", data={"csrf_token": token, "type": "toaster"}).status_code == 400
 
 
@@ -364,9 +364,8 @@ def test_traffic_series_raised_and_needs_reanalysis(tmp_path):
 
 def test_data_unit_setting_persists_and_invalid_refused(analysed):
     client, conn = analysed
-    form = {"csrf_token": csrf(client, "/settings"), "aggregation_gap_s": "300", "correlation_window_min": "30",
-            "half_life_days": "7", "max_upload_mb": "2048", "live_interval_s": "30", "inside_rules": "on",
-            "lan_cidrs": "192.168.100.0/24", "data_unit": "packet"}
+    form = {"csrf_token": csrf(client, "/settings"), "max_upload_mb": "2048", "live_interval_s": "30",
+            "inside_rules": "on", "lan_cidrs": "192.168.100.0/24", "data_unit": "packet"}
     assert client.post("/settings/config", data=form).status_code == 303
     stored = lambda: json.loads(conn.execute("SELECT value FROM settings WHERE key = 'data_unit'").fetchone()[0])
     assert stored() == "packet"

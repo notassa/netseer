@@ -428,18 +428,11 @@ def test_reprocess_applies_the_filter(conn, tmp_path, monkeypatch):  # noqa: F81
     assert eve.read_bytes() == before
 
 
-def test_enrich_session_rescores_only_when_stopped_and_positive(conn, monkeypatch):  # noqa: F811
-    rescored = []
-    monkeypatch.setattr(live.ti, "enrich", lambda conn, aid: 0)
-    monkeypatch.setattr(live, "rescore", lambda conn, aid: rescored.append(aid))
+def test_enrich_session_calls_enrich(conn, monkeypatch):  # noqa: F811
+    enriched = []
+    monkeypatch.setattr(live.ti, "enrich", lambda conn, aid: enriched.append(aid) or 0)
     live.enrich_session(conn, 1)
-    assert rescored == []                                   # 0 lookups: no rescore
-    monkeypatch.setattr(live.ti, "enrich", lambda conn, aid: 2)
-    live.enrich_session(conn, 1)                            # status is 'done', not 'stopped'
-    assert rescored == []
-    conn.execute("UPDATE analyses SET status = 'stopped' WHERE id = 1")
-    live.enrich_session(conn, 1)
-    assert rescored == [1]
+    assert enriched == [1]
 
 
 def test_enrich_session_exception_is_audited_and_swallowed(conn, monkeypatch):  # noqa: F811

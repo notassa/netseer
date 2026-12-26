@@ -260,27 +260,63 @@ def test_is_external():
         assert not logger.is_external(ip, nets), ip
 
 
-@pytest.mark.parametrize("n_ports, alerts", [(logger.SCAN_MIN_PORTS, 1), (logger.SCAN_MIN_PORTS - 1, 0)])
-def test_port_scan_from_flows(tmp_path, n_ports, alerts):
+def _process_scan(tmp_path, ports, *, proto="TCP", src="192.168.1.139", dest="192.168.1.142"):
+    """Write one flow per (dest_port, minute) and run the logger; returns the connection."""
     path = tmp_path / "s.db"
     db.init_db(path)
     conn = db.connect(path)
     conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 't', 'offline', 'processing', 'x')")
     eve = tmp_path / "eve.json"
-    flows = [{"event_type": "flow", "src_ip": "192.168.1.139", "dest_ip": "192.168.1.142", "proto": "TCP",
-              "src_port": 40000, "dest_port": port, "flow": {"start": f"2026-10-21T17:20:{port % 60:02d}.0+0000",
-                                                              "pkts_toserver": 1, "pkts_toclient": 1}}
-             for port in range(1, n_ports + 1)]
-    flows.append({**flows[0], "dest_port": 8080, "flow": {**flows[0]["flow"], "pkts_toserver": 20}})  # a real session
+    flows = [{"event_type": "flow", "src_ip": src, "dest_ip": dest, "proto": proto,
+              "src_port": 40000, "dest_port": port,
+              "flow": {"start": f"2026-10-21T17:{20 + minute}:00.0+0000", "pkts_toserver": 1, "pkts_toclient": 1}}
+             for port, minute in ports]
     eve.write_text("\n".join(map(json.dumps, flows)))
     logger.process_eve_file(conn, 1, eve, setting_defaults()["lan_cidrs"], OUI, CLASSIFICATION)
+    return conn
+
+
+def test_port_scan_fifty_ports_in_one_minute(tmp_path):
+    conn = _process_scan(tmp_path, [(p, 0) for p in range(1, 51)])
     rows = conn.execute("SELECT * FROM alerts").fetchall()
-    assert len(rows) == alerts
-    if alerts:
-        a = rows[0]
-        assert a["sid"] == logger.SCAN_SID and a["classtype"] == "attempted-recon" and a["direction"] == "int->int"
-        assert a["signature"] == f"NETSEER Port scan: {n_ports} ports probed" and a["mitre_technique"] == "T1046"
-        assert a["ts"].startswith("2026-10-21T17:20:01")          # first probe
+    assert len(rows) == 1
+    a = rows[0]
+    assert a["sid"] == logger.SCAN_SID and a["classtype"] == "attempted-recon" and a["priority"] == 3
+    assert a["direction"] == "int->int" and a["mitre_technique"] == "T1046"
+    assert a["signature"] == "NETSEER Port scan: 50 ports probed"
+
+
+def test_port_scan_forty_nine_ports_does_not(tmp_path):
+    conn = _process_scan(tmp_path, [(p, 0) for p in range(1, 50)])
+    assert conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0] == 0
+
+
+def test_port_scan_spread_over_two_minutes_does_not(tmp_path):
+    conn = _process_scan(tmp_path, [(p, 0) for p in range(1, 26)] + [(p, 1) for p in range(26, 51)])
+    assert conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0] == 0
+
+
+def test_port_scan_five_sensitive_ports(tmp_path):
+    conn = _process_scan(tmp_path, [(p, 0) for p in (21, 22, 23, 445, 3389)])
+    rows = conn.execute("SELECT * FROM alerts").fetchall()
+    assert len(rows) == 1
+    assert rows[0]["signature"] == "NETSEER Port scan: 5 ports probed"
+
+
+def test_port_scan_four_sensitive_ports_does_not(tmp_path):
+    conn = _process_scan(tmp_path, [(p, 0) for p in (21, 22, 23, 445)])
+    assert conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0] == 0
+
+
+def test_port_scan_external_source_does_not(tmp_path):
+    conn = _process_scan(tmp_path, [(p, 0) for p in range(1, 51)], src="8.8.8.8")
+    assert conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0] == 0
+
+
+def test_port_scan_udp_works(tmp_path):
+    conn = _process_scan(tmp_path, [(p, 0) for p in range(1, 51)], proto="UDP")
+    rows = conn.execute("SELECT * FROM alerts").fetchall()
+    assert len(rows) == 1 and rows[0]["proto"] == "UDP"
 
 
 def test_ip_names_are_remembered_across_analyses(tmp_path):

@@ -15,22 +15,22 @@ from netseer.src.api.routers.cases import case_rows
 from netseer.src.config import get_setting
 from netseer.src.database.db import audit
 from netseer.src.engine import ti
-from netseer.src.engine.acp import ensure_acp, rescore
-from netseer.src.engine.constants import DEVICE_TYPE, DEVICE_TYPE_LABEL
+from netseer.src.engine.acp import ensure_acp
+from netseer.src.engine.constants import DEVICE_TYPE_LABEL
 from netseer.src.engine.netmap import build_map
 from netseer.src.engine.networks import ensure_networks
 from netseer.src.engine.oui import ROUTER_MAC_MIN_IPS, is_randomised
-from netseer.src.engine.scorer import device_bands
+from netseer.src.engine.scorer import device_bands, device_levels
 
 router = APIRouter()
 
 
 def set_device_type(conn: sqlite3.Connection, device_id: int, device_type: str) -> None:
-    """Record a device's type and its asset criticality (I1), and mark it attributed."""
-    if device_type not in DEVICE_TYPE:
+    """Record a device's type (context, not scored) and mark it attributed."""
+    if device_type not in DEVICE_TYPE_LABEL:
         raise HTTPException(status_code=400, detail="Unknown device type.")
-    conn.execute("UPDATE devices SET type = ?, criticality = ?, attributed = 1 WHERE id = ?",
-                 (device_type, DEVICE_TYPE[device_type], device_id))
+    conn.execute("UPDATE devices SET type = ?, attributed = 1 WHERE id = ?",
+                 (device_type, device_id))
 
 
 def _finish_attribution(conn: sqlite3.Connection, analysis_id: int) -> None:
@@ -50,6 +50,7 @@ def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
     if selected is not None:
         ensure_acp(conn, selected)
         rows = conn.execute("SELECT * FROM devices WHERE analysis_id = ?", (selected["id"],)).fetchall()
+        levels = device_levels(conn, selected["id"])
         bands = device_bands(conn, selected["id"])
         unit = get_setting(conn, "data_unit")
         vol = {r["ip"]: (r["b"], r["p"]) for r in conn.execute(
@@ -60,7 +61,8 @@ def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
             d["randomised"] = is_randomised(r["mac"])
             d["services"] = json.loads(r["services_json"] or "[]")
             d["profile"] = json.loads(r["profile_json"] or "{}")
-            d["risk_label"] = bands.get(r["ip"], "Low")
+            d["risk_label"] = levels.get(r["ip"], "Unknown")
+            d["worst_band"] = bands.get(r["ip"])
             if r["ip"] in vol:
                 b, p = vol[r["ip"]]
                 d["bytes_total"], d["packets_total"] = b, p
@@ -192,7 +194,6 @@ async def attribute(request: Request, admin=Depends(require_admin), conn: sqlite
         chosen = "unknown" if skip else str(form.get(f"type_{device_id}", "unknown"))
         set_device_type(conn, device_id, chosen)
     _finish_attribution(conn, analysis_id)
-    rescore(conn, analysis_id)
     audit(conn, admin["id"], "attribution_saved", f"analysis {analysis_id}: {len(ids)} devices{' (skipped)' if skip else ''}")
     return redirect("/devices", "ok", "Device types saved." if not skip else "Devices kept as Unknown. You can change them any time.")
 
@@ -200,7 +201,7 @@ async def attribute(request: Request, admin=Depends(require_admin), conn: sqlite
 @router.post("/devices/{device_id}/type", dependencies=[Depends(verify_csrf)])
 async def change_type(device_id: int, request: Request, admin=Depends(require_admin),
                       conn: sqlite3.Connection = Depends(get_db)):
-    """Change one device's type from the Devices table and re-score the analysis."""
+    """Change one device's type from the Devices table (context only, not scored)."""
     row = conn.execute("SELECT analysis_id, ip FROM devices WHERE id = ?", (device_id,)).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="No such device.")
@@ -219,7 +220,6 @@ async def change_type(device_id: int, request: Request, admin=Depends(require_ad
         audit(conn, admin["id"], "device_type", f"{other_row['ip']} → {device_type}")
         extra += 1
     _finish_attribution(conn, row["analysis_id"])
-    rescore(conn, row["analysis_id"])
     audit(conn, admin["id"], "device_type", f"{row['ip']} → {device_type}")
     message = f"{row['ip']} is now {DEVICE_TYPE_LABEL[device_type]}."
     if extra:

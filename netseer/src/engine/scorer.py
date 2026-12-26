@@ -1,114 +1,58 @@
-"""Scorer (ACP 6, CONCEPTS A5): case factors, band and score; device risk.
+"""Scorer (ACP 6, CONCEPTS A5): alert score, case band and score, device risk.
 
-Every constant comes from `constants.py`. The pure functions below are the model; `score_cases` and
-`roll_up` apply them to an analysis and store the results (`cases.*`, `devices.risk`).
+Every number comes from `rules.py` (with its source). The pure functions below
+are the model; `score_cases` and `roll_up` apply them to an analysis and store
+the results (`cases.*`, `devices.risk`).
 """
 
 from __future__ import annotations
 
 import json
-import math
 import sqlite3
-from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 from typing import Iterable
 
-from netseer.src.config import get_setting
-from netseer.src.engine import ti
-from netseer.src.engine.constants import (BANDS, DAMPING_P, DEVICE_TYPE, DEVICE_TYPE_LABEL, I2_OTHER, I2_PORTS_6, I2_PORTS_9,
-                                          I3_CLASSTYPE, I3_OTHER, L1_PRIORITY, L1_SIG_SEVERITY, L3_RULE, L4_DIRECTION,
-                                          LEVEL_CUTS, MATRIX, RISK_CUTS)
+from netseer.src.engine.constants import BANDS
+from netseer.src.engine.contextor import multi_tactic_flags
+from netseer.src.engine.rules import (CHECKSUM_SIDS, FLAG_SCORE, LOOKBACK_DAYS, MAX_ALERTS,
+                                      PRIORITY_SEVERITY, RANK_POWER, RISK_LEVELS, SEVERITY_SCORE)
 
-MODEL_VERSION = "A5-1.2"        # CONCEPTS A5 risk model; bump when A5 rules change
-
-I3_BY_CLASSTYPE = {ct: value for value, names in I3_CLASSTYPE.items() for ct in names}
-RULE_WHY = {
-    "single": "one alert group, no correlation rule fired",
-    "R1": "R1: same attacker → same victim with different signatures",
-    "R2": "R2: one source matched the same signature across multiple destinations",
-    "R3": "R3: 5 or more sources → one destination (brute force/DoS)",
-    "R4": "R4: MITRE tactic progression on one host",
-}
+MODEL_VERSION = "A5-2.0"        # CONCEPTS A5 risk model; bump when A5 rules change
+# Sum of the rank weights over the alert cap, as Kibana's getRiemannZetaValue does (E2): all-100 scores give 100.
+_DENOM = sum(1 / k ** RANK_POWER for k in range(1, MAX_ALERTS + 1))
 
 
 # --- the model (pure functions) -------------------------------------------------------------------------------
 
-def l1(priority: int | None, sig_severity: str | None) -> int | None:
-    """Detection confidence of one alert: ET signature_severity overrides Suricata priority, except "Informational"
-    (ET marks many real scans so), which yields to the priority when there is one."""
-    if sig_severity in L1_SIG_SEVERITY and not (sig_severity == "Informational" and priority in L1_PRIORITY):
-        return L1_SIG_SEVERITY[sig_severity]
-    return L1_PRIORITY.get(priority)
+def alert_score(priority: int | None) -> tuple[str, int] | None:
+    """Severity name and score (0-100) for a Suricata priority; None for priority 4 or missing."""
+    severity = PRIORITY_SEVERITY.get(priority)
+    if severity is None:
+        return None
+    return severity, SEVERITY_SCORE[severity]
 
 
-def l2(n_alerts: int) -> float:
-    """Activity volume: min(9, 3·log10(1 + n))."""
-    return min(9.0, 3 * math.log10(1 + n_alerts))
+def device_risk(scores: Iterable[float]) -> float:
+    """Rank-damped device risk 0-100: sum(s/k^1.5) / sum(1/k^1.5), highest score first."""
+    ordered = sorted(scores, reverse=True)[:MAX_ALERTS]
+    if not ordered:
+        return 0.0
+    return sum(s / k ** RANK_POWER for k, s in enumerate(ordered, 1)) / _DENOM
 
 
-def i2(port: int | None) -> int:
-    """Service sensitivity of a port."""
-    if port in I2_PORTS_9:
-        return 9
-    if port in I2_PORTS_6:
-        return 6
-    return I2_OTHER
-
-
-def i3(classtype: str | None) -> int:
-    """Potential technical impact of a Suricata classtype (short name)."""
-    return I3_BY_CLASSTYPE.get(classtype or "", I3_OTHER)
-
-
-def likelihood(values: Iterable[float | None]) -> float:
-    """L = mean of the likelihood factors that are present (unknown L5 is left out, never counted as safe)."""
-    present = [v for v in values if v is not None]
-    return sum(present) / len(present) if present else 0.0
-
-
-def impact(i2_value: float, i3_value: float) -> float:
-    """I = I3 · (0.5 + 0.5 · I2/9): the attack type (I3) sets the ceiling, the service (I2) scales it."""
-    return i3_value * (0.5 + 0.5 * i2_value / 9)
-
-
-def level(x: float) -> str:
-    """Low [0,3) · Medium [3,6) · High [6,9]."""
-    low, high = LEVEL_CUTS
-    return "Low" if x < low else "Medium" if x < high else "High"
-
-
-def band(L: float, I: float) -> str:  # noqa: N803 - names follow CONCEPTS A5
-    """OWASP matrix band from the likelihood and impact levels."""
-    return MATRIX[(level(L), level(I))]
-
-
-def score(L: float, I: float) -> float:  # noqa: N803
-    """R = 10 · (L/9) · (I/9), 0–10."""
-    return 10 * (L / 9) * (I / 9)
-
-
-def case_probability(R: float, age_s: float, half_life_days: float) -> float:  # noqa: N803
-    """pᵢ = R/10 · 0.5^(age/half_life)."""
-    return R / 10 * 0.5 ** (max(age_s, 0.0) / (half_life_days * 86400))
-
-
-def union(ps: Iterable[float]) -> float:
-    """P(at least one) = 1 − Π(1 − pᵢ) under independence (Munir Ch.3)."""
-    return 1 - math.prod(1 - p for p in ps)
-
-
-def damped_union(xs: Iterable[float]) -> float:
-    """Rank-damped union (A5.4): 1 − Π_k (1 − x_(k) / k^1.5) over the values sorted worst first.
-
-    One value gives x; more values never lower it; it stays below 1 for any number of values, and splitting one
-    case into two barely moves it.
-    """
-    return union(x / k ** DAMPING_P for k, x in enumerate(sorted(xs, reverse=True), 1))
-
-
-def risk_label(percent: float) -> str:
-    """Risk colour of a percentage (device risk): <40 Low · 40–69 Medium · 70–89 High · ≥90 Critical."""
-    return next(label for cut, label in RISK_CUTS if percent >= cut)
+def risk_level(percent: float) -> str:
+    """Device risk band: Unknown < 20, Low 20-40, Moderate 40-70, High 70-90, Critical > 90."""
+    low, moderate, high, critical = RISK_LEVELS
+    if percent < low:
+        return "Unknown"
+    if percent < moderate:
+        return "Low"
+    if percent < high:
+        return "Moderate"
+    if percent <= critical:
+        return "High"
+    return "Critical"
 
 
 # --- applying it to an analysis ------------------------------------------------------------------------------
@@ -119,93 +63,47 @@ def _devices(conn: sqlite3.Connection, analysis_id: int) -> dict[str, sqlite3.Ro
 
 def _case_alerts(conn: sqlite3.Connection, analysis_id: int) -> dict[int, list[sqlite3.Row]]:
     rows = conn.execute(
-        "SELECT ig.case_id, a.id, a.priority, a.sig_severity, a.direction, a.src_port, a.dest_port, a.classtype, "
-        "a.sid FROM case_groups ig JOIN alert_groups g ON g.id = ig.group_id "
-        "JOIN json_each(g.alert_ids_json) j JOIN alerts a ON a.id = j.value WHERE g.analysis_id = ?", (analysis_id,))
+        "SELECT ig.case_id, a.id, a.ts, a.sid, a.signature, a.priority FROM case_groups ig "
+        "JOIN alert_groups g ON g.id = ig.group_id JOIN json_each(g.alert_ids_json) j "
+        "JOIN alerts a ON a.id = j.value WHERE g.analysis_id = ?", (analysis_id,))
     out: dict[int, list[sqlite3.Row]] = defaultdict(list)
     for r in rows:
         out[r["case_id"]].append(r)
     return out
 
 
-def _factors(inc: sqlite3.Row, alerts: list[sqlite3.Row], devices: dict[str, sqlite3.Row],
-             ti_results: dict[str, dict[str, dict]]) -> dict[str, dict]:
-    """Every factor as {value, evidence, why} (A5.3 breakdown)."""
-    f: dict[str, dict] = {}
-
-    best = max(alerts, key=lambda a: l1(a["priority"], a["sig_severity"]) or 0)
-    value = l1(best["priority"], best["sig_severity"])
-    f["L1"] = {"value": value, "evidence": {"alert_id": best["id"], "sid": best["sid"], "priority": best["priority"],
-                                            "signature_severity": best["sig_severity"]},
-               "why": (f"Suricata priority {best['priority'] or 'unknown'}, signature severity "
-                       f"{best['sig_severity'] or 'unknown'}" if value is not None else "no priority (unknown)")}
-
-    f["L2"] = {"value": l2(inc["n_alerts"]), "evidence": {"n_alerts": inc["n_alerts"]},
-               "why": f"{inc['n_alerts']} alert{'s' if inc['n_alerts'] != 1 else ''}"}
-
-    rule = inc["rule"].split(",")[0]
-    f["L3"] = {"value": L3_RULE[rule], "evidence": {"rules": inc["rule"].split(",")}, "why": RULE_WHY[rule]}
-
-    dirs = Counter(a["direction"] for a in alerts if a["direction"] in L4_DIRECTION)
-    if dirs:
-        dom = max(dirs, key=lambda d: (dirs[d], L4_DIRECTION[d]))
-        f["L4"] = {"value": L4_DIRECTION[dom], "evidence": {"direction": dom, "counts": dict(dirs)},
-                   "why": f"mostly {dom} ({dirs[dom]} of {sum(dirs.values())} alerts)"}
-    else:
-        f["L4"] = {"value": None, "evidence": {}, "why": "direction unknown (left out of the mean)"}
-
-    ips = set(json.loads(inc["src_ips_json"])) | set(json.loads(inc["dest_ips_json"]))
-    rep = ti.l5({ip: ti_results[ip] for ip in ips if ip in ti_results})
-    if rep is None:
-        f["L5"] = {"value": None, "evidence": {}, "why": "threat intelligence off or no result (left out of the mean)"}
-    else:
-        f["L5"] = {"value": rep[0], "evidence": {"ip": rep[1], "source": rep[2]},
-                   "why": f"{rep[1]}: reputation {rep[0]:.1f}/9 ({'AbuseIPDB' if rep[2] == 'abuseipdb' else 'VirusTotal'})"}
-    involved = [devices[ip] for ip in sorted(ips) if ip in devices]
-    if involved:
-        dev = max(involved, key=lambda d: d["criticality"])
-        f["I1"] = {"value": dev["criticality"], "evidence": {"device": dev["ip"], "type": dev["type"]},
-                   "why": f"{dev['ip']} is {DEVICE_TYPE_LABEL.get(dev['type'], dev['type'])}"}
-    else:
-        f["I1"] = {"value": DEVICE_TYPE["unknown"], "evidence": {}, "why": "no internal device involved (Unknown)"}
-
-    port, port_value = None, I2_OTHER
-    for a in alerts:
-        for p in (a["dest_port"], a["src_port"]):
-            if p is not None and i2(p) > port_value:
-                port, port_value = p, i2(p)
-    f["I2"] = {"value": port_value, "evidence": {"port": port},
-               "why": f"port {port}" if port is not None else "no sensitive service port"}
-
-    worst = max(alerts, key=lambda a: i3(a["classtype"]))
-    f["I3"] = {"value": i3(worst["classtype"]), "evidence": {"classtype": worst["classtype"], "alert_id": worst["id"]},
-               "why": worst["classtype"] or "classtype unknown"}
-    f["_meta"] = {"model_version": MODEL_VERSION,
-                  "data_quality": {"unattributed_devices": sorted(d["ip"] for d in involved if not d["attributed"]),
-                                   "no_internal_device": not involved,
-                                   "ti_checked": any(ip in ti_results for ip in ips)}}
-    return f
+def _deciding_alert(members: list[sqlite3.Row]) -> sqlite3.Row:
+    """The lowest-priority scored alert (tie: earliest ts, then id); the first alert for an all-unscored case."""
+    scored = [a for a in members if a["priority"] in (1, 2, 3)]
+    if scored:
+        return min(scored, key=lambda a: (a["priority"], a["ts"], a["id"]))
+    return min(members, key=lambda a: (a["ts"], a["id"]))
 
 
 def score_cases(conn: sqlite3.Connection, analysis_id: int) -> int:
-    """Compute and store L, I, band, R and the factor breakdown for every case; returns the count."""
-    devices = _devices(conn, analysis_id)
+    """Store each case's band, score and factor breakdown; returns the count."""
     alerts = _case_alerts(conn, analysis_id)
-    rows = conn.execute("SELECT * FROM cases WHERE analysis_id = ?", (analysis_id,)).fetchall()
-    ti_results = ti.cached(conn, sorted({ip for inc in rows for col in ("src_ips_json", "dest_ips_json")
-                                        for ip in json.loads(inc[col])}))
     updates = []
-    for inc in rows:
-        f = _factors(inc, alerts[inc["id"]], devices, ti_results)
-        l5 = f["L5"]["value"]
-        if l5 is not None and l5 <= likelihood(f[k]["value"] for k in ("L1", "L2", "L3", "L4")):
-            f["L5"] = {"value": None, "evidence": f["L5"]["evidence"] | {"reputation": l5},
-                       "why": f["L5"]["why"] + ", not above L: left out (no reports is not evidence of safety)"}
-        L = likelihood(f[k]["value"] for k in ("L1", "L2", "L3", "L4", "L5"))  # noqa: N806
-        I = impact(f["I2"]["value"], f["I3"]["value"])                        # noqa: N806, E741
-        updates.append((L, I, band(L, I), score(L, I), json.dumps(f), inc["id"]))
+    for inc in conn.execute("SELECT * FROM cases WHERE analysis_id = ?", (analysis_id,)):
+        members = alerts[inc["id"]]
+        deciding = _deciding_alert(members)
+        scored = alert_score(deciding["priority"])
+        if scored is None:
+            severity, score, band = None, None, "Note"
+        else:
+            severity, score = scored
+            band = severity
+        factors = {
+            "model_version": MODEL_VERSION,
+            "deciding_alert": {"id": deciding["id"], "sid": deciding["sid"],
+                               "signature": deciding["signature"], "priority": deciding["priority"]},
+            "severity": severity,
+            "score": score,
+            "rules": inc["rule"].split(","),
+        }
+        updates.append((band, score, json.dumps(factors), inc["id"]))
     conn.execute("BEGIN")
-    conn.executemany("UPDATE cases SET likelihood = ?, impact = ?, band = ?, score = ?, factors_json = ? "
+    conn.executemany("UPDATE cases SET band = ?, score = ?, factors_json = ?, likelihood = NULL, impact = NULL "
                      "WHERE id = ?", updates)
     conn.execute("COMMIT")
     return len(updates)
@@ -220,28 +118,41 @@ def analysis_end(conn: sqlite3.Connection, analysis_id: int) -> datetime:
     return datetime.fromisoformat(row["last"])
 
 
-def _scored_cases(conn: sqlite3.Connection, analysis_id: int) -> list[tuple[sqlite3.Row, float]]:
-    """Non-Note cases with their decayed probability pᵢ (A5.4)."""
-    half_life = float(get_setting(conn, "half_life_days"))
-    end = analysis_end(conn, analysis_id)
-    return [(inc, case_probability(inc["score"], (end - datetime.fromisoformat(inc["last_seen"])).total_seconds(),
-                                       half_life))
-            for inc in conn.execute("SELECT * FROM cases WHERE analysis_id = ? AND band IS NOT NULL "
-                                    "AND band != 'Note'", (analysis_id,))]
-
-
 def roll_up(conn: sqlite3.Connection, analysis_id: int) -> None:
-    """Store each device's risk P(d) (0–1, unweighted): the rank-damped union of pᵢ over the non-Note cases involving it."""
+    """Store each device's risk (0-1): rank-damped over its scored alerts in the look-back, plus a flag score."""
     devices = _devices(conn, analysis_id)
-    ps: dict[str, list[float]] = defaultdict(list)
-    for inc, p in _scored_cases(conn, analysis_id):
-        for ip in set(json.loads(inc["src_ips_json"])) | set(json.loads(inc["dest_ips_json"])):
+    end = analysis_end(conn, analysis_id)
+    start = (end - timedelta(days=LOOKBACK_DAYS)).isoformat()
+    rows = conn.execute(
+        "SELECT id, ts, src_ip, dest_ip, sid, priority, mitre_tactic FROM alerts "
+        "WHERE analysis_id = ? AND ts >= ? ORDER BY ts, id",
+        (analysis_id, start)).fetchall()
+    rows = [r for r in rows if r["sid"] not in CHECKSUM_SIDS]
+    internal = lambda ip: ip in devices  # noqa: E731
+
+    scores: dict[str, list[int]] = defaultdict(list)
+    for a in rows:
+        scored = alert_score(a["priority"])
+        if scored is None:
+            continue
+        for ip in {a["src_ip"], a["dest_ip"]}:
             if ip in devices:
-                ps[ip].append(p)
+                scores[ip].append(scored[1])
+    flagged = {f["host"] for f in multi_tactic_flags(rows, internal)}
+
+    updates = []
+    for ip, d in devices.items():
+        vals = scores[ip] + ([FLAG_SCORE] if ip in flagged else [])
+        updates.append((device_risk(vals) / 100.0, d["id"]))
     conn.execute("BEGIN")
-    conn.executemany("UPDATE devices SET risk = ? WHERE id = ?",
-                     [(damped_union(ps.get(ip, [])), d["id"]) for ip, d in devices.items()])
+    conn.executemany("UPDATE devices SET risk = ? WHERE id = ?", updates)
     conn.execute("COMMIT")
+
+
+def device_levels(conn: sqlite3.Connection, analysis_id: int) -> dict[str, str]:
+    """Risk band of every device, from its stored risk (0-1)."""
+    return {r["ip"]: risk_level(r["risk"] * 100)
+            for r in conn.execute("SELECT ip, risk FROM devices WHERE analysis_id = ?", (analysis_id,))}
 
 
 def device_bands(conn: sqlite3.Connection, analysis_id: int) -> dict[str, str]:

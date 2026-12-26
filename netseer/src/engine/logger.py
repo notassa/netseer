@@ -20,12 +20,11 @@ from typing import Any
 
 from netseer.src.engine.evidence import NetEvidence
 from netseer.src.engine.oui import is_unicast, vendor_for
+from netseer.src.engine.rules import SCAN_MIN_PORTS, SCAN_MIN_SENSITIVE, SENSITIVE_PORTS
 
 ALERT_BATCH = 1000
 PROGRESS_EVERY = 5000
 NULL_IPS = {"0.0.0.0", "255.255.255.255"}
-SCAN_MIN_PORTS = 50            # probed ports on one host that make a port scan (NetSeer's own check, CONCEPTS A3)
-SCAN_PROBE_PKTS = 3            # a TCP flow with at most this many packets to the server is a probe
 TAILSCALE_PORT = 41641         # Tailscale's default WireGuard UDP port
 SCAN_SID = 9000001
 TRAFFIC_BUCKET_S = 5           # traffic_stats bucket width in seconds
@@ -281,7 +280,7 @@ class EveLogger:
     _dns_names: dict[str, str] = field(default_factory=dict)     # IP → name, from DNS answers
     _mdns_names: dict[str, str] = field(default_factory=dict)    # IP → name, from mDNS responses
     _protos: dict[tuple[str, str, str], list[int]] = field(default_factory=dict)   # (ip, kind, name) → [flows, packets, bytes]
-    _probes: dict[tuple[str, str], list] = field(default_factory=dict)   # (src, dest) → [first start, probed ports]
+    _scan: dict[tuple[str, str, str, str], list] = field(default_factory=dict)   # (src, dest, proto, minute) → [first start, probed ports]
     evidence: NetEvidence = field(default_factory=NetEvidence)   # subnet/VLAN evidence and map links (A17)
 
     def _internal(self, ip: str | None) -> bool:
@@ -424,9 +423,10 @@ class EveLogger:
         start = to_utc(flow.get("start"))
         packets = int(flow.get("pkts_toserver") or 0) + int(flow.get("pkts_toclient") or 0)
         nbytes = int(flow.get("bytes_toserver") or 0) + int(flow.get("bytes_toclient") or 0)
-        if (event.get("proto") == "TCP" and event.get("dest_port") is not None and start
-                and int(flow.get("pkts_toserver") or 0) <= SCAN_PROBE_PKTS):
-            probe = self._probes.setdefault((event.get("src_ip"), event.get("dest_ip")), [start, set()])
+        if (event.get("proto") in ("TCP", "UDP") and event.get("dest_port") is not None and start
+                and self._internal(event.get("src_ip"))):
+            probe = self._scan.setdefault(
+                (event.get("src_ip"), event.get("dest_ip"), event.get("proto"), start[:16]), [start, set()])
             probe[0] = min(probe[0], start)
             probe[1].add(int(event["dest_port"]))
         if start:
@@ -556,21 +556,25 @@ class EveLogger:
         return t >= start and (end is None or t <= end)
 
     def _scan_alerts(self) -> None:
-        """NetSeer's port-scan check: one alert per (source, host) probed on SCAN_MIN_PORTS or more TCP ports.
+        """NetSeer's port-scan check: one alert per (source, host, transport, minute).
 
-        Suricata has no port-scan tracker, and ET SCAN rules mostly need $EXTERNAL_NET → $HOME_NET.
-        shortcut: vertical scans only; a one-port-many-hosts scan relies on R2 over Suricata's alerts.
+        An internal source reaching >= SCAN_MIN_PORTS distinct ports, or >= SCAN_MIN_SENSITIVE
+        sensitive ports, on one host within the same clock minute over one transport raises one
+        alert. Suricata has no port-scan tracker, and ET SCAN rules mostly need $EXTERNAL_NET →
+        $HOME_NET. shortcut: a scan slower than SCAN_MIN_PORTS ports per minute is missed; live
+        mode sees one interval's flows at a time.
         """
-        for (src, dest), (first, ports) in self._probes.items():
-            if len(ports) < SCAN_MIN_PORTS:
+        for (src, dest, proto, _minute), (first, ports) in self._scan.items():
+            sensitive = len(ports & SENSITIVE_PORTS)
+            if len(ports) < SCAN_MIN_PORTS and sensitive < SCAN_MIN_SENSITIVE:
                 continue
             if canonical_ip(src) in self.own_ips:
                 continue
             if self.own_scan is not None and canonical_ip(src) in self.own_scan[0] and self._in_own_scan(first):
                 continue
-            event = {"timestamp": first, "event_type": "alert", "src_ip": src, "dest_ip": dest, "proto": "TCP",
+            event = {"timestamp": first, "event_type": "alert", "src_ip": src, "dest_ip": dest, "proto": proto,
                      "alert": {"signature_id": SCAN_SID, "signature": f"NETSEER Port scan: {len(ports)} ports probed",
-                               "category": "Attempted Information Leak", "severity": 2,
+                               "category": "Attempted Information Leak", "severity": 3,
                                "metadata": {"mitre_tactic_id": ["TA0007"], "mitre_technique_id": ["T1046"]}},
                      "netseer": {"ports": sorted(ports)[:100]}}
             self._alerts.append(self._alert_row(event, first, json.dumps(event)))

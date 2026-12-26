@@ -1,8 +1,8 @@
-"""Optional threat intelligence (CONCEPTS A5 L5, A9): AbuseIPDB and VirusTotal reputation of external IPs.
+"""Optional threat intelligence (CONCEPTS A9): AbuseIPDB and VirusTotal reputation of external IPs.
 
 Off unless the administrator saves a key. Only public external IPs are looked up, once each; results stay in
-`ti_cache` (indicator `<source>:<ip>`) until Detonate, and scoring reads the cache only, so ACP never waits on the
-network.
+`ti_cache` (indicator `<source>:<ip>`) until Detonate, and pages and the LLM evidence read the cache only. Reputation
+never changes a score.
 """
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ import time
 import httpx
 
 from netseer.src.database import db
-from netseer.src.engine.constants import VT_MALICIOUS_FULL
 from netseer.src.keystore import get_key
 
 SOURCES = ("abuseipdb", "virustotal")
@@ -41,9 +40,9 @@ def _public(ip: str) -> bool:
 
 
 def fetch(source: str, ip: str, key: str) -> dict:
-    """One lookup: {"score": 0–1} (AbuseIPDB confidence / 100, or VirusTotal malicious engines / 5) plus detail.
+    """One lookup. AbuseIPDB: {"score": confidence/100, ...}; VirusTotal: {"malicious": n, "engines": m}.
 
-    VirusTotal with no engine results gives score None (unknown, never safe).
+    VirusTotal with no engine results gives malicious 0 and engines 0 (unknown, never safe).
     """
     if source == "abuseipdb":
         r = httpx.get("https://api.abuseipdb.com/api/v2/check", params={"ipAddress": ip, "maxAgeInDays": 90},
@@ -55,10 +54,7 @@ def fetch(source: str, ip: str, key: str) -> dict:
     r = httpx.get(f"https://www.virustotal.com/api/v3/ip_addresses/{ip}", headers={"x-apikey": key}, timeout=TIMEOUT_S)
     r.raise_for_status()
     stats = r.json()["data"]["attributes"]["last_analysis_stats"]
-    total = sum(stats.values())
-    return {"score": min(1.0, stats.get("malicious", 0) / VT_MALICIOUS_FULL) if total else None,
-            "malicious": stats.get("malicious", 0),
-            "engines": total}
+    return {"malicious": stats.get("malicious", 0), "engines": sum(stats.values())}
 
 
 def cached(conn: sqlite3.Connection, ips: list[str]) -> dict[str, dict[str, dict]]:
@@ -75,13 +71,6 @@ def _store(conn: sqlite3.Connection, source: str, ip: str, result: dict) -> None
     """Persist one lookup result in ti_cache (kept until Detonate)."""
     conn.execute("INSERT OR REPLACE INTO ti_cache(indicator, source, result_json, fetched_at) VALUES (?, ?, ?, ?)",
                  (f"{source}:{ip}", source, json.dumps(result), db.utcnow()))
-
-
-def l5(results: dict[str, dict[str, dict]]) -> tuple[float, str, str] | None:
-    """L5 = max(AbuseIPDB/100, VT malicious/5) × 9 over the case's IPs, with the IP and source; None if unknown."""
-    best = max(((res["score"], ip, src) for ip, by in results.items() for src, res in by.items()
-                if res.get("score") is not None), default=None)
-    return (best[0] * 9, best[1], best[2]) if best else None
 
 
 def enrich(conn: sqlite3.Connection, analysis_id: int, sleep=time.sleep) -> int:

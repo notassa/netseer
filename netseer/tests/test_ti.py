@@ -1,4 +1,4 @@
-"""Step 10: optional TI and cloud LLM, both off without keys (L5 left out); keys are stored encrypted."""
+"""Step 10: optional TI and cloud LLM, both off without keys; keys are stored encrypted."""
 
 from __future__ import annotations
 
@@ -12,12 +12,12 @@ from netseer.ai import llm_caller, prompt_maker
 from netseer.src import keystore
 from netseer.src.database import db
 from netseer.src.engine import ti
-from netseer.src.engine.acp import rescore, run_acp
+from netseer.src.engine.acp import run_acp
 from netseer.tests.test_auth import admin_client, csrf  # noqa: F401 - fixture
 from netseer.tests.test_contextor import conn  # noqa: F401 - fixture
 from netseer.tests.test_cases import scored  # noqa: F401 - fixture
 
-EXT = "198.51.100.66"          # the A5.6 C2 server (a documentation address, so _public is patched)
+EXT = "198.51.100.66"          # the note-case source (a documentation address, so _public is patched)
 
 
 @pytest.fixture(autouse=True)
@@ -25,56 +25,45 @@ def key_file(tmp_path, monkeypatch):
     monkeypatch.setattr(keystore, "KEY_FILE", tmp_path / "netseer.key")
 
 
-def test_no_keys_means_no_ti_and_l5_left_out(scored):  # noqa: F811
+def test_no_keys_means_no_ti(scored):  # noqa: F811
     client, conn = scored
     run_acp(conn, 1)
     assert not ti.enabled(conn) and ti.enrich(conn, 1) == 0
-    factors = [json.loads(r[0]) for r in conn.execute("SELECT factors_json FROM cases WHERE analysis_id = 1")]
-    assert all(f["L5"]["value"] is None for f in factors)
     assert client.get("/settings").status_code == 200 and client.get("/ai").status_code == 200
     assert isinstance(llm_caller.backend_for(conn), llm_caller.OllamaBackend)
 
 
-def test_ti_result_sets_l5_and_reaches_the_evidence(scored, monkeypatch):  # noqa: F811
+def test_ti_result_reaches_the_evidence_and_does_not_rescore(scored, monkeypatch):  # noqa: F811
     _, conn = scored
     run_acp(conn, 1)
+    before = conn.execute("SELECT score FROM cases WHERE src_ips_json LIKE ?", (f"%{EXT}%",)).fetchone()["score"]
     keystore.set_key(conn, "abuseipdb", "secret-abuse-key")
     calls = []
     monkeypatch.setattr(ti, "_public", lambda ip: ip == EXT)
     monkeypatch.setattr(ti, "fetch", lambda source, ip, key: calls.append((source, ip, key)) or {"score": 0.9})
     assert ti.enrich(conn, 1) == 1 and calls == [("abuseipdb", EXT, "secret-abuse-key")]
-    assert ti.enrich(conn, 1) == 0                                    # cached for a day
-    rescore(conn, 1)
-    inc = conn.execute("SELECT * FROM cases WHERE dest_ips_json LIKE ?", (f"%{EXT}%",)).fetchone()
-    l5 = json.loads(inc["factors_json"])["L5"]
-    assert l5["value"] == pytest.approx(8.1) and l5["evidence"] == {"ip": EXT, "source": "abuseipdb"}
+    assert ti.enrich(conn, 1) == 0                                    # cached until Detonate
+    inc = conn.execute("SELECT * FROM cases WHERE src_ips_json LIKE ?", (f"%{EXT}%",)).fetchone()
+    assert inc["score"] == before                                    # TI no longer re-scores
     ev = prompt_maker.build_evidence(conn, inc["id"])
-    assert any(f["kind"] == "ti" and EXT in f["text"] for f in ev["facts"])
+    assert any(f["kind"] == "ti" and "abuse confidence" in f["text"] and "90%" in f["text"] for f in ev["facts"])
 
 
-def test_clean_reputation_never_lowers_likelihood(scored, monkeypatch):  # noqa: F811
-    _, conn = scored
-    run_acp(conn, 1)
-    before = conn.execute("SELECT likelihood FROM cases WHERE dest_ips_json LIKE ?", (f"%{EXT}%",)).fetchone()[0]
-    keystore.set_key(conn, "abuseipdb", "k")
-    monkeypatch.setattr(ti, "_public", lambda ip: ip == EXT)
-    monkeypatch.setattr(ti, "fetch", lambda source, ip, key: {"score": 0.0})
-    ti.enrich(conn, 1)
-    rescore(conn, 1)
-    inc = conn.execute("SELECT * FROM cases WHERE dest_ips_json LIKE ?", (f"%{EXT}%",)).fetchone()
-    l5 = json.loads(inc["factors_json"])["L5"]
-    assert inc["likelihood"] == pytest.approx(before)
-    assert l5["value"] is None and l5["evidence"]["reputation"] == 0.0 and "left out" in l5["why"]
-
-
-@pytest.mark.parametrize("stats, score", [({"malicious": 5, "harmless": 80}, 1.0), ({"malicious": 2, "harmless": 88}, 0.4),
-                                          ({}, None)])
-def test_virustotal_scales_by_engines_and_unknown_is_not_safe(monkeypatch, stats, score):
+@pytest.mark.parametrize("stats, result", [({"malicious": 5, "harmless": 80}, {"malicious": 5, "engines": 85}),
+                                           ({}, {"malicious": 0, "engines": 0})])
+def test_virustotal_keeps_only_malicious_and_engines(monkeypatch, stats, result):
     body = {"data": {"attributes": {"last_analysis_stats": stats}}}
     resp = httpx.Response(200, json=body, request=httpx.Request("GET", "https://x"))
     monkeypatch.setattr(httpx, "get", lambda *a, **k: resp)
-    assert ti.fetch("virustotal", EXT, "k")["score"] == (pytest.approx(score) if score is not None else None)
-    assert ti.l5({EXT: {"virustotal": {"score": None}}}) is None
+    assert ti.fetch("virustotal", EXT, "k") == result
+
+
+def test_abuseipdb_keeps_its_confidence_score(monkeypatch):
+    body = {"data": {"abuseConfidenceScore": 90, "totalReports": 5, "countryCode": "US"}}
+    resp = httpx.Response(200, json=body, request=httpx.Request("GET", "https://x"))
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: resp)
+    out = ti.fetch("abuseipdb", EXT, "k")
+    assert out["score"] == pytest.approx(0.9)
 
 
 def test_keys_are_encrypted_and_write_only(scored):  # noqa: F811

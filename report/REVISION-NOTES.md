@@ -9,6 +9,46 @@ Report source is `report/src/`. The implementation baseline is `c2f248b`; the pl
 
 The baseline used Python 3.12.3, SQLite 3.45.1 with FTS5 and Suricata 8.0.7. The measured 358-test baseline applies to the working tree, including the existing AI template capitalisation change. Network health and I1 scoring were part of Revision 2 and are no longer in the model; the Revision 2 change log is in git history. The current worked example uses `P(d)` of 0.216 and 0.494. Windows Word finalisation and missing screenshots remain open. Report results from separate runs retain their run context. RF-1 defines prospective methods. The AIT capture list, time alignment, scoring limits and independent labels still need to be frozen before tuning.
 
+### ACP sourced rules, before and after (2026-12-26)
+
+Model A5-1.2 against A5-2.0 (CONCEPTS A3–A5), on database copies. Files: `~/netseer-data/evidence/acp-accuracy/item2-after/`. This is the day the rules were designed on, so it is not an accuracy result; the held-out day has not been opened. A case counts as malicious when most of its alerts carry a malicious label.
+
+**Analysis 19 (CTU-SME-11, 2023-02-22).** "After, stored" rebuilds cases from the same stored alerts. "After, replay" processes the capture again with the new code, so it includes the new port-scan rule.
+
+| | Before | After, stored | After, replay |
+|---|---:|---:|---:|
+| Alerts | 49,596 | 49,596 | 49,611 |
+| Groups / cases | 3,637 / 1,039 | 2,510 / 1,186 | 2,502 / 1,188 |
+| One-alert cases | 830 | 617 | 618 |
+| Critical / High / Medium / Low / Note | 10 / 46 / 508 / 472 / 3 | 0 / 49 / 647 / 490 / 0 | 0 / 49 / 644 / 495 / 0 |
+| High and Critical that are malicious | 15 of 56 | 22 of 49 | 20 of 49 |
+| Malicious cases in Low | 403 | 94 | 97 |
+| Malicious cases in the top 20 | 2 | 9 | 8 |
+
+The replay does not reproduce the stored alerts exactly: 826 stored alerts are missing and 841 are new, mostly "ET SCAN Potential SSH Scan". The cause was not investigated.
+
+**Port scan.** The old rule raised 9 alerts in analysis 19; the new one raises none. A separate count over the flow records agrees: no internal source reached more than 4 ports, or 2 sensitive ports, on one host in a minute. Slow probing is therefore missed: two sources each reached over 700 UDP ports on one host across the capture.
+
+**Malicious cases that left High or Critical.** Of the 15, 4 stayed entirely High. Eleven lost some or all of their alerts to lower bands:
+
+| Case | Alerts | Now | Reason |
+|---|---:|---|---|
+| 3601 (Critical) | 2,941 | High 2,490, Medium 350, Low 101 | Split by address pair; no case can be Critical |
+| 3608 | 523 | High 120, Medium 403 | Split by address pair; SSH scan alerts are priority 2 |
+| 3588, 3807, 4333, 4227, 3695, 4270 | 59, 26, 15, 13, 8, 5 | Medium | Block-list alerts are priority 2; many sources no longer raise a band |
+| 4324 | 7 | Medium | MSSQL scan alerts are priority 2; same reason |
+| 3816, 3921 | 88, 82 | Low | Suricata stream and HTTP alerts are priority 3; same reason |
+
+**Analysis 18 (RUSSEL merged), 1,137,942 alerts.**
+
+| | Before | After | After, checksum alerts kept |
+|---|---:|---:|---:|
+| Alerts left out | 0 | 1,065,707 | 0 |
+| Groups / cases | 29,694 / 795 | 86 / 51 | 28,948 / 248 |
+| Critical / High / Medium / Low / Note | 0 / 10 / 79 / 539 / 167 | 0 / 2 / 3 / 46 / 0 | 0 / 2 / 3 / 243 / 0 |
+
+**State in the report:** Elastic's example scores give 36.44 with the 10,000-term divisor NetSeer uses, not the 36.16 Elastic prints (CONCEPTS A5.6). **Still to rewrite for the new model:** `WRITEUP.md` §3–§4, `report/src/` chapters 2–5, and the figures and tables made by `report/tools/`. They describe A5-1.2.
+
 ### ACP scan case study and checksum noise (2026-12-25)
 
 Case study on one labelled attack step, the service scan of 2022-01-24. It is not an accuracy figure. Files: `~/netseer-data/evidence/acp-scan-case/` (`scan-alerts.csv`, `compare.py`, `result-all.json`, `result-nochecksum.json`). `compare.py` reruns ACP on a copy of analysis 18. With all alerts it reproduced every stored case title, rule, count, band and score.
@@ -37,7 +77,7 @@ The wider scan ranks higher, which is reasonable. The two-step band gap comes fr
 | Reduction to groups / cases | 97.39% / 99.93% | 99.79% / 99.82% |
 | ACP time, one run | 13.7 s | 0.7 s |
 
-Nine of the ten High cases disappear or lose High; the one left is scan case 3391. Case 3405 holds 212,319 alerts, 212,292 of them checksum alerts. Both scan cases are unchanged. No rule or constant was changed; the owner approved leaving these alerts out of ACP on 2026-12-26 (CONCEPTS A4, not built yet).
+Nine of the ten High cases disappear or lose High; the one left is scan case 3391. Case 3405 holds 212,319 alerts, 212,292 of them checksum alerts. Both scan cases are unchanged. No rule or constant was changed; the owner approved leaving these alerts out of ACP on 2026-12-26 (CONCEPTS A4, built the same day).
 
 ### B0 repeated on the merged capture (2026-12-25)
 

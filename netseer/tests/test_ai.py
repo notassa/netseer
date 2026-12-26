@@ -67,7 +67,7 @@ def test_evidence_package_has_ids_factors_hosts_and_unknowns(case):
     assert [f["id"] for f in ev["facts"]] == [f"E{i}" for i in range(1, len(ev["facts"]) + 1)]
     kinds = {f["kind"] for f in ev["facts"]}
     assert {"overview", "band", "factor", "host", "group"} <= kinds
-    assert ev["band"] == inc["band"] and any("L5" in u for u in ev["unknowns"])
+    assert ev["band"] == inc["band"] and any("attempt succeeded" in u for u in ev["unknowns"])
     assert any(WORKSTATION in f["text"] for f in ev["facts"] if f["kind"] == "host")
     assert prompt_maker.evidence_hash(ev) == prompt_maker.evidence_hash(json.loads(json.dumps(ev)))
     system, user = prompt_maker.messages(ev, "explain_simple")
@@ -84,13 +84,38 @@ def test_what_to_do_evidence_reports_confidence_and_gaps(case):
 
 
 def test_unattributed_device_lists_an_unknown(case):
-    _, conn, _ = case
+    _, conn, inc = case
     conn.execute("UPDATE devices SET attributed = 0 WHERE ip = ?", (WORKSTATION,))
-    run_acp(conn, 1)
-    inc = next(r for r in conn.execute("SELECT * FROM cases").fetchall()
-               if WORKSTATION in json.loads(r["factors_json"])["_meta"]["data_quality"]["unattributed_devices"])
     ev = prompt_maker.build_evidence(conn, inc["id"])
     assert any("not confirmed by the administrator" in u for u in ev["unknowns"])
+
+
+def test_evidence_leaves_out_other_devices_and_empty_virustotal_results(case):
+    _, conn, inc = case
+    conn.execute("INSERT INTO devices(analysis_id, ip, type, attributed) VALUES (?, '10.0.0.77', 'unknown', 0)",
+                 (inc["analysis_id"],))
+    ip = json.loads(inc["src_ips_json"])[0]
+    conn.execute("INSERT INTO ti_cache(indicator, source, result_json, fetched_at) VALUES (?, 'virustotal', ?, ?)",
+                 (f"virustotal:{ip}", json.dumps({"score": None, "malicious": 0, "engines": 0}), db.utcnow()))
+    ev = prompt_maker.build_evidence(conn, inc["id"])
+    assert not any("10.0.0.77" in u for u in ev["unknowns"])
+    assert f"VirusTotal has no engine results for {ip}." in ev["unknowns"]
+    assert not any(f["kind"] == "ti" for f in ev["facts"])
+
+
+def test_prompt_facts_for_flagged_and_note_cases(scored):
+    _, conn = scored
+    run_acp(conn, 1)
+    flagged = conn.execute("SELECT id FROM cases WHERE rule = 'pair,multi-tactic'").fetchone()["id"]
+    ev = prompt_maker.build_evidence(conn, flagged)
+    band = next(f for f in ev["facts"] if f["kind"] == "band")
+    assert band["text"] == ("NetSeer's band for this case is High: its highest alert severity (score 73 of 100), "
+                            'from alert SID 11 "C2 beacon", Suricata priority 1.')
+    assert any(f["kind"] == "factor" and "does not prove compromise" in f["text"] for f in ev["facts"])
+    note = conn.execute("SELECT id FROM cases WHERE band = 'Note'").fetchone()["id"]
+    evn = prompt_maker.build_evidence(conn, note)
+    assert next(f for f in evn["facts"] if f["kind"] == "band")["text"] == \
+        "NetSeer's band for this case is Note: no alert in it has a scored priority."
 
 
 def test_clean_output_passes(case):

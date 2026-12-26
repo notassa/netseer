@@ -27,8 +27,9 @@
     <h2 style="margin-top:0">Top 10 Devices at Risk</h2>
     <ul class="list-plain" id="home-at-risk" data-live>
     {% for d in at_risk %}
-      <li><span class="band {{ d.label | lower }}">{{ '%.0f' | format(100 * d.risk) }}%</span> {{ d.ip }}
-          {% if d.hostname %}<span class="muted">{{ d.hostname }}</span>{% endif %} · {{ types[d.type] }}</li>
+      <li><span class="band {{ d.label | lower }}" title="Worst case: {{ d.band }}">{{ d.label }}</span> {{ d.ip }}
+          {% if d.hostname %}<span class="muted">{{ d.hostname }}</span>{% endif %} · {{ types[d.type] }}
+          {% if d.band %}<span class="muted">Worst case: {{ d.band }}</span>{% endif %}</li>
     {% else %}
       <li class="muted">No device in a Medium, High or Critical case.</li>
     {% endfor %}
@@ -40,7 +41,7 @@
     <ul class="list-plain">
     {% for i in top_cases %}
       <li>{{ band_chip(i.band) }} <a href="/cases/{{ i.id }}">{{ i.title }}</a><br>
-          <span class="muted">score {{ '%.2f' | format(i.score or 0) }} · {{ i.n_alerts }} alerts · {{ i.first_seen[:16] | replace('T', ' ') }} UTC</span></li>
+          <span class="muted">score {{ i.score | int if i.score is not none else '—' }} · {{ i.n_alerts }} alerts · {{ i.first_seen[:16] | replace('T', ' ') }} UTC</span></li>
     {% else %}
       <li class="muted">No cases in this analysis.</li>
     {% endfor %}

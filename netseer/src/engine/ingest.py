@@ -22,7 +22,7 @@ from typing import BinaryIO
 from netseer.src.config import CONFIG_DIR, SURICATA_CONFIG, adopt_lan, analysis_lan, app_config, get_setting
 from netseer.src.database import db
 from netseer.src.engine import oui, ti
-from netseer.src.engine.acp import rescore, run_acp
+from netseer.src.engine.acp import run_acp
 from netseer.src.engine.capture_check import run_checks
 from netseer.src.engine.logger import own_identity, process_eve_file
 from netseer.src.engine.networks import run_discovery, to_adopt
@@ -409,8 +409,7 @@ def run_offline(db_path: Path, data_dir: Path, analysis_id: int) -> None:
                      f"{log.n_alerts} alerts, {n_devices} devices, {acp['groups']} alert groups, "
                      f"{acp['cases']} cases")
         oui.online_vendors(conn, analysis_id)          # A3: fill unknown vendors from maclookup.app
-        if ti.enrich(conn, analysis_id):     # optional TI, outside the Suricata lock; re-score with L5
-            rescore(conn, analysis_id)
+        ti.enrich(conn, analysis_id)                    # optional TI; it never changes scores
     except Stopped:
         _clear_stopped(conn, data_dir, analysis_id)
     except Exception as exc:  # noqa: BLE001 - any failure is recorded on the analysis and shown in the UI

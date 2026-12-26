@@ -21,7 +21,7 @@ from netseer.src.api.routers.cases import case_rows
 from netseer.src.config import get_setting
 from netseer.src.engine.acp import ensure_acp
 from netseer.src.engine.constants import BANDS, DEVICE_TYPE_LABEL
-from netseer.src.engine.scorer import device_bands
+from netseer.src.engine.scorer import device_bands, device_levels
 
 router = APIRouter(dependencies=[Depends(require_user)])
 
@@ -56,7 +56,8 @@ def analysis_counts(conn: sqlite3.Connection, analysis_id: int) -> dict[str, int
 def at_risk_devices(conn: sqlite3.Connection, analysis_id: int) -> list[dict]:
     """Devices in a Medium, High or Critical case, worst first (risk DESC, then IP for a stable order)."""
     bands = device_bands(conn, analysis_id)
-    return [dict(d) | {"label": bands[d["ip"]]}
+    levels = device_levels(conn, analysis_id)
+    return [dict(d) | {"label": levels.get(d["ip"], "Unknown"), "band": bands.get(d["ip"])}
             for d in conn.execute("SELECT ip, hostname, type, risk FROM devices WHERE analysis_id = ? "
                                   "ORDER BY risk DESC, ip", (analysis_id,))
             if bands.get(d["ip"]) in ("Critical", "High", "Medium")]
@@ -200,7 +201,7 @@ def report_pdf(analysis_id: int, conn: sqlite3.Connection = Depends(get_db)) -> 
         ]
         devices = [(d["hostname"] or "—", d["ip"], DEVICE_TYPE_LABEL[d["type"]], d["label"], f"{100 * d['risk']:.0f}%")
                    for d in at_risk_devices(conn, analysis_id)[:5]]
-        cases = [(str(r["id"]), r["title"], r["band"] or "—", f"{r['score'] or 0:.2f}", f"{r['n_alerts']:,}",
+        cases = [(str(r["id"]), r["title"], r["band"] or "—", "—" if r["score"] is None else f"{r['score']:.0f}", f"{r['n_alerts']:,}",
                   _fmt_ts(r["last_seen"]) if r["last_seen"] else "")
                  for r in case_rows(conn, analysis_id, limit=5)]
         period = _report_period(conn, analysis_id)

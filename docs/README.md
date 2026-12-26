@@ -3,9 +3,9 @@
 `dump.md` → this file → only the sections the task needs → `report/` only for report or evidence work.
 Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
-## Now (2026-12-25)
+## Now (2026-12-26)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 407 passed (2026-12-25, `docs/history/build-record.md`).
+- **Last recorded full test run:** 414 passed (2026-12-26, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -30,13 +30,8 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Items 4, 5 and 10 repeat checks recorded in `report/REVISION-NOTES.md` (same section names); their scripts and first-rotation outputs are in `~/netseer-data/evidence/report-first/`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-1. **ACP rules: sources and proposal.** Done and approved 2026-12-26; CONCEPTS A3 (port scan), A4 and A5 hold the new rules, marked "not built yet". Audit and sources: `~/netseer-data/evidence/acp-accuracy/proposal-sourced-rules.md`. **`next` now means item 2.**
-2. **ACP rules: build them, with the "How this works" popup.** Approved; build CONCEPTS A3 port scan, A4 and A5. Also update the settings, pages and LLM evidence that use the old factors or R1–R4, `PROTOTYPE-BRIEF.md` §6b, CONCEPTS A10, and the A5.6 numbers in `AGENTS.override.md`; remove the "not built yet" notes. Plan step 4. Work on a database copy. Done when:
-   - rule names, explanations and sources live in one Python file, and a test fails if a rule or number has no source;
-   - a button on the case page (that page only) opens a dialog with the rules that fired, how they work, this case's values, and a link and quote per source. It works by keyboard, on a phone and offline, and is checked in a browser;
-   - `label_check.py` before and after is recorded for analysis 19, and band and case counts for analysis 18. Every malicious-majority case that leaves High or Critical is listed with the reason;
-   - "invalid checksum" alerts (SIDs 2200073–2200079) stay stored and visible but form no group or case, the analysis shows how many were left out, and analysis 18 is reported with and without them;
-   - the full suite passes and the code is committed. Don't open the held-out day in this item.
+1. **ACP rules: sources and proposal.** Done 2026-12-26.
+2. **ACP rules: build and popup.** Done 2026-12-26 (model A5-2.0). Results: `report/REVISION-NOTES.md`, "ACP sourced rules, before and after"; files in `~/netseer-data/evidence/acp-accuracy/item2-after/`. The report text still describes the old model. **`next` now means item 3.**
 3. **ACP rules: held-out check.** Only after item 2 is committed. Merge the 2023-02-20 captures (recipe in the evidence `README.txt`), replay them on a database copy with the code before and after item 2, and run `label_check.py` on both. Done when: both results are recorded in `report/REVISION-NOTES.md` whatever they show, and no rule was changed because of them.
 4. **K1 on the merged capture.** Done when: exact, BM25 and combined exports exist for a case, the mandatory facts match across methods, and each observation traces to its EVE line.
 5. **G1, then the E1 trial run.** Done when: the G1 reply contract and fallback checks pass on the new K1 export, and the development pilot is repeated with the local model. Not held-out scoring.

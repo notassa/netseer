@@ -21,8 +21,6 @@ from netseer.src.api.deps import (ANALYSIS_COOKIE, SESSION_COOKIE, get_db, layou
 from netseer.src.config import app_config, get_setting, set_setting
 from netseer.src.database.db import audit, connect
 from netseer.src.engine import ingest, live, oui
-from netseer.src.engine.acp import run_acp
-from netseer.src.engine.scorer import roll_up
 
 router = APIRouter(prefix="/settings")
 
@@ -30,13 +28,9 @@ THEMES = ("white", "black")
 
 # A15 numeric settings: key → (label, type, min, max, unit).
 CONFIG_FIELDS = {
-    "aggregation_gap_s": ("Aggregation gap", int, 10, 86400, "seconds"),
-    "correlation_window_min": ("Correlation window", int, 1, 1440, "minutes"),
-    "half_life_days": ("Risk decay half-life", float, 0.01, 365, "days"),
     "max_upload_mb": ("Max pcap upload size (per file)", int, 1, 2048, "MB"),
     "live_interval_s": ("Live processing interval", int, 5, 3600, "seconds"),
 }
-WINDOW_KEYS = ("aggregation_gap_s", "correlation_window_min")
 AI_FIELDS = ("llm_backend", "llm_model", "cloud_provider", "cloud_model")
 DATA_UNITS = {"bit": "bit (b, kb, Mb, Gb)", "byte": "byte (B, KB, MB, GB)", "packet": "packet (pkt)"}
 _kb_lock = threading.Lock()      # one knowledge-base rebuild at a time
@@ -103,7 +97,7 @@ def _parse_config(form, conn: sqlite3.Connection) -> dict:
 
 @router.post("/config", dependencies=[Depends(verify_csrf)])
 async def save_config(request: Request, admin=Depends(require_admin), conn: sqlite3.Connection = Depends(get_db)):
-    """Save NetSeer configuration (A15); a window change re-runs ACP 3–6, a half-life change re-scores device risk."""
+    """Save NetSeer configuration (A15)."""
     try:
         values = _parse_config(await request.form(), conn)
     except ValueError as exc:
@@ -113,18 +107,8 @@ async def save_config(request: Request, admin=Depends(require_admin), conn: sqli
         return redirect("/settings#tab-config", "info", "Nothing changed.")
     for key in changed:
         set_setting(conn, key, values[key])
-    selected = layout_context(request, conn, "settings")["selected"]
-    note = ""
-    if selected is not None and selected["status"] not in ingest.ACTIVE_STATUSES:
-        if any(k in WINDOW_KEYS for k in changed):
-            stats = run_acp(conn, selected["id"])
-            note = f" Analysis re-run: {stats['groups']} alert groups, {stats['cases']} cases."
-        elif "half_life_days" in changed:
-            roll_up(conn, selected["id"])
-            note = " Device risk re-scored."
-    audit(conn, admin["id"], "config_changed",
-          ", ".join(f"{k} = {values[k]}" for k in changed) + (f"; analysis {selected['id']} re-scored" if note else ""))
-    return redirect("/settings#tab-config", "ok", "Configuration saved." + note)
+    audit(conn, admin["id"], "config_changed", ", ".join(f"{k} = {values[k]}" for k in changed))
+    return redirect("/settings#tab-config", "ok", "Configuration saved.")
 
 
 @router.post("/ai", dependencies=[Depends(verify_csrf)])

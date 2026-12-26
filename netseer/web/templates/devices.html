@@ -68,7 +68,7 @@
       {% if d.randomised %}<br><span class="muted">Randomized MAC</span>{% endif %}
       {% if not d.attributed %}<span class="badge warn">not attributed</span>{% endif %}
     </td>
-    <td data-sort="{{ '%.4f' | format(d.risk) }}"><span class="band {{ d.risk_label | lower }}" title="Combined risk from the scored cases that involve this device">{{ '%.0f' | format(100 * d.risk) }}%</span></td>
+    <td data-sort="{{ '%.4f' | format(d.risk) }}"><span class="band {{ d.risk_label | lower }}" title="{{ d.risk_label }} device risk. Worst case: {{ d.worst_band or 'none' }}">{{ '%.0f' | format(100 * d.risk) }}%</span></td>
     <td data-sort="{{ d.first_seen or '' }}" style="white-space:nowrap">{{ (d.first_seen or '')[:19] | replace('T', ' ') }}<br><span class="muted">to {{ (d.last_seen or '')[:19] | replace('T', ' ') }}</span></td>
   </tr>
   {% else %}
@@ -242,7 +242,7 @@
         {% if d.randomised %}<br><span class="muted">Randomized MAC</span>{% endif %}
         {% if not d.attributed %}<span class="badge warn">not attributed</span>{% endif %}
       </td></tr>
-      <tr><th>Risk</th><td><span class="band {{ d.risk_label | lower }}">{{ '%.0f' | format(100 * d.risk) }}%</span></td></tr>
+      <tr><th>Risk</th><td><span class="band {{ d.risk_label | lower }}">{{ '%.0f' | format(100 * d.risk) }}%</span>{% if d.worst_band %} <span class="muted">Worst case: {{ d.worst_band }}</span>{% endif %}</td></tr>
       <tr><th>First seen</th><td>{{ (d.first_seen or '')[:19] | replace('T', ' ') }}</td></tr>
       <tr><th>Last seen</th><td>{{ (d.last_seen or '')[:19] | replace('T', ' ') }}</td></tr>
     </tbody>
@@ -316,8 +316,9 @@
         "background-color": v("--surface"), "border-width": 2, "border-style": "dashed", "border-color": v("--accent"),
         "text-valign": "center", "text-margin-y": 0 } },
     { selector: "node[kind = 'network'][!in_lan]", style: { "border-color": v("--warn") } },
-    { selector: "node[kind = 'device']", style: { "width": 22, "height": 22, "background-color": v("--band-low") } },
-    { selector: "node[band = 'medium']", style: { "background-color": v("--band-medium") } },
+    { selector: "node[kind = 'device']", style: { "width": 22, "height": 22, "background-color": v("--band-note") } },
+    { selector: "node[band = 'moderate']", style: { "background-color": v("--band-medium") } },
+    { selector: "node[band = 'low']", style: { "background-color": v("--band-low") } },
     { selector: "node[band = 'high']", style: { "background-color": v("--band-high") } },
     { selector: "node[band = 'critical']", style: { "background-color": v("--band-critical") } },
     { selector: "node[kind = 'external']", style: { "shape": "diamond", "background-color": v("--chart-2") } },
@@ -743,7 +744,6 @@
       } else {
         line("VirusTotal: not looked up", "muted");
       }
-      line("Case scores use new reputation after Re-analyse or Reprocess.", "muted");
     }
     el.replaceChildren(frag);
   }

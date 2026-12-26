@@ -9,17 +9,105 @@ from collections import Counter, defaultdict
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from netseer.ai import guidance
-from netseer.src.api.deps import distinct_values, get_db, layout_context, render, require_user
+from netseer.src.api.deps import distinct_values, get_db, layout_context, render, require_user, templates
+from netseer.src.engine import scorer
 from netseer.src.engine.acp import ensure_acp
-from netseer.src.engine.constants import BANDS, DEVICE_TYPE_LABEL, FACTOR_NAMES, MITRE_TACTICS
-from netseer.src.engine.contextor import RECON, SSDP_DISCOVERY_TITLE
+from netseer.src.engine.constants import BANDS, DEVICE_TYPE_LABEL, MITRE_TACTICS
+from netseer.src.engine.contextor import SSDP_DISCOVERY_TITLE, checksum_left_out
+from netseer.src.engine.logger import SCAN_SID
+from netseer.src.engine.rules import CASE_WINDOW_H, RULES as RULE_DEFS, SOURCES
 
 router = APIRouter(dependencies=[Depends(require_user)])
 
 BAND_RANK = "CASE band " + " ".join(f"WHEN '{b}' THEN {i}" for i, b in enumerate(BANDS)) + f" ELSE {len(BANDS)} END"
-RULES = ("R1", "R2", "R3", "R4", "single")
+RULES = ("pair", "multi-tactic")
 TIMELINE_GROUPS = 30            # busiest groups drawn on the timeline until "Show all groups"
 RAW_ALERTS = 200
+
+
+def _ts(value: str | None) -> str:
+    """A stored timestamp shown as ``YYYY-MM-DD HH:MM:SS``."""
+    return (value or "")[:19].replace("T", " ")
+
+
+def _fmt_number(value: object) -> str:
+    """One rule number as readable text (the value itself lives in rules.py)."""
+    if isinstance(value, range):
+        return f"{value.start}–{value.stop - 1}"
+    if isinstance(value, (set, frozenset)):
+        return ", ".join(str(v) for v in sorted(value))
+    if isinstance(value, tuple):
+        return ", ".join(str(v) for v in value)
+    if isinstance(value, dict):
+        return "; ".join(f"{k} = {v}" for k, v in value.items())
+    return str(value)
+
+
+templates.env.filters["fmt_number"] = _fmt_number
+
+
+def _rule_sources(rule) -> list:
+    """A rule's sources: its own ids plus those of its numbers, deduped in order."""
+    ids = list(rule.sources)
+    for _value, src_ids in rule.numbers.values():
+        for sid in src_ids:
+            if sid not in ids:
+                ids.append(sid)
+    return [SOURCES[sid] for sid in ids]
+
+
+def _how_it_works(conn: sqlite3.Connection, row, evidence: dict, factors: dict, groups) -> list[dict]:
+    """The rules that apply to this case, each with this case's values and its sources."""
+    src = ", ".join(json.loads(row["src_ips_json"])) or "unknown"
+    dest = ", ".join(json.loads(row["dest_ips_json"])) or "unknown"
+    deciding = factors.get("deciding_alert") or {}
+    severity = factors.get("severity")
+    score = factors.get("score")
+    items: list[dict] = []
+
+    items.append({"rule": RULE_DEFS["pair"], "values": [
+        f"Source {src}, destination {dest}",
+        f"First alert {_ts(row['first_seen'])}, last alert {_ts(row['last_seen'])} UTC",
+        f"{row['n_alerts']} alerts in {len(groups)} groups",
+    ], "sources": _rule_sources(RULE_DEFS["pair"])})
+
+    if evidence.get("multi_tactic"):
+        items.append({"rule": RULE_DEFS["multi-tactic"], "values": [
+            f"Host {flag['host']}: {len(flag['sids'])} rules — "
+            f"{', '.join(MITRE_TACTICS.get(t, t) for t in flag['tactics'])}; "
+            f"{flag['n_alerts']} alerts from {_ts(flag['first_seen'])} to {_ts(flag['last_seen'])} UTC"
+            for flag in evidence["multi_tactic"]
+        ], "sources": _rule_sources(RULE_DEFS["multi-tactic"])})
+
+    alert_score = (f"Deciding alert SID {deciding['sid']} \"{deciding['signature']}\", "
+                   f"Suricata priority {deciding['priority']}, severity {severity}, score {score}."
+                   if severity else "No alert in this case has a scored priority.")
+    items.append({"rule": RULE_DEFS["alert-score"], "values": [alert_score],
+                  "sources": _rule_sources(RULE_DEFS["alert-score"])})
+
+    items.append({"rule": RULE_DEFS["case-band"], "values": [
+        f"Band {row['band']}, score {score}" if score is not None else "Band Note, no score"
+    ], "sources": _rule_sources(RULE_DEFS["case-band"])})
+
+    case_ips = set(json.loads(row["src_ips_json"])) | set(json.loads(row["dest_ips_json"]))
+    devices = conn.execute("SELECT ip, risk FROM devices WHERE analysis_id = ?", (row["analysis_id"],)).fetchall()
+    device_values = [f"{d['ip']}: {round(100 * d['risk'])}% ({scorer.risk_level(100 * d['risk'])})"
+                     for d in devices if d["ip"] in case_ips] or ["No known device in this case."]
+    items.append({"rule": RULE_DEFS["device-risk"], "values": device_values,
+                  "sources": _rule_sources(RULE_DEFS["device-risk"])})
+
+    scan_values = [f"{g['signature'] or f'SID {g['sid']}'}: {g['count']} alerts"
+                   for g in groups if g["sid"] == SCAN_SID]
+    if scan_values:
+        items.append({"rule": RULE_DEFS["port-scan"], "values": scan_values,
+                      "sources": _rule_sources(RULE_DEFS["port-scan"])})
+
+    left_out = checksum_left_out(conn, row["analysis_id"])
+    if left_out > 0:
+        items.append({"rule": RULE_DEFS["checksum"], "values": [f"{left_out:,} alerts left out of this analysis"],
+                      "sources": _rule_sources(RULE_DEFS["checksum"])})
+
+    return items
 
 
 def case_rows(conn: sqlite3.Connection, analysis_id: int, where: str = "", args: tuple = (),
@@ -55,9 +143,12 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     total = conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ?", (selected["id"],)).fetchone()[0]
     n_alerts = conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (selected["id"],)).fetchone()[0]
     n_groups = conn.execute("SELECT COUNT(*) FROM alert_groups WHERE analysis_id = ?", (selected["id"],)).fetchone()[0]
+    left_out = checksum_left_out(conn, selected["id"])
     return render(request, "cases.html", {
         **ctx, "rows": rows, "total": total, "n_alerts": n_alerts, "n_groups": n_groups, "params": params,
-        "bands": BANDS, "rules": RULES,
+        "bands": BANDS, "rules": [{"id": r, "name": RULE_DEFS[r].name} for r in RULES],
+        "rule_names": {r: RULE_DEFS[r].name for r in RULES},
+        "left_out": left_out, "case_window_h": CASE_WINDOW_H,
         "ssdp_title": SSDP_DISCOVERY_TITLE, "evidence_limit": guidance.EVIDENCE_LIMIT,
         "options": distinct_values(conn, "SELECT title AS v FROM cases WHERE analysis_id = ? UNION ALL "
                                          "SELECT j.value FROM cases i, json_each(i.src_ips_json) j "
@@ -69,7 +160,10 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
 
 @router.get("/cases/{case_id}")
 def case_detail(case_id: int, request: Request, conn: sqlite3.Connection = Depends(get_db)):
-    """One case: factor breakdown, alert groups with a timeline, and its raw alerts."""
+    """One case: score and deciding alert, alert groups with a timeline, and its raw alerts."""
+    analysis = conn.execute("SELECT * FROM analyses WHERE id = "
+                            "(SELECT analysis_id FROM cases WHERE id = ?)", (case_id,)).fetchone()
+    ensure_acp(conn, analysis)
     conn.execute("BEGIN")  # Keep the case and its group IDs in one snapshot during a live rebuild.
     row = conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
     if row is None:
@@ -91,23 +185,18 @@ def case_detail(case_id: int, request: Request, conn: sqlite3.Connection = Depen
     attack_pairs = [{"src": src, "dest": dest, "alerts": sum(sigs.values()), "top": sigs.most_common(1)[0][0],
                      "src_dev": devices.get(src), "dest_dev": devices.get(dest)}
                     for (src, dest), sigs in sorted(pairs.items(), key=lambda kv: -sum(kv[1].values()))[:10]]
-    hosts = set(json.loads(row["src_ips_json"])) | set(json.loads(row["dest_ips_json"]))
-    recon_before = [r for r in conn.execute(
-        "SELECT id, title, band, src_ips_json, dest_ips_json, evidence_json FROM cases "
-        "WHERE analysis_id = ? AND id != ? AND last_seen <= ?", (row["analysis_id"], case_id, row["first_seen"]))
-        if (cts := json.loads(r["evidence_json"] or "{}").get("classtypes")) and set(cts) <= RECON
-        and hosts & (set(json.loads(r["src_ips_json"])) | set(json.loads(r["dest_ips_json"])))]
+    evidence = json.loads(row["evidence_json"] or "{}")
     return render(request, "case.html", {
         **layout_context(request, conn, "cases"),
-        "recon_before": recon_before,
         "attack_pairs": attack_pairs,
         "ssdp": row["title"] == SSDP_DISCOVERY_TITLE,
         "n_pairs": len(pairs),
         "device_types": DEVICE_TYPE_LABEL,
         "inc": dict(row) | {"src_ips": json.loads(row["src_ips_json"]), "dest_ips": json.loads(row["dest_ips_json"])},
-        "evidence": json.loads(row["evidence_json"] or "{}"),
-        "factors": [(k, FACTOR_NAMES[k], factors[k]) for k in FACTOR_NAMES if k in factors],
-        "meta": factors.get("_meta"),
+        "evidence": evidence,
+        "deciding": factors.get("deciding_alert") or {},
+        "severity": factors.get("severity"),
+        "rule_names": {r: RULE_DEFS[r].name for r in RULES},
         "groups": groups,
         "timeline": [{"label": f"{g['signature'] or g['sid']} · {g['src_ip'] or 'unknown'} → {g['dest_ip'] or 'unknown'}",
                       "start": g["first_seen"], "end": g["last_seen"], "count": g["count"]} for g in groups],
@@ -115,6 +204,7 @@ def case_detail(case_id: int, request: Request, conn: sqlite3.Connection = Depen
         "alerts": alerts,
         "raw_limit": RAW_ALERTS,
         "tactic_names": MITRE_TACTICS,
+        "how_it_works": _how_it_works(conn, row, evidence, factors, groups),
         "first_check": guidance.case_alert_check(),
         "evidence_limit": guidance.EVIDENCE_LIMIT,
     })

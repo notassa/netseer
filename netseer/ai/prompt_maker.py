@@ -14,7 +14,7 @@ from netseer.ai import confidence, rag
 from netseer.ai.schemas import ExplainOutput
 from netseer.ai.verifier import VERIFIER_VERSION
 from netseer.src.engine import ti
-from netseer.src.engine.constants import BANDS, FACTOR_NAMES
+from netseer.src.engine.constants import BANDS, MITRE_TACTICS
 from netseer.src.engine.contextor import SSDP_DISCOVERY_TITLE, is_ssdp_discovery_alert
 
 MAX_HOSTS = 5
@@ -55,7 +55,6 @@ Rules:
 - Every claim and every recommended action must cite the IDs it relies on (E# or K#) in "refs".
 - Never say a device was compromised, hacked, infected or that an attack succeeded unless an E# fact says so.
 - Attribute sensor labels to the sensor. Use separate E# observations to establish attack intent or service impact.
-- R2 alone shows same-signature matches across destinations. Call it a scan only when other cited observations support that.
 - {scope_rule}
 - Put what is not known in "uncertainty" (see "unknowns").
 - {risk_rule}
@@ -132,21 +131,28 @@ def build_evidence(conn: sqlite3.Connection, case_id: int, intent: str = "explai
     p = _Package()
     p.fact(f"Case \"{inc['title']}\": {inc['n_alerts']} alerts in {ev.get('groups', 0)} alert group{'s' if ev.get('groups', 0) != 1 else ''} "
            f"from {_ts(inc['first_seen'])} to {_ts(inc['last_seen'])} UTC.", "overview")
-    p.fact(f"NetSeer's risk band is {inc['band']} (likelihood L {inc['likelihood']:.1f} of 9, impact I "
-           f"{inc['impact']:.1f} of 9, score R {inc['score']:.1f} of 10).", "band")
-    for key, name in FACTOR_NAMES.items():
-        f = factors.get(key)
-        if f is None:
-            continue
-        if f["value"] is None:
-            p.unknowns.append(f"{key} {name}: {f['why']}.")
-        else:
-            p.fact(f"Risk factor {key} {name} = {f['value']:.1f} of 9: {f['why']}.", "factor")
-    unconfirmed = factors.get("_meta", {}).get("data_quality", {}).get("unattributed_devices")
-    if unconfirmed:                          # TI not checked is already an L5 unknown
-        p.unknowns.append(f"Device type of {', '.join(unconfirmed)} not confirmed by the administrator.")
+    deciding = factors.get("deciding_alert") or {}
+    if inc["band"] == "Note":
+        p.fact("NetSeer's band for this case is Note: no alert in it has a scored priority.", "band")
+    elif deciding:
+        p.fact(f"NetSeer's band for this case is {inc['band']}: its highest alert severity "
+               f"(score {factors.get('score')} of 100), from alert SID {deciding['sid']} \"{deciding['signature']}\", "
+               f"Suricata priority {deciding['priority']}.", "band")
+    else:
+        p.fact(f"NetSeer's band for this case is {inc['band']}.", "band")
+    for flag in ev.get("multi_tactic", []):
+        names = ", ".join(MITRE_TACTICS.get(t, t) for t in flag.get("tactics", []))
+        p.fact(f"Multi-tactic flag on host {flag['host']}: tactics {names}, {len(flag.get('sids', []))} rules in a "
+               f"window from {_ts(flag.get('first_seen'))} to {_ts(flag.get('last_seen'))} UTC. "
+               f"This flag raises the device's risk; it does not prove compromise.", "factor")
     ips = [(ip, "Source") for ip in json.loads(inc["src_ips_json"] or "[]")] + \
           [(ip, "Destination") for ip in json.loads(inc["dest_ips_json"] or "[]")]
+    case_ips = {ip for ip, _ in ips}
+    unattributed = [r["ip"] for r in conn.execute(
+        "SELECT ip FROM devices WHERE analysis_id = ? AND attributed = 0 ORDER BY ip", (inc["analysis_id"],))
+        if r["ip"] in case_ips]
+    if unattributed:
+        p.unknowns.append(f"Device type of {', '.join(unattributed)} not confirmed by the administrator.")
     for ip, role in ips[:MAX_HOSTS]:
         text = _host_fact(conn, inc["analysis_id"], ip, role)
         p.fact(text, "host")
@@ -157,7 +163,7 @@ def build_evidence(conn: sqlite3.Connection, case_id: int, intent: str = "explai
     groups = conn.execute(
         "SELECT g.* FROM case_groups ig JOIN alert_groups g ON g.id = ig.group_id WHERE ig.case_id = ? "
         "ORDER BY g.count DESC, g.first_seen LIMIT ?", (case_id, MAX_GROUPS)).fetchall()
-    ssdp_only = (inc["rule"] == "single" and len(groups) == 1
+    ssdp_only = (len(groups) == 1
                  and is_ssdp_discovery_alert(groups[0]["sid"], groups[0]["proto"], groups[0]["dest_port"]))
     for g in groups:
         p.fact(f"Alert group: SID {g['sid']} \"{g['signature']}\" ({g['classtype'] or 'no classtype'}), "
@@ -175,8 +181,13 @@ def build_evidence(conn: sqlite3.Connection, case_id: int, intent: str = "explai
     reputation = ti.cached(conn, [ip for ip, _ in ips])
     for ip, by_source in reputation.items():
         for source, res in by_source.items():
-            p.fact(f"Threat intelligence: {ip} is rated {res['score']:.0%} malicious by "
-                   f"{'AbuseIPDB' if source == 'abuseipdb' else 'VirusTotal'}.", "ti")
+            if source == "abuseipdb":
+                p.fact(f"Threat intelligence: AbuseIPDB's abuse confidence for {ip} is {res['score']:.0%}.", "ti")
+            elif res.get("engines"):
+                p.fact(f"Threat intelligence: {res['malicious']} of {res['engines']} VirusTotal engines rate {ip} "
+                       f"malicious.", "ti")
+            else:
+                p.unknowns.append(f"VirusTotal has no engine results for {ip}.")
     success = {c: n for c, n in (ev.get("classtypes") or {}).items() if c.startswith("successful-")}
     if success:
         p.fact("Suricata's rules classed " + ", ".join(f"{n} alerts as {c}" for c, n in success.items())
@@ -234,7 +245,7 @@ def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int, intent: 
     for inc in incs:
         ev = json.loads(inc["evidence_json"] or "{}")
         is_ssdp = inc["title"] == SSDP_DISCOVERY_TITLE
-        p.fact(f"Case \"{inc['title']}\": band {inc['band']}, score R {inc['score']:.1f} of 10, "
+        p.fact(f"Case \"{inc['title']}\": band {inc['band']}, score {inc['score']:.0f} of 100, "
                f"{inc['n_alerts']} alerts from {_ts(inc['first_seen'])} to {_ts(inc['last_seen'])} UTC."
                + (" The raw signature describes an SSDP discovery pattern, not the actor's intent or any "
                   "impact on a service." if is_ssdp else ""), "case")

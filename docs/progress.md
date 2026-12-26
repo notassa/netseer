@@ -4,6 +4,7 @@ Last updated: 2026-12-26
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-26] Build the sourced ACP rules (model A5-2.0): 5-hour cases by address pair, Elastic device risk, per-minute port scan, checksum alerts left out, and the "How this works" popup
 - [2026-12-26] Review and file the owner's dashboard and RAG brief as history update 3, not adopted; no app code changed
 - [2026-12-26] Add the approved checksum rule to CONCEPTS A4, marked not built yet, and to "Up next" item 2; no app code changed
 - [2026-12-26] Amend objective iii (short version), add keyword score, mutation test and expert rating to the evaluation plan, and queue them as "Up next" items 8 and 9; no app code changed

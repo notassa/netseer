@@ -221,7 +221,7 @@
   <form method="get" action="/ai" class="row-actions" style="align-items:center">
     <label for="ai-case" class="muted">Case</label>
     <select id="ai-case" name="case" onchange="this.form.submit()" style="max-width:100%">
-      {% for c in choices %}<option value="{{ c.id }}" {{ 'selected' if c.id == inc.id }}>{{ c.band }} · {{ '%.1f' | format(c.score or 0) }} · {{ c.title }}</option>{% endfor %}
+      {% for c in choices %}<option value="{{ c.id }}" {{ 'selected' if c.id == inc.id }}>{{ c.band }} · {{ c.score | int if c.score is not none else '—' }} · {{ c.title }}</option>{% endfor %}
     </select>
     <input type="hidden" name="intent" value="{{ intent }}">
     <noscript><button class="btn small" type="submit">Open</button></noscript>

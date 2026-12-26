@@ -7,6 +7,7 @@ Agents work from `docs/`. This folder is yours.
 2. **Device types.** Open `RUSSEL merged` in NetSeer and confirm its devices.
 3. **Demos.** Cycles C1–C5 have not been signed off. Each session gets a row in `docs/RAD-PLAN.md`, "Feedback log".
 4. **For the demo:** show a saved explanation you have already read. In repeated runs, 2 of 8 local AI replies were slow (4–5 minutes) and got flagged.
+5. **Restart NetSeer** (`./startnetseer.sh`) to use the new scoring rules. Each old analysis rebuilds its cases the first time you open it; `RUSSEL merged` took about 4 minutes in a test. Some saved AI explanations may be lost.
 
 Your data: dataset in `~/netseer-data/ait-webserver/`, report evidence in `~/netseer-data/evidence/`, database backup from before the merged import in `~/netseer-data/backup/`. All on this one disk, so keep a copy elsewhere.
 

@@ -2,6 +2,7 @@
 
 Newest first. The five newest stay in `dump.md`; move the oldest one here when a new one is added.
 
+- [2026-12-24] Require both a captured MAC and IP for the NetSeer device name → conflicts with CONCEPTS A3, skipped by owner → no implementation
 - [2026-12-24] Give Overall Summary its own group and plain-language next steps for the whole analysis → owner approved analysis-level storage and triage wording, including migration of the RUSSEL summary from case 2707 → this commit
 - [2026-12-24] Open Alert overview and put visualizations above tables → conflicts with the previous A10 layout, owner approved and implemented → this commit
 - [2026-12-24] Slow Alerts navigation → owner chose a cancellable loading dialog for in-app navigation → this commit

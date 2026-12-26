@@ -19,7 +19,7 @@ from pathlib import Path
 from netseer.src.config import adopt_lan, analysis_lan, app_config, get_setting, setting_defaults
 from netseer.src.database import db
 from netseer.src.engine import discovery, oui, ti
-from netseer.src.engine.acp import rescore, run_acp
+from netseer.src.engine.acp import run_acp
 from netseer.src.engine.evidence import NetEvidence
 from netseer.src.engine.ingest import PROGRESS, _clear_results, _progress_lock, _run_lock, classification_file, eve_dir, set_progress
 from netseer.src.engine.logger import EveLogger, canonical_ip, load_classtypes, own_identity, parse_networks, process_eve_file
@@ -389,13 +389,9 @@ def run_reprocess(db_path: Path, data_dir: Path, analysis_id: int) -> None:
 
 
 def enrich_session(conn, analysis_id: int) -> None:
-    """Enrich a session's external IPs with TI, then re-score if any new lookups landed and it is still stopped."""
+    """Enrich a session's external IPs with TI (it never changes scores)."""
     try:
-        if ti.enrich(conn, analysis_id) > 0:       # no lock held: lookups can take minutes
-            with _run_lock:
-                row = conn.execute("SELECT status FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
-                if row and row["status"] == "stopped":
-                    rescore(conn, analysis_id)
+        ti.enrich(conn, analysis_id)               # no lock held: lookups can take minutes
     except Exception as exc:  # noqa: BLE001 - TI is optional; never fail a session
         db.audit(conn, None, "ti_failed", f"analysis {analysis_id}: {exc}"[:500])
 

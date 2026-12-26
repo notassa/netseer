@@ -1,4 +1,4 @@
-"""Step 7: Cases, Home and NetSeer configuration; changing a device type or a window re-scores Home."""
+"""Cases, Home and NetSeer configuration under the ACP model."""
 
 from __future__ import annotations
 
@@ -7,43 +7,42 @@ import json
 import pytest
 
 from netseer.src.database import db
-from netseer.src.engine.acp import needs_acp
+from netseer.src.engine.acp import ensure_acp, needs_acp
 from netseer.tests.test_auth import USER_PW, admin_client, csrf, login  # noqa: F401 - fixture
-from netseer.tests.test_contextor import add_alert
-from netseer.tests.test_scorer import SERVER, worked_example
+from netseer.tests.test_scorer import SERVER, WORKSTATION, worked_example
 
 
 @pytest.fixture()
 def scored(admin_client):  # noqa: F811
-    """Admin signed in; analysis 1 holds the A5.6 example (+ a late probe of the server), analysed before C2."""
+    """Admin signed in; analysis 1 holds a flagged High case, a Medium case and a Note case."""
     conn = db.connect(admin_client.app.state.db_path)
-    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 'Offline — A5.6', 'offline', 'done', 'x')")
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) "
+                 "VALUES (1, 'Offline — A5', 'offline', 'done', 'x')")
     conn.execute("INSERT INTO settings(key, value) VALUES ('lan_cidrs', ?)", (json.dumps(["10.0.0.0/24"]),))
     worked_example(conn)
-    add_alert(conn, 60, "203.0.113.9", SERVER, sid=2003, dest_port=22, priority=3, classtype="attempted-recon")
     admin_client.cookies.set("netseer_analysis", "1")
     yield admin_client, conn
     conn.close()
 
 
-def test_pages_build_cases_for_analyses_from_before_c2(scored):
+def test_cases_page_builds_and_shows_left_out_checksum(scored):
     client, conn = scored
     assert needs_acp(conn, 1)
     page = client.get("/cases")
     assert page.status_code == 200 and not needs_acp(conn, 1)
     assert page.text.count('data-href="/cases/') == 3
-    assert "Alerts across 5 destination addresses" in page.text
+    assert '1 "invalid checksum" alerts left out of cases.' in page.text
+    assert "within 5 hours" in page.text
     assert client.get("/cases?band=High").text.count('data-href="/cases/') == 1
-    assert client.get("/cases?rule=R2").text.count('data-href="/cases/') == 1
+    assert client.get("/cases?rule=pair").text.count('data-href="/cases/') == 3
 
 
 def test_home_shows_top_cases(scored):
     client, conn = scored
-    conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('half_life_days', '7')")
     page = client.get("/")
     assert page.status_code == 200
     assert "Top cases" in page.text and "Top 10 Devices at Risk" in page.text
-    assert "Network health" not in page.text
+    assert "Worst case:" in page.text
 
 
 def test_live_update_in_place_ids(scored):
@@ -61,66 +60,48 @@ def test_live_update_in_place_ids(scored):
 def test_case_detail_and_missing_case(scored):
     client, conn = scored
     client.get("/cases")
-    inc = conn.execute("SELECT id FROM cases WHERE rule = 'R2'").fetchone()["id"]
-    page = client.get(f"/cases/{inc}")
+    flagged = conn.execute("SELECT id FROM cases WHERE rule = 'pair,multi-tactic'").fetchone()["id"]
+    page = client.get(f"/cases/{flagged}")
     assert page.status_code == 200
-    for text in ("Why this band", "Activity volume", "60 alerts", "attempted-recon", "Explain with AI",
-                 "Attack → Victim", SERVER, "Server/NAS", "outside the LAN",                    # the attacker is outside
-                 "R2: one source matched the same signature across multiple destinations",
-                 "How alert groups were linked", "Group ID",
-                 "One source showed the same signature across the recorded destinations."):
+    for text in ("Why this score", "Rules that fired", "C2 beacon", "Explain with AI",
+                 "Attack → Victim", WORKSTATION, "Workstation/Laptop", "outside the LAN",
+                 "Same source and destination", "Multi-tactic host", "Group ID",
+                 "This flag raises the device's risk. It does not change this case's band."):
         assert text in page.text
-    # Legacy evidence without provenance renders a clear legacy state, no GET-triggered rebuild.
-    conn.execute(
-        "UPDATE cases SET evidence_json = ? WHERE id = ?",
-        (json.dumps({k: v for k, v in json.loads(
-            conn.execute("SELECT evidence_json FROM cases WHERE id = ?", (inc,)).fetchone()[0]).items()
-            if k not in ("link_version", "links", "link_window_min")}), inc))
-    legacy = client.get(f"/cases/{inc}")
-    assert legacy.status_code == 200
-    assert "How alert groups were linked" not in legacy.text
-    assert "become available after reprocessing" in legacy.text
+    assert '<div class="value">73</div>' in page.text and "73.0" not in page.text
     assert client.get("/cases/9999").status_code == 404
 
 
-def test_changing_a_device_type_rescores(scored):
+def test_note_case_page_and_missing_case(scored):
+    client, conn = scored
+    client.get("/cases")
+    note = conn.execute("SELECT id FROM cases WHERE band = 'Note'").fetchone()["id"]
+    page = client.get(f"/cases/{note}")
+    assert page.status_code == 200
+    assert "This case is Note: no alert in it has a scored priority." in page.text
+    assert "—" in page.text            # Note score shows an em dash
+
+
+def test_changing_a_device_type_does_not_rescore(scored):
     client, conn = scored
     client.get("/")                      # first view runs ACP
     server = conn.execute("SELECT id FROM devices WHERE ip = ?", (SERVER,)).fetchone()["id"]
-    score_before = conn.execute("SELECT score FROM cases WHERE rule = 'R2'").fetchone()["score"]
+    score_before = conn.execute("SELECT score FROM cases WHERE rule = 'pair,multi-tactic'").fetchone()["score"]
     r = client.post(f"/devices/{server}/type", data={"csrf_token": csrf(client, "/devices"), "type": "guest"})
     assert r.status_code == 303
-    after = conn.execute("SELECT score, factors_json FROM cases WHERE rule = 'R2'").fetchone()
-    assert json.loads(after["factors_json"])["I1"]["value"] == 3 and after["score"] == score_before
+    row = conn.execute("SELECT type, criticality, attributed FROM devices WHERE id = ?", (server,)).fetchone()
+    assert row["type"] == "guest" and row["criticality"] == 5 and row["attributed"] == 1
+    after = conn.execute("SELECT score FROM cases WHERE rule = 'pair,multi-tactic'").fetchone()["score"]
+    assert after == score_before
 
 
-def test_changing_the_correlation_window_rebuilds_cases_and_updates_home(scored):
+def test_config_validation(scored):
     client, conn = scored
-    client.get("/")                      # first view runs ACP
-    before = [tuple(r) for r in conn.execute("SELECT ip, risk FROM devices WHERE analysis_id = 1 ORDER BY ip")]
-    assert conn.execute("SELECT COUNT(*) FROM cases").fetchone()[0] == 3
-    form = {"csrf_token": csrf(client, "/settings"), "aggregation_gap_s": "300", "correlation_window_min": "60",
-            "half_life_days": "7", "max_upload_mb": "2048", "live_interval_s": "30", "inside_rules": "on",
-            "lan_cidrs": "10.0.0.0/24"}
-    r = client.post("/settings/config", data=form)
-    assert r.status_code == 303
-    # The probe 40 minutes after the sweep now joins it (R1 with the server), leaving 2 cases.
-    assert conn.execute("SELECT COUNT(*) FROM cases").fetchone()[0] == 2
-    assert conn.execute("SELECT value FROM settings WHERE key = 'correlation_window_min'").fetchone()[0] == "60"
-    after = [tuple(r) for r in conn.execute("SELECT ip, risk FROM devices WHERE analysis_id = 1 ORDER BY ip")]
-    assert after != before
-    assert conn.execute("SELECT 1 FROM audit_log WHERE action = 'config_changed'").fetchone()
-
-
-@pytest.mark.parametrize("field, value", [("correlation_window_min", "0"), ("aggregation_gap_s", "abc"),
-                                          ("lan_cidrs", "not-a-network"), ("max_upload_mb", "5000")])
-def test_config_validation(scored, field, value):
-    client, conn = scored
-    form = {"csrf_token": csrf(client, "/settings"), "aggregation_gap_s": "300", "correlation_window_min": "30",
-            "half_life_days": "7", "max_upload_mb": "2048", "live_interval_s": "30", "inside_rules": "on",
-            "lan_cidrs": "10.0.0.0/24", field: value}
-    client.post("/settings/config", data=form)
-    assert conn.execute("SELECT 1 FROM settings WHERE key = ?", (field,)).fetchone() is None or field == "lan_cidrs"
+    base = {"csrf_token": csrf(client, "/settings"), "max_upload_mb": "2048", "live_interval_s": "30",
+            "inside_rules": "on", "lan_cidrs": "10.0.0.0/24"}
+    for field, value in (("max_upload_mb", "5000"), ("lan_cidrs", "not-a-network"), ("live_interval_s", "abc")):
+        client.post("/settings/config", data={**base, field: value})
+        assert conn.execute("SELECT 1 FROM settings WHERE key = ?", (field,)).fetchone() is None or field == "lan_cidrs"
     assert json.loads(conn.execute("SELECT value FROM settings WHERE key = 'lan_cidrs'").fetchone()[0]) == ["10.0.0.0/24"]
 
 
@@ -132,8 +113,51 @@ def test_user_can_view_but_not_configure(scored):
     login(client, "viewer", USER_PW)
     assert client.get("/").status_code == 200 and client.get("/cases").status_code == 200
     assert "NetSeer configuration" not in client.get("/settings").text
-    r = client.post("/settings/config", data={"csrf_token": csrf(client, "/settings"), "correlation_window_min": "60"})
+    r = client.post("/settings/config", data={"csrf_token": csrf(client, "/settings"), "live_interval_s": "60"})
     assert r.status_code == 403
+
+
+def test_ensure_acp_rebuilds_old_factor_cases_once(scored, monkeypatch):
+    client, conn = scored
+    client.get("/cases")                 # build cases under the current model
+    conn.execute("UPDATE cases SET factors_json = ? WHERE analysis_id = 1",
+                 (json.dumps({"L1": {"value": 5, "why": "x"}, "_meta": {"model_version": "A5-1.2"}}),))
+    assert needs_acp(conn, 1)
+    from netseer.src.engine import acp
+    real = acp.run_acp
+    calls = []
+
+    def counting(c, aid):
+        calls.append(aid)
+        return real(c, aid)
+    monkeypatch.setattr(acp, "run_acp", counting)
+    analysis = conn.execute("SELECT * FROM analyses WHERE id = 1").fetchone()
+    ensure_acp(conn, analysis)
+    ensure_acp(conn, analysis)
+    assert calls == [1]
+    assert all(json.loads(r["factors_json"])["model_version"] == "A5-2.0"
+               for r in conn.execute("SELECT factors_json FROM cases WHERE analysis_id = 1"))
+
+
+def test_ensure_acp_rebuilds_stopped_live_once(scored, monkeypatch):
+    client, conn = scored
+    client.get("/cases")
+    conn.execute("UPDATE analyses SET mode = 'live', status = 'stopped' WHERE id = 1")
+    conn.execute("UPDATE cases SET factors_json = ? WHERE analysis_id = 1",
+                 (json.dumps({"L1": {"value": 5, "why": "x"}, "_meta": {"model_version": "A5-1.2"}}),))
+    from netseer.src.engine import acp
+    real = acp.run_acp
+    calls = []
+
+    def counting(c, aid):
+        calls.append(aid)
+        return real(c, aid)
+    monkeypatch.setattr(acp, "run_acp", counting)
+    analysis = conn.execute("SELECT * FROM analyses WHERE id = 1").fetchone()
+    ensure_acp(conn, analysis)
+    ensure_acp(conn, analysis)
+    assert calls == [1]
+    assert not needs_acp(conn, 1)
 
 
 def test_paging_twenty_rows_and_show_all():
@@ -146,15 +170,48 @@ def test_paging_twenty_rows_and_show_all():
     assert page_qs({"q": "x", "page": "2", "all": "1"}) == "q=x"
 
 
+def _how_sources(rule):
+    """A rule's source ids in order (its own plus those of its numbers, deduped)."""
+    ids = list(rule.sources)
+    for _value, src_ids in rule.numbers.values():
+        for sid in src_ids:
+            if sid not in ids:
+                ids.append(sid)
+    return ids
 
-def test_case_links_the_recon_before_it(scored):
+
+def test_how_it_works_dialog_flagged_case(scored):
+    from markupsafe import escape
+
+    from netseer.src.engine.rules import RULES, SOURCES
     client, conn = scored
-    add_alert(conn, 90, "203.0.113.9", SERVER, sid=2004, dest_port=22, classtype="attempted-admin")   # exploit after the sweep
-    client.get("/cases")                                                                         # runs ACP
-    exploit = conn.execute("SELECT id FROM cases WHERE title LIKE 'Signature 2004%'").fetchone()["id"]
-    sweep = conn.execute("SELECT id FROM cases WHERE rule = 'R2'").fetchone()["id"]
-    page = client.get(f"/cases/{exploit}").text
-    assert "Preceded by recon" in page and f'href="/cases/{sweep}"' in page
+    client.get("/cases")
+    flagged = conn.execute("SELECT id FROM cases WHERE rule = 'pair,multi-tactic'").fetchone()["id"]
+    page = client.get(f"/cases/{flagged}").text
+    assert 'id="how-dialog"' in page
+    dialog = page.split('id="how-dialog"', 1)[1].split("</dialog>", 1)[0]
+    for rule_id in ("pair", "multi-tactic", "alert-score", "case-band", "device-risk", "checksum"):
+        assert f'id="how-{rule_id}"' in dialog
+        for sid in _how_sources(RULES[rule_id]):
+            assert escape(SOURCES[sid].url) in dialog
+            assert escape(SOURCES[sid].quote) in dialog
+    assert "Band High, score 73" in dialog
+    assert "port-scan" not in dialog
+
+
+def test_how_it_works_dialog_note_case(scored):
+    client, conn = scored
+    client.get("/cases")
+    note = conn.execute("SELECT id FROM cases WHERE band = 'Note'").fetchone()["id"]
+    page = client.get(f"/cases/{note}").text
+    dialog = page.split('id="how-dialog"', 1)[1].split("</dialog>", 1)[0]
+    assert "No alert in this case has a scored priority." in dialog
+    assert 'id="how-multi-tactic"' not in dialog
+
+
+def test_cases_page_has_no_how_dialog(scored):
+    client, conn = scored
+    assert 'id="how-dialog"' not in client.get("/cases").text
 
 
 def test_migrate_renames_incident_tables(tmp_path):
@@ -195,36 +252,5 @@ def test_migrate_renames_incident_tables(tmp_path):
         assert conn.execute("SELECT case_id FROM interpretations WHERE id = 7").fetchone()["case_id"] == 10
         fk = conn.execute("PRAGMA foreign_key_list(interpretations)").fetchall()
         assert any(r["table"] == "cases" and r["from"] == "case_id" for r in fk)
-    finally:
-        conn.close()
-
-
-def test_migrate_rewrites_legacy_r2_title_and_reason(tmp_path):
-    path = tmp_path / "legacy_r2.db"
-    db.init_db(path)
-    conn = db.connect(path)
-    factors = {"L1": {"value": 4, "why": "keep"}, "L3": {"value": 5, "why": "R2: one source → 5 or more destinations (sweep/scan)"}}
-    try:
-        conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 'a', 'offline', 'done', 'x')")
-        conn.execute(
-            "INSERT INTO cases(id, analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, "
-            "n_alerts, evidence_json, factors_json) VALUES (42, 1, 'Sweep from 203.0.113.9 to 5 hosts (Signature 2001)', "
-            "'R2', '[\"203.0.113.9\"]', '[\"10.0.0.5\", \"10.0.0.50\", \"10.0.0.51\", \"10.0.0.52\", \"10.0.0.53\"]', "
-            "'2026-10-21T09:00:00', '2026-10-21T09:20:00', 60, '{}', ?)",
-            (json.dumps(factors),),
-        )
-    finally:
-        conn.close()
-    db.init_db(path)
-    db.init_db(path)
-    conn = db.connect(path)
-    try:
-        row = conn.execute("SELECT id, title, rule, dest_ips_json, factors_json FROM cases").fetchone()
-        assert row["id"] == 42 and row["rule"] == "R2"
-        assert row["title"] == "Alerts across 5 destination addresses"
-        assert json.loads(row["dest_ips_json"]) == ["10.0.0.5", "10.0.0.50", "10.0.0.51", "10.0.0.52", "10.0.0.53"]
-        migrated = json.loads(row["factors_json"])
-        assert migrated["L3"]["why"] == "R2: one source matched the same signature across multiple destinations"
-        assert migrated["L3"]["value"] == 5 and migrated["L1"] == {"value": 4, "why": "keep"}
     finally:
         conn.close()

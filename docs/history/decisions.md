@@ -154,3 +154,4 @@ The owner started the plan with its recommended choices unchanged. Details and t
 - **30 cases are scored,** picked at random within each severity band before anyone sees their explanations.
 - **From the supervisor discussion:** a keyword score (0.00–1.00), fake data injection to test the scoring (mutation testing), RAG against no RAG, and recommendation evaluation. Another student of the supervisor uses the keyword and injection method.
 - **RAG output accuracy scoring** was requested by the supervisor. It uses faithfulness, correctness, completeness and citation precision. "Usefulness" was dropped because it needs participants.
+- **Device-risk divisor (2026-12-26):** the 10,000-term sum, as in Elastic's current Kibana code, not the infinite sum. The approved formula and the approved test value contradicted each other. The A5.6 value is now 36.44; Elastic's documentation prints 36.16 for the same scores. The report must state this difference.

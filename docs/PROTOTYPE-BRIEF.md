@@ -144,36 +144,10 @@ Index every `analysis_id` column. All pages read through `analysis_id`. Interpre
 3. After ACP, set `awaiting_attribution`. The UI shows the Device Attribution modal for unattributed devices; saving it (or "skip, keep Unknown") moves the analysis to `done`.
 
 ### 6b. ACP 3–6 (C2)
-- **contextor.py:** aggregation key and gap, rules R1–R4, union-find, `rule` stored per case, case enrichment and a plain title template (CONCEPTS A4). Windows come from `settings`. R2 titles count the known destination addresses in the case. The title and L3 reason describe the observed match. Database initialisation updates legacy generated R2 wording without rebuilding case groups.
-- **scorer.py:** implement CONCEPTS A5 exactly. Constants live in one module:
-```python
-L1_PRIORITY = {1: 9, 2: 6, 3: 3, 4: 1}
-L1_SIG_SEVERITY = {"Critical": 9, "Major": 7, "Minor": 4, "Informational": 1}   # overrides priority
-L3_RULE = {"single": 2, "R1": 6, "R2": 5, "R3": 7, "R4": 9}
-L4_DIRECTION = {"ext->int": 9, "int->ext": 7, "int->int": 6, "ext->ext": 1}
-# L2 = min(9, 3*log10(1+n_alerts));  L5 = max(abuseipdb/100, min(1, vt_malicious/5))*9, in the mean only if it raises L
-DEVICE_TYPE = {"server": 9, "network": 8, "workstation": 6, "phone": 5, "iot": 5, "guest": 3, "unknown": 5}
-I2_PORTS_9 = {21, 22, 23, 139, 445, 1433, 3306, 3389, 5432, 5900}; I2_PORTS_6 = {80, 443, 8080, 8443}  # else 4
-I3_CLASSTYPE = {
-  9: ["trojan-activity", "command-and-control", "successful-admin", "successful-user"],
-  8: ["attempted-admin", "shellcode-detect", "exploit-kit"],
-  7: ["attempted-user", "web-application-attack"],
-  6: ["attempted-dos", "denial-of-service", "default-login-attempt", "credential-theft"],
-  3: ["attempted-recon", "network-scan", "successful-recon-limited"],
-  2: ["policy-violation", "misc-activity"],
-  1: ["not-suspicious"],
-}  # anything else -> 4
-# L = mean(L1..L5 present);  I = I3*(0.5+0.5*I2/9)
-# level(x): <3 Low, <6 Medium, else High
-MATRIX = {("Low","Low"): "Note", ("Low","Medium"): "Low", ("Low","High"): "Medium",
-          ("Medium","Low"): "Low", ("Medium","Medium"): "Medium", ("Medium","High"): "High",
-          ("High","Low"): "Medium", ("High","Medium"): "High", ("High","High"): "Critical"}   # key = (L level, I level)
-# score R = 10*(L/9)*(I/9); sort by band then R
-# p_i = R_i/10 * 0.5**(age/half_life), Note excluded;  D(x sorted desc) = 1 - prod_k(1 - x_k / k**1.5)
-# P(d) = D(p_i of cases involving d)   (CONCEPTS A5.4: rank-damped union; no network health)
-```
-- `factors_json` stores, per factor, `{value, evidence, why}`.
-- Re-score when a device type changes, when TI arrives, or when a window or half-life setting changes.
+- **rules.py:** every rule and number of CONCEPTS A3–A5, each with its source (title, link, quote). A test fails if a rule or number has no source. Don't copy the numbers here.
+- **contextor.py:** cases by source and destination address within 5 h of the first alert, alert groups inside a case, multi-tactic host flags, "invalid checksum" alerts left out, title template (CONCEPTS A4).
+- **scorer.py:** alert score, case band and score, device risk and level (CONCEPTS A5). `factors_json` stores the deciding alert, severity, score, rules and model version. `cases.likelihood` and `cases.impact` are no longer used and stay NULL.
+- **acp.py:** an analysis scored by an older model version is rebuilt when a page first opens it. Device type and TI never change a score.
 - **alert_mix.py:** `SELECT classtype, COUNT(*)` and `SELECT priority, COUNT(*)` per analysis → shares, used only for the "Detected Alert Classes" chart.
 
 ### 6c. Real-time (C4)
@@ -265,7 +239,7 @@ Use the shared [dashboard layout standards](UI-STANDARDS.md) for card sizing, na
 
 **C2 — ACP & risk**
 
-5. Contextor (R1–R4). **Check:** synthetic alerts produce the expected case count per rule.
+5. Contextor (A4 rules). **Check:** synthetic alerts produce the expected case count per rule.
 6. Scorer + roll-up. **Check:** the CONCEPTS A5.6 worked example reproduces exactly (L, I, band, R, P(d)).
 7. Cases + Home + NetSeer configuration. **Check:** changing a device type or a window re-scores and updates Home.
 
