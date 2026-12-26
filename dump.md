@@ -20,7 +20,7 @@ Kept in step with `docs/README.md`, which has the details.
 6. K2: use related network records in the app's explanations (CONCEPTS edit approved)
 7. LLM: find out why 2 of 8 local AI replies ran too long, and propose a fix
 8. Output scoring: keyword score, and the fake data (mutation) test
-9. Scoring cases with and without RAG, and the lecturer's forms (needs your sample size, 30 proposed)
+9. Scoring cases with and without RAG, and the lecturer's forms (30 cases)
 10. A2: rerun the case-link check on `RUSSEL merged`
 
 Your decision before item 4: leave "invalid checksum" alerts out of ACP?
