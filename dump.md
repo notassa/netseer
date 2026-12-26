@@ -26,12 +26,11 @@ Kept in step with `docs/README.md`, which has the details.
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Inbox
-- idea: review docs/NEW-RAG-IDEA.md
 
 ## Reviewed
 
+- [2026-12-26] review docs/NEW-RAG-IDEA.md → mostly a duplicate of Update 2 and CURRENT-PLAN §9, conflicts with CONCEPTS A6 (embeddings) and the approved ACP scope; filed as `docs/history/update-3-dashboard-rag-brief.md` → this commit
 - [2026-12-26] next (ACP sources) → done: every rule and number checked, Elastic entity risk scoring proposed; A4/A5 edit approved by the owner the same day → 065aa4a
 - [2026-12-24] Proceed with next stage → approved the development guidance pilot and live-path checks, held-out scoring awaits independent review → this commit
 - [2026-12-24] Proceed with the report-first plan → approved, resumed at B0 and prepared the blinded reviewer handoff, with episode adjudication and later tickets pending → this commit
 - [2026-12-24] Require both a captured MAC and IP for the NetSeer device name → conflicts with CONCEPTS A3, skipped by owner → no implementation
-- [2026-12-24] Give Overall Summary its own group and plain-language next steps for the whole analysis → owner approved analysis-level storage and triage wording, including migration of the RUSSEL summary from case 2707 → this commit
