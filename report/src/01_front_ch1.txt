@@ -12,7 +12,7 @@ The problem is compounded by alert volume and false positives. Network intrusion
 @h2 1.3 Problem Statement
 A small-office administrator may see several technical alerts for one activity. The same rule can also match routine traffic involving several devices. If an interpretation turns that pattern directly into an attack label, the administrator may intervene unnecessarily. The administrator needs to know what the sensor recorded, what remains uncertain, and which record or person to check first. Oriental Tech is the intended small-office context for this work. The evaluation uses controlled material and records any field observations separately.
 @h2 1.4 Aim
-Develop and evaluate a lightweight system that turns Suricata alerts into traceable cases and gives small-network administrators plain-language guidance supported by observed network evidence and reviewed cybersecurity references.
+This project aims to develop an AI-assisted explainable alert interpretation system that improves the understanding and usability of intrusion detection outputs for non-expert users in Oriental Tech's network environment.
 @h2 1.5 Objectives
 @list
 i. To investigate the difficulties of interpreting intrusion detection alerts and the post-detection processing methods relevant to small-network contexts.

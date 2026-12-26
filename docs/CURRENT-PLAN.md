@@ -40,7 +40,7 @@ Use the report toolchain and preserve table syntax, citations, university format
 
 **Problem.** A small-office administrator may see several technical alerts for one activity. The same rule can also match routine traffic involving many devices. An explanation that converts this pattern directly into an attack label can prompt unnecessary intervention. Administrators need a concise account of what the sensor recorded, what remains uncertain and which record or person to check next.
 
-**Aim.** Develop and evaluate a lightweight system that turns Suricata alerts into traceable cases and gives small-network administrators plain-language guidance supported by local observations and reviewed cybersecurity references.
+**Aim.** This project aims to develop an AI-assisted explainable alert interpretation system that improves the understanding and usability of intrusion detection outputs for non-expert users in Oriental Tech's network environment.
 
 1. To investigate the difficulties of interpreting intrusion detection alerts and the post-detection processing methods relevant to small-network contexts.
 2. To develop a web-based system that applies Alert-Context Processing (ACP), Retrieval-Augmented Generation (RAG) and LLM-assisted interpretation in order to present Suricata alerts as understandable explanations for users.
