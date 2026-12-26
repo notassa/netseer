@@ -4,7 +4,7 @@ Agents work from `docs/`. This folder is yours.
 
 ## Waiting on you
 1. **Independent reviewer.** Someone other than you or the AI must label the test episodes. Without this, the Chapter 5 results stay blank.
-2. **Reference answers for the 30 scoring cases.** Someone must write the correct answer for each case from its facts, before anyone reads the explanations. Don't open `Rating form.md` until then.
+2. **Reference answers for the 30 scoring cases.** Give the lecturer `Answer sheet.md` first. Give them `Rating form.md` only after the answer sheet is back, then `UAT and SUS form.md`. Don't open the rating form yourself until then.
 3. **Device types.** Open `RUSSEL merged` in NetSeer and confirm its devices.
 4. **Demos.** Cycles C1–C5 have not been signed off. Each session gets a row in `docs/RAD-PLAN.md`, "Feedback log".
 5. **For the demo:** show a saved explanation you have already read. In repeated runs, 2 of 8 local AI replies were slow (4–5 minutes) and got flagged.
@@ -15,6 +15,7 @@ Your data: dataset in `~/netseer-data/ait-webserver/`, report evidence in `~/net
 ## Files
 - `Expert worksheet.md` / `.docx`: give this to the expert.
 - `Facilitator guide.md`: your steps for the expert session.
+- `Answer sheet.md`: the lecturer writes the correct answer for each of the 30 cases. No AI text in it.
 - `Rating form.md`: the lecturer rates 30 cases, two explanations each. The A/B key is `~/netseer-data/evidence/scoring-cases/key.json`; don't share it.
 - `UAT and SUS form.md`: the lecturer's app test, after the rating form.
 - `Readiness and scope.md`: what was rehearsed and what is not ready.

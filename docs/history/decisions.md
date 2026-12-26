@@ -145,13 +145,13 @@ The owner started the plan with its recommended choices unchanged. Details and t
 - **CONCEPTS A6 edit and the K2 ticket approved.** Build after the K1 and G1 reruns.
 
 ### Report objectives (owner, 2026-12-26)
-- **A lecturer, an expert in cybersecurity, will do the user test.** Whether they also act as the independent reviewer is not decided.
+- **A lecturer, an expert in cybersecurity, will do the user test.** They also write the reference answers for the 30 scoring cases, before seeing any explanation. Whether they also label the test episodes is not decided.
 - **The aim keeps "improves"** and the participant-study wording stays. The owner declined the softer wording; the risk raised was that one expert's test does not show better understanding for non-expert users.
 - **The report targets small networks in general, not Oriental Tech.** The supervisor asked for this. Oriental Tech stays as the iFYP industry partner; the original plan to capture its network is dropped.
 - **The owner's problem statement is the official one** (§1.3), with grammar fixes and a source added for the third reason (Alhuzali, 2025).
 - **The owner's aim is the official one** and replaces the report's earlier wording (§1.4).
 - **The owner's three objectives are the official set** and replace the report's earlier wording. Objective iii names its dataset (CTU-SME-11) and baseline (the same LLM without retrieval, RAG-R0). The owner chose the short version: alert prioritisation, RAG output accuracy, robustness to injected errors, recommendation quality.
-- **30 cases are scored,** picked at random within each severity band before anyone sees their explanations.
+- **30 cases are scored,** picked at random within each severity band before anyone sees their explanations. Split: 10 High, 10 Medium, 10 Low (Baltes & Ralph, 2022). Report results per band and weight any overall figure.
 - **From the supervisor discussion:** a keyword score (0.00–1.00), fake data injection to test the scoring (mutation testing), RAG against no RAG, and recommendation evaluation. Another student of the supervisor uses the keyword and injection method.
 - **RAG output accuracy scoring** was requested by the supervisor. It uses faithfulness, correctness, completeness and citation precision. "Usefulness" was dropped because it needs participants.
 - **Device-risk divisor (2026-12-26):** the 10,000-term sum, as in Elastic's current Kibana code, not the infinite sum. The approved formula and the approved test value contradicted each other. The A5.6 value is now 36.44; Elastic's documentation prints 36.16 for the same scores. The report must state this difference.
