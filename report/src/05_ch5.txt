@@ -31,6 +31,7 @@ A fresh physical mirror session produced UDP and mDNS observations and a new cas
 Comparison | Result | Evidence to Record
 Exact, BM25 and combined |  | Returned count, relevant IDs, precision@k, recall@k and correct empty results
 RAG-R0 through RAG-R3 and legacy |  | Post-truncation facts and sufficiency errors by intent
+RAG-R0 and RAG-R3 output accuracy |  | Faithfulness, correctness, completeness, citation precision and response time
 Deterministic, local and opt-in cloud |  | Support and omissions, citation correctness and completeness, flags, fallbacks and first-action quality
 Participant study, if approved |  | Comprehension, time to correct action, unnecessary intervention and completion
 @endtable
