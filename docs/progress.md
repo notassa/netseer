@@ -4,6 +4,7 @@ Last updated: 2026-12-26
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-26] Show why two explanations reached 900 tokens and propose field limits; no app code changed
 - [2026-12-26] Add related network records from `eve.json` to offline case explanations (K2), and flag claims that cite another device's evidence
 - [2026-12-26] Repeat the G1 guidance check and the E1 development pilot on the merged capture: contract passed, the model added nothing to the displayed first check, no code changed
 - [2026-12-26] Repeat the K1 evidence retrieval check on the merged capture: passed on 3 cases, no code changed

@@ -18,8 +18,8 @@ Kept in step with `docs/README.md`, which has the details.
 4. K1: done 2026-12-26, evidence retrieval passed on the merged capture
 5. G1 and the E1 trial run: done 2026-12-26, checks passed, the AI added nothing to the first check
 6. K2: done 2026-12-26, AI explanations of offline cases now include related network records
-7. LLM: find out why 2 of 8 local AI replies ran too long, and propose a fix (`next` runs this one)
-8. Output scoring: keyword score, and the fake data (mutation) test
+7. LLM reply length: done 2026-12-26, cause shown, fix proposed, waiting for your OK
+8. Output scoring: keyword score, and the fake data (mutation) test (`next` runs this one)
 9. Scoring cases with and without RAG, and the lecturer's forms (30 cases)
 10. A2: rerun the case-link check on `RUSSEL merged`
 
@@ -29,8 +29,8 @@ Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Reviewed
 
+- [2026-12-26] next (LLM reply length) → cause shown, fix proposed and waiting for your OK: 2 of 4 baseline first replies hit the 900-token cap, 0 of 6 with field limits; advice quality is still weak → this commit
 - [2026-12-26] next (K2) → done: offline explanations include up to 5 related network records, wrong-device citations are flagged, 431 tests passed; the local model cited no record in the one measured run → this commit
 - [2026-12-26] next (G1, E1 trial run) → done: guidance checks passed on 3 merged-capture cases; pilot on 4 cases showed the same first check with or without the AI, no code changed → this commit
 - [2026-12-26] next (K1) → done: passed on 3 merged-capture cases, all 11 observations trace to their EVE lines, no code changed → e9aab49, corrected after the reanalysis
 - [2026-12-26] next (ACP held-out check) → done: High worse (12 of 14 malicious to 2 of 7), Medium and Low better, no rule changed → this commit
-- [2026-12-26] CTU reanalyze failed with "database is locked" → new bug: a page load during the device save failed the run; fixed for offline and live, 417 tests passed → this commit

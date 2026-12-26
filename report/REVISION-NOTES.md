@@ -394,6 +394,28 @@ One run on a copy of the database, case 5076, "Explain technically", `llama3.2:3
 
 The evidence is available to the model and the reader. This run does not show that the model uses it, or that explanations improve. The same reply advised an SSDP check for an Nmap case, repeating a general rule from the system prompt. The verifier now also flags a claim that names one device and cites evidence about another; this changed the verifier version, so earlier saved explanations stay in history and are regenerated when asked again. Files: `~/netseer-data/evidence/k2-app/`.
 
+### LLM reply length
+
+Date: 2026-12-26. Model `llama3.2:3b`, the frozen request in `b0-merged/model/request.json`. Files: `~/netseer-data/evidence/llm-length/`. No app code changed.
+
+**Cause.** Both 900-token replies stopped at `num_predict` (`done_reason: length`), which cut the JSON and forced a retry. The schema limits how many items a list may hold but not how long a text field may be. Run 3 wrote five actions with reasons of about 205 characters each, and about 1,065 of its 2,365 characters are evidence facts copied word for word. Run 4 wrote reasons of 779 and 525 characters. The word limit in the prompt did not prevent this.
+
+| Option | First replies | Tokens | Cut at 900 |
+|---|---|---|---|
+| Recorded baseline (no fixed seed) | 4 | 463, 443, 900, 900 | 2 |
+| Field limits | 3 | 438, 471, 467 | 0 |
+| Field limits and prompt change | 3 | 525, 454, 328 | 0 |
+
+All six new replies were valid and had no verifier flags.
+
+**Field limits:** summary 120 characters, other top-level texts 200, action 100, reason and claim 160; at most 3 actions and 3 claims; `refs` limited to the IDs in the evidence package. **Prompt change:** one short sentence per field, no copied facts, IDs only in `refs`, at most 3 different actions; the SSDP rule removed.
+
+**SSDP advice.** The SSDP rule is in the system prompt of every case (`netseer/ai/prompt_maker.py`). This case is not an SSDP case, yet all three replies with field limits alone repeated the rule as advice, one of them three times. None did after the rule was removed.
+
+**Limits of this result.** One case and three replies per option. A prompt-only option was not run, so its share of the effect is unknown. Shorter is not better advice: some reasons are cut mid-sentence, some only list evidence IDs despite the new rule, and "remove suspicious traffic" is not a usable step. The verifier flagged none of this.
+
+**Proposal, waiting for the owner:** apply the field limits to the schema sent to the model, add the short-sentence rule, and send the SSDP rule only for SSDP cases.
+
 ### Pre-expert walkthrough
 
 
