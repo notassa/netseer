@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-26)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 439 passed (2026-12-26, `docs/history/build-record.md`).
+- **Last recorded full test run:** 448 passed (2026-12-26, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -37,8 +37,8 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 5. **G1, then the E1 trial run.** Done 2026-12-26: contract passed on 3 cases; pilot repeated on 4 cases, and the model added nothing to the displayed first check. Results: `report/REVISION-NOTES.md`, "G1 and the E1 pilot repeated on the merged capture".
 6. **K2 operational retrieval in the app.** Done 2026-12-26: offline explanations list related flow, DNS and HTTP records as `E#` facts, pages stay responsive, K01, K03, A06 and G01 pass. Results: `report/REVISION-NOTES.md`, "K2 network records in the app".
 7. **LLM reply length.** Done 2026-12-26: cause shown, fix approved by the owner and applied. The running app needs a restart to use it. Advice quality is still weak. Results: `report/REVISION-NOTES.md`, "LLM reply length"; files in `~/netseer-data/evidence/llm-length/`.
-8. **Output scoring: keyword score and mutation test.** Done 2026-12-26: `netseer/eval/ai_eval.py`; 28 of 50 altered copies detected on 5 saved explanations. No person has checked those explanations as correct yet, so this is a trial run. Results: `report/REVISION-NOTES.md`, "Output scoring trial"; files in `~/netseer-data/evidence/output-scoring/`. **`next` now means item 9.**
-9. **Scoring cases and the lecturer's forms.** After items 2, 6 and 7, because they change cases or explanations. Done when: the cases are picked at random within each severity band before anyone sees their explanations, RAG-R0 and RAG-R3 explanations are saved for each, and `forme/` holds a blinded rating form (0–4) and a UAT/SUS form. Sample size: 30 cases (owner, 2026-12-26).
+8. **Output scoring: keyword score and mutation test.** Done 2026-12-26: `netseer/eval/ai_eval.py`; 28 of 50 altered copies detected on 5 saved explanations. No person has checked those explanations as correct yet, so this is a trial run. Results: `report/REVISION-NOTES.md`, "Output scoring trial"; files in `~/netseer-data/evidence/output-scoring/`.
+9. **Scoring cases and the lecturer's forms.** Done 2026-12-26: 30 cases of analysis 19 (10 High, 10 Medium, 10 Low), 60 of 60 explanations usable, forms in `forme/`. Reference answers do not exist yet; they must be written before anyone reads `forme/Rating form.md`. Results: `report/REVISION-NOTES.md`, "Scoring cases"; files in `~/netseer-data/evidence/scoring-cases/`. **`next` now means item 10.**
 10. **A2 on `RUSSEL merged`.** Done when: current code's groups, memberships, titles, factors and scores are compared with P1 (`ac55260`) on the merged input, rule runs and linked cases are counted, and the result is recorded. Input: `b0-merged/`.
 
 **Blocked:** E1 held-out scoring, until an independent reviewer completes the episode labels.

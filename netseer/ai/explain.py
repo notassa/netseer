@@ -91,10 +91,13 @@ def cached(conn: sqlite3.Connection, evidence: dict, intent: str, model: str) ->
 
 
 def generate(conn: sqlite3.Connection, subject_id: int, intent: str, backend: LLMBackend | None = None,
-             stop: threading.Event | None = None, data_dir: Path | None = None) -> int:
+             stop: threading.Event | None = None, data_dir: Path | None = None,
+             evidence: dict | None = None) -> int:
     """Explain, verify and store (or reuse) one interpretation; returns its id. Raises LLMError when the model fails
-    and Stopped once `stop` is set (also while waiting for the model)."""
-    evidence = evidence_for(conn, subject_id, intent, data_dir=data_dir, read=True)
+    and Stopped once `stop` is set (also while waiting for the model). Pass `evidence` to use a pre-built package
+    instead of building one with evidence_for()."""
+    if evidence is None:
+        evidence = evidence_for(conn, subject_id, intent, data_dir=data_dir, read=True)
     if evidence["scope"] == "analysis" and evidence["n_cases"] == 0:
         raise ValueError("This analysis has no cases to summarise.")
     backend = backend or backend_for(conn)

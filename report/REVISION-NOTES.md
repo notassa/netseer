@@ -444,6 +444,20 @@ Date: 2026-12-26. Script: `netseer/eval/ai_eval.py`, run on a copy of the six sa
 **Limits of this result.** Nobody has checked these six explanations as correct, which the plan requires, so this is a trial of the script and not a report result. Four overclaim sentences per explanation give that type 20 of the 50 copies, so report the rates per type. The injected errors were written with the verifier's rules known. The explanations were saved before the reply-length change.
 
 
+### Scoring cases
+
+Date: 2026-12-26. Script: `netseer/eval/scoring_cases.py`, run on a database copy. Files: `~/netseer-data/evidence/scoring-cases/`. Nothing is scored yet.
+
+**Sample.** Analysis 19 (CTU-SME-11, 2023-02-22, model A5-2.0): 10 of 49 High, 10 of 647 Medium and 10 of 495 Low cases, random with seed 20261226, saved before any explanation existed. There were no Critical cases. Equal numbers per band over-represent High, so report results per band. The even split was the agent's choice and awaits the owner's confirmation.
+
+**Runs.** `llama3.2:3b`, question "What should I do now?", one reply per case and variant, alternating which variant ran first. All 60 were usable with no schema retry. The verifier flagged 1 RAG-R0 and 0 RAG-R3 explanations. Median time 49.7 s without retrieval (RAG-R0) and 69.1 s with it (RAG-R3); ranges 38.7–75.3 s and 46.3–141.2 s.
+
+**Limits.**
+- No reference answers exist yet. They must be written before anyone reads the explanations.
+- In 3 of 30 cases the RAG-R3 text mentions "the knowledge base", which may reveal the version. The text is unaltered. Report ratings with and without these cases. While checking this, the agent saw short fragments of those three explanations.
+- RAG-R3 is explanation A in 19 of 30 cases, by chance.
+- The facts shown to the rater come from the RAG-R3 evidence, so they include network records that RAG-R0 did not receive.
+
 ### Pre-expert walkthrough
 
 

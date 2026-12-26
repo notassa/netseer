@@ -20,8 +20,8 @@ Kept in step with `docs/README.md`, which has the details.
 6. K2: done 2026-12-26, AI explanations of offline cases now include related network records
 7. LLM reply length: done 2026-12-26, fix applied after your OK
 8. Output scoring: done 2026-12-26, 28 of 50 injected errors detected
-9. Scoring cases with and without RAG, and the lecturer's forms (30 cases) (`next` runs this one)
-10. A2: rerun the case-link check on `RUSSEL merged`
+9. Scoring cases and the lecturer's forms: done 2026-12-26, 30 cases, 60 explanations
+10. A2: rerun the case-link check on `RUSSEL merged` (`next` runs this one)
 
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
@@ -29,8 +29,8 @@ Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Reviewed
 
+- [2026-12-26] next (scoring cases) → done: 30 random cases, an explanation with and without RAG for each, blinded rating form and UAT/SUS form, 448 tests passed; reference answers still to be written → this commit
 - [2026-12-26] next (output scoring) → done: script gives each saved explanation a keyword score and injects 7 error types, 439 tests passed; 28 of 50 altered copies detected, wrong citations of real evidence and reversed meaning never detected → this commit
 - [2026-12-26] next (LLM reply length) → cause shown, fix approved and applied, 434 tests passed: 2 of 4 baseline first replies hit the 900-token cap, 0 of 6 with field limits; advice quality is still weak → this commit
 - [2026-12-26] next (K2) → done: offline explanations include up to 5 related network records, wrong-device citations are flagged, 431 tests passed; the local model cited no record in the one measured run → this commit
 - [2026-12-26] next (G1, E1 trial run) → done: guidance checks passed on 3 merged-capture cases; pilot on 4 cases showed the same first check with or without the AI, no code changed → this commit
-- [2026-12-26] next (K1) → done: passed on 3 merged-capture cases, all 11 observations trace to their EVE lines, no code changed → e9aab49, corrected after the reanalysis

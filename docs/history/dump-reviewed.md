@@ -2,6 +2,7 @@
 
 Newest first. The five newest stay in `dump.md`; move the oldest one here when a new one is added.
 
+- [2026-12-26] next (K1) → done: passed on 3 merged-capture cases, all 11 observations trace to their EVE lines, no code changed → e9aab49, corrected after the reanalysis
 - [2026-12-26] next (ACP held-out check) → done: High worse (12 of 14 malicious to 2 of 7), Medium and Low better, no rule changed → this commit
 - [2026-12-26] CTU reanalyze failed with "database is locked" → new bug: a page load during the device save failed the run; fixed for offline and live, 417 tests passed → this commit
 - [2026-12-26] next (ACP build) → done: sourced rules and the "How this works" popup built, 414 tests passed, before and after recorded → this commit

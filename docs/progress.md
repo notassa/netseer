@@ -4,6 +4,7 @@ Last updated: 2026-12-26
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-26] Draw 30 scoring cases, save an explanation with and without RAG for each, and add the lecturer's rating form and UAT/SUS form
 - [2026-12-26] Add the evaluation-only keyword score and mutation test (`netseer/eval/ai_eval.py`) and record a trial run; no app code changed
 - [2026-12-26] Limit the length of local case explanations and send the SSDP rule only for SSDP cases
 - [2026-12-26] Show why two explanations reached 900 tokens and propose field limits; no app code changed
