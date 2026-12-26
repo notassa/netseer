@@ -1,9 +1,10 @@
 # NetSeer — progress
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-26] Diagnose ACP faults on the CTU replay and queue the fix and a held-out check as "Up next" items 1 and 2; no app code changed
 - [2026-12-25] Prepare the merged, de-duplicated CTU-SME-11 capture for upload (2,568,694 packets, 1.52 GB, outside git)
 - [2026-12-25] Make CTU-SME-11 the primary replay in the plan and report text; four device captures and labels stored outside the repo, not yet run through ACP
 - [2026-12-25] ACP scan case study: scan traced to 2 cases; checksum noise causes 9 of 10 High cases; fix proposed, not applied

@@ -28,15 +28,23 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 **Known weakness:** 2 of 8 repeated local model replies hit the 900-token limit and cited evidence that does not exist. The verifier flagged both.
 
 ## Up next
-`- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Items 1–3 repeat checks recorded in `report/REVISION-NOTES.md` (same section names); their scripts and first-rotation outputs are in `~/netseer-data/evidence/report-first/`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
+`- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Items 3–5 repeat checks recorded in `report/REVISION-NOTES.md` (same section names); their scripts and first-rotation outputs are in `~/netseer-data/evidence/report-first/`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-1. **A2 on `RUSSEL merged`.** Done when: current code's groups, memberships, titles, factors and scores are compared with P1 (`ac55260`) on the merged input, rule runs and linked cases are counted, and the result is recorded. Input: `b0-merged/`.
-2. **K1 on the merged capture.** Done when: exact, BM25 and combined exports exist for a case, the mandatory facts match across methods, and each observation traces to its EVE line.
-3. **G1, then the E1 trial run.** Done when: the G1 reply contract and fallback checks pass on the new K1 export, and the development pilot is repeated with the local model. Not held-out scoring.
-4. **K2 operational retrieval in the app** (CURRENT-PLAN §9). Needs the owner's approval of the CONCEPTS A6 edit first. Done when: an offline case's explanation can cite related flow, DNS or HTTP records, the page stays responsive, and fixtures K01, K03, A06 and G01 pass.
-5. **LLM reply length.** Done when: the cause of the two 900-token replies is shown from `b0-merged/model/` or new runs, and a fix is proposed. Don't apply it without the owner's OK.
+1. **ACP accuracy: build the fix.** Read `~/netseer-data/evidence/acp-accuracy/README.txt` first: faults, sources, baseline and commands. The worker brief is ready beside it (`worker-brief.txt`). Needs the owner's approval of the CONCEPTS A4/A5 edit first (see "Owner decision"). Work on a database copy. Done when:
+   - the brief's tests and the full suite pass, and the A5.6 worked example is unchanged;
+   - `label_check.py` before and after is recorded for analysis 19, and band and case counts before and after for analysis 18;
+   - on analysis 19 the Google connectivity cases are no longer High or Critical, the Redline infection is still Critical and ranked first, and every malicious-majority case that leaves High or Critical is listed with the reason;
+   - the code is committed. Don't open the held-out day in this item.
+2. **ACP accuracy: held-out check.** Only after item 1 is committed. Merge the 2023-02-20 captures (recipe in the same README), replay them on a database copy with the code before and after item 1, and run `label_check.py` on both. Done when: both results are recorded in `report/REVISION-NOTES.md` whatever they show, and no rule was changed because of them.
+3. **A2 on `RUSSEL merged`.** Done when: current code's groups, memberships, titles, factors and scores are compared with P1 (`ac55260`) on the merged input, rule runs and linked cases are counted, and the result is recorded. Input: `b0-merged/`.
+4. **K1 on the merged capture.** Done when: exact, BM25 and combined exports exist for a case, the mandatory facts match across methods, and each observation traces to its EVE line.
+5. **G1, then the E1 trial run.** Done when: the G1 reply contract and fallback checks pass on the new K1 export, and the development pilot is repeated with the local model. Not held-out scoring.
+6. **K2 operational retrieval in the app** (CURRENT-PLAN §9). Needs the owner's approval of the CONCEPTS A6 edit first. Done when: an offline case's explanation can cite related flow, DNS or HTTP records, the page stays responsive, and fixtures K01, K03, A06 and G01 pass.
+7. **LLM reply length.** Done when: the cause of the two 900-token replies is shown from `b0-merged/model/` or new runs, and a fix is proposed. Don't apply it without the owner's OK.
 
-**Owner decision:** leave "invalid checksum" alerts out of ACP? They cause 9 of the 10 High cases (`report/REVISION-NOTES.md`, "ACP scan case study"). It changes the baseline, so decide before item 1.
+**Owner decision, before item 1:** approve these ACP rules (model A5-1.3)? HUNTING, INFO and Suricata engine alerts are capped at informational for L1 and I3. New link rules R5 (malware alerts on one internal host, L3 = 6) and R6 (same alert repeated between the same addresses, L3 = 2). The side that opened the connection counts as the source. Numbered blocklist rules count as one rule. A DNS resolver gets no risk from an infected client's lookups.
+
+**Owner decision, before item 3:** leave "invalid checksum" alerts out of ACP? They cause 9 of the 10 High cases (`report/REVISION-NOTES.md`, "ACP scan case study"). It changes the baseline.
 
 **Blocked:** E1 held-out scoring, until an independent reviewer completes the episode labels.
 
@@ -76,6 +84,6 @@ Find a section with `grep -n '^##' <file>`, then read that line range.
 - `history/`: `build-record.md` (test evidence per step), `decisions.md`, `dump-reviewed.md`, `risk-scoring-redesign.md`, and the owner's two updates (`update-1-supervisor-scope.md`: supervisor-approved scope in §1, mostly built; `update-2-rag-revamp-brief.md`: RAG revamp, partly accepted). CURRENT-PLAN §9 holds the accepted parts.
 
 ## Data outside the repo
-Primary replay, CTU-SME-11: `~/netseer-data/ctu-sme-11/` (one folder per device: pcap, `conn.log.labeled`, `labels.config`; hashes in `SHA256SUMS`). The source pcaps record almost every packet twice; use the de-duplicated merge `forme/CTU-SME-11_2023-02-22_merged.pcap` (not in git). Not yet run through ACP.
+Primary replay, CTU-SME-11: `~/netseer-data/ctu-sme-11/` (one folder per device: pcap, `conn.log.labeled`, `labels.config`; hashes in `SHA256SUMS`). The source pcaps record almost every packet twice; use the de-duplicated merge `forme/CTU-SME-11_2023-02-22_merged.pcap` (not in git), replayed as analysis 19. Held-out day: `~/netseer-data/ctu-sme-11-heldout-2023-02-20/`; do not open it before "Up next" item 2.
 
 AIT V2.1 `russellmitchell` webserver data (completed baseline): `~/netseer-data/ait-webserver/`. In `logs/suricata/`, `log.pcap` is the merge of `log.pcap.1642684648` and `log.pcap.1643023053`. Pinned evidence: `~/netseer-data/evidence/` (`b0-merged/` is the current baseline). Attack labels: `~/netseer-data/ait-labels/` (read its `README.txt` first). Never commit captures or logs.
