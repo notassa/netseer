@@ -4,6 +4,7 @@ Last updated: 2026-12-26
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-26] Check the sourced ACP rules on the held-out CTU day: High worse, Medium and Low better, no rule changed
 - [2026-12-26] Fix "database is locked" failures when a page loads while an analysis saves its devices (offline and live)
 - [2026-12-26] Add an index on `case_groups(group_id)` so case rebuilds are fast
 - [2026-12-26] Build the sourced ACP rules (model A5-2.0): 5-hour cases by address pair, Elastic device risk, per-minute port scan, checksum alerts left out, and the "How this works" popup

@@ -2,6 +2,7 @@
 
 Newest first. The five newest stay in `dump.md`; move the oldest one here when a new one is added.
 
+- [2026-12-24] Proceed with next stage → approved the development guidance pilot and live-path checks, held-out scoring awaits independent review → this commit
 - [2026-12-24] Proceed with the report-first plan → approved, resumed at B0 and prepared the blinded reviewer handoff, with episode adjudication and later tickets pending → this commit
 - [2026-12-24] Require both a captured MAC and IP for the NetSeer device name → conflicts with CONCEPTS A3, skipped by owner → no implementation
 - [2026-12-24] Give Overall Summary its own group and plain-language next steps for the whole analysis → owner approved analysis-level storage and triage wording, including migration of the RUSSEL summary from case 2707 → this commit

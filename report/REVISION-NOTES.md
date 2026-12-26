@@ -9,9 +9,32 @@ Report source is `report/src/`. The implementation baseline is `c2f248b`; the pl
 
 The baseline used Python 3.12.3, SQLite 3.45.1 with FTS5 and Suricata 8.0.7. The measured 358-test baseline applies to the working tree, including the existing AI template capitalisation change. Network health and I1 scoring were part of Revision 2 and are no longer in the model; the Revision 2 change log is in git history. The current worked example uses `P(d)` of 0.216 and 0.494. Windows Word finalisation and missing screenshots remain open. Report results from separate runs retain their run context. RF-1 defines prospective methods. The AIT capture list, time alignment, scoring limits and independent labels still need to be frozen before tuning.
 
+### ACP sourced rules, held-out day (2026-12-26)
+
+CTU-SME-11, 2023-02-20, same four devices, not opened before this check. Model A5-1.2 (code `74a2681`) against A5-2.0 (code `419abd1`), same columns and counting rule as the design-day table below. No rule was changed because of this result. Files: `~/netseer-data/evidence/acp-accuracy/item3-heldout/`.
+
+| | Before | After, stored | After, replay |
+|---|---:|---:|---:|
+| Alerts | 4,866 | 4,866 | 4,891 |
+| Groups / cases | 2,076 / 776 | 1,659 / 1,006 | 1,656 / 998 |
+| One-alert cases | 621 | 587 | 580 |
+| Critical / High / Medium / Low / Note | 0 / 14 / 311 / 439 / 12 | 0 / 7 / 632 / 367 / 0 | 0 / 7 / 626 / 365 / 0 |
+| High that are malicious | 12 of 14 | 2 of 7 | 2 of 7 |
+| Medium that are malicious | 188 of 311 | 609 of 632 | 606 of 626 |
+| Malicious cases in Low | 399 | 27 | 27 |
+| Benign cases in Medium or High | 111 | 16 | 16 |
+
+**High got worse.** Of the 12 malicious High cases, 2 stayed High and 10 moved wholly to Medium: block-list, SSH scan and MSSQL scan alerts, split by address pair. The 5 benign High cases are all "ET INFO Dropbox.com Offsite File Backup in Use", 6 alerts that the rule set gives priority 1 (`policy-violation`). The design day went the other way (15 of 56 to 22 of 49), so the gain in High did not carry over.
+
+**Medium and Low got better.** Malicious cases in Low fell from 399 to 27, and benign cases in Medium or High from 111 to 16. This matches the direction on the design day.
+
+**Medium is not ranked.** All 632 Medium cases in "After, stored" have the same score, 47.00. The top 20 is 7 High cases plus 13 picked from that tie, so a top-20 count is not reported.
+
+**Limits.** One day, the same four devices as the design day, so this is not an independent network. High holds 14 and 7 cases, too few for a rate. The labels mark most inbound scanning as malicious, so "malicious" does not mean a compromise; no case on this day touches traffic labelled as C2 or malware. The two replays differ by 25 alerts net: 10 old port-scan alerts are gone, the rest are Suricata alerts, mostly "ET SCAN Potential SSH Scan". The cause was not investigated; the stored column is free of it.
+
 ### ACP sourced rules, before and after (2026-12-26)
 
-Model A5-1.2 against A5-2.0 (CONCEPTS A3–A5), on database copies. Files: `~/netseer-data/evidence/acp-accuracy/item2-after/`. This is the day the rules were designed on, so it is not an accuracy result; the held-out day has not been opened. A case counts as malicious when most of its alerts carry a malicious label.
+Model A5-1.2 against A5-2.0 (CONCEPTS A3–A5), on database copies. Files: `~/netseer-data/evidence/acp-accuracy/item2-after/`. This is the day the rules were designed on, so it is not an accuracy result; the held-out day is in the section above. A case counts as malicious when most of its alerts carry a malicious label.
 
 **Analysis 19 (CTU-SME-11, 2023-02-22).** "After, stored" rebuilds cases from the same stored alerts. "After, replay" processes the capture again with the new code, so it includes the new port-scan rule.
 
