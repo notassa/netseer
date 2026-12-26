@@ -30,10 +30,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Items 4–6 repeat checks recorded in `report/REVISION-NOTES.md` (same section names); their scripts and first-rotation outputs are in `~/netseer-data/evidence/report-first/`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-1. **ACP rules: find sources and propose the revamp.** Research and documentation only, no code. Read `~/netseer-data/evidence/acp-accuracy/plan-sourced-rules.md` (steps 1–3) and `README.txt` beside it (faults, baseline, sources so far). Every rule **and its number** needs an opened source: a 2021–2026 paper, or current vendor or standards documentation. An idea with our own number counts as unsourced and is removed. Done when:
-   - every rule and number in `constants.py`, `contextor.py`, `scorer.py` and the port-scan check is listed as sourced or unsourced, with link, version or year and exact quote;
-   - one published scoring model is recommended (first candidate: Splunk risk-based alerting; the current model may be replaced);
-   - the full CONCEPTS A4/A5 edit is shown to the owner, old rule beside new rule with its source. Stop there for approval.
+1. **ACP rules: sources and proposal.** Done 2026-12-26, **waiting for the owner's approval**. Audit, sources and the old/new CONCEPTS A4/A5 table: `~/netseer-data/evidence/acp-accuracy/proposal-sourced-rules.md`. Nothing is applied. On approval, record the decision, apply the CONCEPTS edit, then item 2 is unblocked.
 2. **ACP rules: build them, with the "How this works" popup.** Needs the owner's approval of item 1's CONCEPTS edit. Plan step 4. Work on a database copy. Done when:
    - rule names, explanations and sources live in one Python file, and a test fails if a rule or number has no source;
    - a button on the case page (that page only) opens a dialog with the rules that fired, how they work, this case's values, and a link and quote per source. It works by keyboard, on a phone and offline, and is checked in a browser;
@@ -46,7 +43,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 7. **K2 operational retrieval in the app** (CURRENT-PLAN §9). Needs the owner's approval of the CONCEPTS A6 edit first. Done when: an offline case's explanation can cite related flow, DNS or HTTP records, the page stays responsive, and fixtures K01, K03, A06 and G01 pass.
 8. **LLM reply length.** Done when: the cause of the two 900-token replies is shown from `b0-merged/model/` or new runs, and a fix is proposed. Don't apply it without the owner's OK.
 
-**Owner decision, after item 1:** approve the sourced ACP rules (CONCEPTS A4/A5 edit).
+**Owner decision, now (unblocks item 2):** approve the sourced ACP rules (CONCEPTS A4/A5 edit).
 
 **Owner decision, before item 4:** leave "invalid checksum" alerts out of ACP? They cause 9 of the 10 High cases (`report/REVISION-NOTES.md`, "ACP scan case study"). It changes the baseline.
 
