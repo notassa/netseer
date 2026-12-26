@@ -13,6 +13,7 @@ from netseer.src.engine import ingest, live
 from netseer.src.engine.evidence import NetEvidence
 from netseer.tests.test_auth import admin_client, csrf  # noqa: F401 - fixture
 from netseer.tests.test_contextor import conn  # noqa: F401 - fixture
+from netseer.tests.test_logger import commit_during_first_vendor_lookup
 
 
 def nic(sys_net, name, carrier="1", rx=0, physical=True):
@@ -468,3 +469,15 @@ def test_stop_route_schedules_enrichment(admin_client, monkeypatch):  # noqa: F8
     assert admin_client.post(f"/network/live/{sid}/stop",
                              data={"csrf_token": csrf(admin_client, "/network")}).status_code == 303
     assert scheduled == [(admin_client.app.state.db_path, sid)]
+
+
+def test_a_page_commit_during_a_tick_does_not_lock_it(conn, tmp_path, monkeypatch):  # noqa: F811
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (8, 'Live', 'live', 'running', 'x')")
+    eve = ingest.eve_dir(tmp_path, 8) / "eve.json"
+    eve.parent.mkdir(parents=True)
+    eve.write_text(_flow_line())            # no alerts: the device read is the transaction's first statement
+    path = conn.execute("PRAGMA database_list").fetchone()["file"]
+    page = commit_during_first_vendor_lookup(monkeypatch, path)
+    assert live.tick(conn, tmp_path, 8) == 1
+    page.join(5)
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'page'").fetchone()[0] == 1

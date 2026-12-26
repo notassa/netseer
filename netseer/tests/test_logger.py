@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 
 import pytest
@@ -537,3 +538,32 @@ def test_own_identity_parses_ip_json(monkeypatch):
 
     monkeypatch.setattr(logger.subprocess, "run", lambda *args, **kwargs: Result())
     assert logger.own_identity() == (frozenset({"192.168.100.24"}), frozenset({"aa:bb:cc:dd:ee:ff"}))
+
+
+def commit_during_first_vendor_lookup(monkeypatch, path):
+    """Make another connection commit, like a page request, between finish()'s first read and its first write."""
+    def page() -> None:
+        other = db.connect(path)
+        db.audit(other, None, "page")
+        other.close()
+    thread = threading.Thread(target=page)
+
+    def lookup(mac, oui_csv):
+        if thread.ident is None:
+            thread.start()
+            thread.join(0.5)        # with the write lock held the page waits, so don't wait for it here
+        return vendor_for(mac, oui_csv)
+    monkeypatch.setattr(logger, "vendor_for", lookup)
+    return thread
+
+
+def test_a_page_commit_during_finish_does_not_lock_the_analysis(tmp_path, monkeypatch):
+    path = tmp_path / "l.db"
+    db.init_db(path)
+    conn = db.connect(path)
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 't', 'offline', 'processing', 'x')")
+    page = commit_during_first_vendor_lookup(monkeypatch, path)
+    logger.process_eve_file(conn, 1, FIXTURE, setting_defaults()["lan_cidrs"], OUI, CLASSIFICATION)
+    page.join(5)
+    assert conn.execute("SELECT COUNT(*) FROM devices").fetchone()[0] == 4
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'page'").fetchone()[0] == 1

@@ -256,7 +256,7 @@ def tick(conn, data_dir: Path, analysis_id: int) -> int:
     log = EveLogger(analysis_id, parse_networks(analysis_lan(conn, analysis_id)), str(app_config("oui_csv")),
                     load_classtypes(classification_file()), own_ips=own_ips(conn, row["lan_if"]),
                     own_host=own_identity(), own_scan=_own_scan(data_dir, analysis_id), own_tx=False)
-    conn.execute("BEGIN")
+    conn.execute("BEGIN IMMEDIATE")       # finish() reads before it writes, see EveLogger.finish
     try:
         for line in lines:
             log.feed(conn, line)

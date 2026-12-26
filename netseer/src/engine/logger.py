@@ -584,7 +584,7 @@ class EveLogger:
         self._scan_alerts()
         self._flush_alerts(conn)
         if self.own_tx:
-            conn.execute("BEGIN")
+            conn.execute("BEGIN IMMEDIATE")   # reads before it writes: a plain BEGIN fails at once if a page commits in between
         try:
             self._write_rows(conn)
             if self.own_tx:
