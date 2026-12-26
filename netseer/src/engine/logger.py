@@ -250,6 +250,17 @@ def is_own_traffic(event: dict[str, Any], own_ips: frozenset[str]) -> bool:
         and (src in own_ips or dest in own_ips)
 
 
+def merge_services(*lists: Iterable[dict]) -> list[dict]:
+    """Merge service entries into unique {port, proto, app} dicts: the proto is lowercased, entries are unique
+    by (port, proto, app), a bare (app None) entry is dropped when the same port+proto also has a named app,
+    and the result is sorted by (port, proto, app or "")."""
+    entries = {(int(s["port"]), str(s.get("proto") or "").lower(), s.get("app")) for lst in lists for s in lst}
+    named = {(port, proto) for port, proto, app in entries if app is not None}
+    services = [(port, proto, app) for port, proto, app in entries if app is not None or (port, proto) not in named]
+    services.sort(key=lambda s: (s[0], s[1], s[2] or ""))
+    return [{"port": p, "proto": pr, "app": a} for p, pr, a in services]
+
+
 @dataclass
 class EveLogger:
     """Streams eve.json events for one analysis and writes the normalised, enriched rows.
@@ -628,7 +639,7 @@ class EveLogger:
                 (self.analysis_id, ip, kind, name, flows, packets, nbytes),
             )
         for ip, ext in self._externals.items():
-            hostname = ext.names.most_common(1)[0][0] if ext.names else self._dns_names.get(ip)
+            hostname = ext.names.most_common(1)[0][0] if ext.names else None
             existing = conn.execute(
                 "SELECT direction, ports_json, peers_json FROM external_hosts WHERE analysis_id = ? AND ip = ?",
                 (self.analysis_id, ip),
@@ -653,6 +664,20 @@ class EveLogger:
                 (self.analysis_id, ip, hostname, direction_, ext.first_seen, ext.last_seen, ext.n_flows, ext.n_alerts,
                  ext.bytes, json.dumps(sorted(ports)), json.dumps(sorted(peers, key=ipaddress.ip_address))),
             )
+        # A name may arrive after its device was stored: name the stored devices from the names known so far.
+        for ip, mac, hostname in conn.execute(
+                "SELECT ip, mac, hostname FROM devices WHERE analysis_id = ?", (self.analysis_id,)).fetchall():
+            name = self._hostname_for(ip, mac)
+            if name is not None and name != hostname:
+                conn.execute("UPDATE devices SET hostname = ? WHERE analysis_id = ? AND ip = ?",
+                             (name, self.analysis_id, ip))
+        # Fill still-unnamed externals from the DNS answers seen so far (never over a stored HTTP/TLS name).
+        for (ip,) in conn.execute(
+                "SELECT ip FROM external_hosts WHERE analysis_id = ? AND hostname IS NULL", (self.analysis_id,)).fetchall():
+            name = self._dns_names.get(ip)
+            if name is not None:
+                conn.execute("UPDATE external_hosts SET hostname = ? WHERE analysis_id = ? AND ip = ?",
+                             (name, self.analysis_id, ip))
         self.evidence.write_links(conn, self.analysis_id)
         # Global IP → name memory: learn this analysis's names, then fill the names it lacks from earlier analyses.
         for table in ("devices", "external_hosts"):
@@ -670,9 +695,9 @@ class EveLogger:
         existing = conn.execute(
             "SELECT services_json, profile_json FROM devices WHERE analysis_id = ? AND ip = ?", (self.analysis_id, ip)
         ).fetchone()
-        services = {(s["port"], s["proto"], s["app"]) for s in json.loads(existing[0] or "[]")} if existing else set()
-        services |= host.services
-        services_json = json.dumps([{"port": p, "proto": pr, "app": a} for p, pr, a in sorted(services, key=lambda s: (s[0], s[1]))])
+        stored = json.loads(existing[0] or "[]") if existing else []
+        services_json = json.dumps(merge_services(
+            stored, [{"port": p, "proto": pr, "app": a} for p, pr, a in host.services]))
         profile: dict[str, set[str]] = {k: set(v) for k, v in json.loads(existing[1] or "{}").items()} if existing else {}
         for key, values in host.profile.items():
             profile.setdefault(key, set()).update(values)

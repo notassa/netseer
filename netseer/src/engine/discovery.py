@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from netseer.src.engine.ingest import eve_dir
-from netseer.src.engine.logger import own_identity
+from netseer.src.engine.logger import merge_services, own_identity
 from netseer.src.engine.oui import vendor_for
 
 SCAN_SLACK_S = 30
@@ -121,7 +121,7 @@ def import_scan(conn: sqlite3.Connection, analysis_id: int, out: Path, oui_csv: 
             continue
         mac = nmap.get(ip, {}).get("mac") or arp.get(ip)
         ports = nmap.get(ip, {}).get("ports", [])
-        new_services = {(p, "TCP", None) for p in ports}
+        scan_services = [{"port": p, "proto": "tcp", "app": None} for p in ports]
         existing = conn.execute("SELECT mac, vendor, services_json FROM devices WHERE analysis_id = ? AND ip = ?",
                                 (analysis_id, ip)).fetchone()
         if existing is None:
@@ -129,12 +129,9 @@ def import_scan(conn: sqlite3.Connection, analysis_id: int, out: Path, oui_csv: 
                 "INSERT INTO devices(analysis_id, ip, mac, vendor, services_json, first_seen, last_seen) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (analysis_id, ip, mac, vendor_for(mac, oui_csv),
-                 json.dumps([{"port": p, "proto": "TCP", "app": None} for p in ports]), seen, seen))
+                 json.dumps(merge_services(scan_services)), seen, seen))
         else:
-            services = {(s["port"], s["proto"], s["app"]) for s in json.loads(existing["services_json"] or "[]")}
-            services |= new_services
-            merged = json.dumps([{"port": p, "proto": pr, "app": a}
-                                 for p, pr, a in sorted(services, key=lambda s: (s[0], s[1], s[2] or ""))])
+            merged = json.dumps(merge_services(json.loads(existing["services_json"] or "[]"), scan_services))
             conn.execute("UPDATE devices SET mac = COALESCE(mac, ?), vendor = COALESCE(vendor, ?), "
                          "services_json = ? WHERE analysis_id = ? AND ip = ?",
                          (mac, vendor_for(mac, oui_csv), merged, analysis_id, ip))

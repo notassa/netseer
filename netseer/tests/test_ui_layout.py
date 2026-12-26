@@ -49,6 +49,11 @@ def test_live_refresh_shown_only_for_running_live(analysed):
     assert 'id="live-refresh"' in topbar
     assert 'data-interval="30"' in topbar
 
+    conn.execute("UPDATE analyses SET status='waiting_interfaces', started_at='2026-01-01' WHERE id=1")
+    assert 'id="live-refresh"' in client.get("/alerts").text          # link dropped while capturing
+    conn.execute("UPDATE analyses SET started_at=NULL WHERE id=1")
+    assert 'id="live-refresh"' not in client.get("/alerts").text      # not started yet
+
     conn.execute("UPDATE analyses SET status='stopped' WHERE id=1")
     page = client.get("/alerts").text
     assert 'id="live-refresh"' not in page

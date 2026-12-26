@@ -31,7 +31,7 @@ Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Reviewed
 
-- [2026-12-26] audit live monitoring mode for bugs → new: 8 bugs found; 1–5 fixed after the owner's go-ahead, 453 tests passed; 6–8 (names split across updates, alerts without a case after a failed scoring, pages not refreshing after a link drop) await a go-ahead → this commit
+- [2026-12-26] audit live monitoring mode for bugs → new: 8 bugs and 2 smaller ones found, all fixed after the owner's go-ahead, 459 tests passed; not yet tried on a real capture → 004c2a4 and this commit
 - [2026-12-26] next (A2) → done: the link change altered no case (795 on both sides, 33 rule runs in 19 linked cases); today's rules turn the same alerts into 51 cases, no code changed, 448 tests passed → this commit
 - [2026-12-26] next (scoring cases) → done: 30 random cases, an explanation with and without RAG for each, blinded rating form and UAT/SUS form, 448 tests passed; reference answers still to be written → this commit
 - [2026-12-26] next (output scoring) → done: script gives each saved explanation a keyword score and injects 7 error types, 439 tests passed; 28 of 50 altered copies detected, wrong citations of real evidence and reversed meaning never detected → this commit

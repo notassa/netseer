@@ -69,9 +69,9 @@ def test_import_scan_writes_merges_and_is_idempotent(conn, tmp_path, monkeypatch
     devices = {r["ip"]: r for r in conn.execute("SELECT * FROM devices WHERE analysis_id = 1")}
     assert set(devices) == {"10.0.0.5", "10.0.0.7", "10.0.0.8"}
     assert devices["10.0.0.5"]["mac"] == "3c:22:fb:11:22:33"
-    assert json.loads(devices["10.0.0.5"]["services_json"]) == [{"port": 22, "proto": "TCP", "app": None}]
+    assert json.loads(devices["10.0.0.5"]["services_json"]) == [{"port": 22, "proto": "tcp", "app": None}]
     assert devices["10.0.0.7"]["mac"] == "aa:bb:cc:dd:ee:ff"          # existing MAC kept
-    assert json.loads(devices["10.0.0.7"]["services_json"]) == [{"port": 22, "proto": "TCP", "app": None}]
+    assert json.loads(devices["10.0.0.7"]["services_json"]) == [{"port": 22, "proto": "tcp", "app": None}]
     assert devices["10.0.0.8"]["mac"] is None and json.loads(devices["10.0.0.8"]["services_json"]) == []
     assert discovery.import_scan(conn, 1, out, oui_csv) == 0          # scan.imported exists: idempotent
 

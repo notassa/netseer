@@ -289,6 +289,120 @@ def test_tick_rolls_back_alerts_and_offset_on_failure(conn, tmp_path, monkeypatc
     assert conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = 7").fetchone()[0] == 2
 
 
+def test_names_survive_ticks_between_dhcp_dns_and_flows(conn, tmp_path):  # noqa: F811
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (11, 'Live', 'live', 'running', 'x')")
+    eve = ingest.eve_dir(tmp_path, 11) / "eve.json"
+    eve.parent.mkdir(parents=True)
+    dhcp = json.dumps({"timestamp": "2026-10-22T10:00:01.0+0000", "event_type": "dhcp",
+                       "src_ip": "0.0.0.0", "dest_ip": "255.255.255.255", "proto": "UDP",
+                       "dhcp": {"client_mac": "aa:bb:cc:dd:ee:01", "hostname": "dhcp-host",
+                                "assigned_ip": "10.0.0.50"}})
+    dns = json.dumps({"timestamp": "2026-10-22T10:00:02.0+0000", "event_type": "dns",
+                      "src_ip": "10.0.0.5", "dest_ip": "8.8.8.8", "proto": "UDP", "dest_port": 53,
+                      "dns": {"answers": [{"rrtype": "A", "rrname": "example.com", "rdata": "93.184.216.34"}]}})
+    flow = json.dumps({"timestamp": "2026-10-22T10:00:03.0+0000", "event_type": "flow",
+                       "src_ip": "10.0.0.50", "dest_ip": "93.184.216.34", "proto": "TCP", "dest_port": 443,
+                       "flow": {"start": "2026-10-22T10:00:03.0+0000", "end": "2026-10-22T10:00:03.5+0000",
+                                "pkts_toserver": 6, "pkts_toclient": 1, "bytes_toserver": 600,
+                                "bytes_toclient": 100}})
+    eve.write_text(dhcp + "\n" + dns + "\n")
+    assert live.tick(conn, tmp_path, 11) == 2
+    with open(eve, "a") as fh:
+        fh.write(flow + "\n")
+    assert live.tick(conn, tmp_path, 11) == 1
+    assert conn.execute("SELECT hostname FROM devices WHERE analysis_id = 11 AND ip = '10.0.0.50'").fetchone()[0] \
+        == "dhcp-host"
+    assert conn.execute("SELECT hostname FROM external_hosts WHERE analysis_id = 11 AND ip = '93.184.216.34'") \
+        .fetchone()[0] == "example.com"
+
+
+def test_dhcp_name_arrives_after_device_is_stored(conn, tmp_path):  # noqa: F811
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (12, 'Live', 'live', 'running', 'x')")
+    eve = ingest.eve_dir(tmp_path, 12) / "eve.json"
+    eve.parent.mkdir(parents=True)
+    flow = json.dumps({"timestamp": "2026-10-22T10:00:01.0+0000", "event_type": "flow",
+                       "src_ip": "10.0.0.51", "dest_ip": "93.184.216.35", "proto": "TCP", "dest_port": 443,
+                       "flow": {"start": "2026-10-22T10:00:01.0+0000", "end": "2026-10-22T10:00:01.5+0000",
+                                "pkts_toserver": 6, "pkts_toclient": 1, "bytes_toserver": 600,
+                                "bytes_toclient": 100}})
+    dhcp = json.dumps({"timestamp": "2026-10-22T10:00:02.0+0000", "event_type": "dhcp",
+                       "src_ip": "0.0.0.0", "dest_ip": "255.255.255.255", "proto": "UDP",
+                       "dhcp": {"client_mac": "aa:bb:cc:dd:ee:02", "hostname": "late-host",
+                                "assigned_ip": "10.0.0.51"}})
+    eve.write_text(flow + "\n")
+    assert live.tick(conn, tmp_path, 12) == 1
+    assert conn.execute("SELECT hostname FROM devices WHERE analysis_id = 12 AND ip = '10.0.0.51'").fetchone()[0] \
+        is None
+    with open(eve, "a") as fh:
+        fh.write(dhcp + "\n")
+    assert live.tick(conn, tmp_path, 12) == 1
+    assert conn.execute("SELECT hostname FROM devices WHERE analysis_id = 12 AND ip = '10.0.0.51'").fetchone()[0] \
+        == "late-host"
+
+
+def test_dns_name_does_not_replace_stored_sni(conn, tmp_path):  # noqa: F811
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (13, 'Live', 'live', 'running', 'x')")
+    eve = ingest.eve_dir(tmp_path, 13) / "eve.json"
+    eve.parent.mkdir(parents=True)
+    tls = json.dumps({"timestamp": "2026-10-22T10:00:01.0+0000", "event_type": "tls",
+                      "src_ip": "10.0.0.5", "dest_ip": "93.184.216.34", "proto": "TCP", "dest_port": 443,
+                      "tls": {"sni": "stored.example"}})
+    dns = json.dumps({"timestamp": "2026-10-22T10:00:02.0+0000", "event_type": "dns",
+                      "src_ip": "10.0.0.5", "dest_ip": "8.8.8.8", "proto": "UDP", "dest_port": 53,
+                      "dns": {"answers": [{"rrtype": "A", "rrname": "dns-name.example",
+                                           "rdata": "93.184.216.34"}]}})
+    flow = json.dumps({"timestamp": "2026-10-22T10:00:03.0+0000", "event_type": "flow",
+                       "src_ip": "10.0.0.5", "dest_ip": "93.184.216.34", "proto": "TCP", "dest_port": 443,
+                       "flow": {"start": "2026-10-22T10:00:03.0+0000", "end": "2026-10-22T10:00:03.5+0000",
+                                "pkts_toserver": 6, "pkts_toclient": 1, "bytes_toserver": 600,
+                                "bytes_toclient": 100}})
+    eve.write_text(tls + "\n")
+    assert live.tick(conn, tmp_path, 13) == 1
+    assert conn.execute("SELECT hostname FROM external_hosts WHERE analysis_id = 13 AND ip = '93.184.216.34'") \
+        .fetchone()[0] == "stored.example"
+    with open(eve, "a") as fh:
+        fh.write(dns + "\n" + flow + "\n")
+    assert live.tick(conn, tmp_path, 13) == 2
+    assert conn.execute("SELECT hostname FROM external_hosts WHERE analysis_id = 13 AND ip = '93.184.216.34'") \
+        .fetchone()[0] == "stored.example"
+
+
+def test_acp_runs_next_tick_when_it_failed_after_commit(conn, tmp_path, monkeypatch):  # noqa: F811
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (10, 'Live', 'live', 'running', 'x')")
+    eve = ingest.eve_dir(tmp_path, 10) / "eve.json"
+    eve.parent.mkdir(parents=True)
+    eve.write_text(eve_line(1))
+    real = live.run_acp
+    calls = {"n": 0}
+
+    def flaky(conn, analysis_id):  # noqa: ANN001
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("boom")
+        return real(conn, analysis_id)
+
+    monkeypatch.setattr(live, "run_acp", flaky)
+    with pytest.raises(RuntimeError, match="boom"):
+        live.tick(conn, tmp_path, 10)
+    assert conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = 10").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = 10").fetchone()[0] == 0
+    assert live.tick(conn, tmp_path, 10) == 0                    # no new lines: ACP still runs for the committed alert
+    assert conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = 10").fetchone()[0] >= 1
+
+
+def test_tailer_keeps_u2028_inside_a_signature(conn, tmp_path):  # noqa: F811
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (9, 'Live', 'live', 'running', 'x')")
+    eve = ingest.eve_dir(tmp_path, 9) / "eve.json"
+    eve.parent.mkdir(parents=True)
+    alert = {"timestamp": "2026-10-22T10:00:01.0+0000", "event_type": "alert", "src_ip": "203.0.113.9",
+             "dest_ip": "10.0.0.5", "proto": "TCP", "src_port": 4000, "dest_port": 22,
+             "alert": {"signature_id": 1, "signature": "bad\u2028sig", "severity": 2,
+                       "category": "Attempted Information Leak"}}
+    eve.write_bytes(json.dumps(alert, ensure_ascii=False).encode("utf-8") + b"\n")
+    assert live.tick(conn, tmp_path, 9) == 1
+    assert conn.execute("SELECT signature FROM alerts WHERE analysis_id = 9").fetchone()[0] == "bad\u2028sig"
+
+
 def test_evidence_merge_skips_links_and_adds_counts():
     a = NetEvidence()
     b = NetEvidence()

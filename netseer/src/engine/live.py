@@ -45,6 +45,8 @@ _last_tick: dict[int, float] = {}
 # shortcut: kept in memory only, so an app restart mid-session restarts it; Reprocess rebuilds it from eve.json.
 _evidence: dict[int, NetEvidence] = {}   # session → network evidence of all ticks so far
 _unit_down: dict[int, float] = {}        # session → monotonic time its capture unit was last seen down
+_names: dict[int, dict[str, dict]] = {}  # session → the logger's name tables, so names outlive their tick
+_acp_due: set[int] = set()               # sessions whose ACP 3–6 still needs running after the tick committed
 _lock = threading.Lock()              # one advance/tick pass at a time (monitor thread and Stop button)
 
 
@@ -227,8 +229,9 @@ def stop(conn, data_dir: Path, analysis_id: int) -> None:
         conn.execute("UPDATE analyses SET status = 'stopped', stopped_at = ?, error = ? WHERE id = ?",
                      (db.utcnow(), error, analysis_id))
         db.audit(conn, None, "live_stopped", f"analysis {analysis_id}")
-        for state in (_rx, _inode, _last_tick, _evidence, _unit_down):
+        for state in (_rx, _inode, _last_tick, _evidence, _unit_down, _names):
             state.pop(analysis_id, None)
+        _acp_due.discard(analysis_id)
 
 
 def stop_all(conn, data_dir: Path) -> int:
@@ -260,7 +263,8 @@ def _new_lines(eve: Path, offset: int, analysis_id: int) -> tuple[list[str], int
         fh.seek(offset)
         data = fh.read()
     end = data.rfind(b"\n") + 1                # a half-written last line waits for the next tick
-    return data[:end].decode("utf-8", errors="replace").splitlines(), offset + end
+    # split the bytes: str.splitlines would also cut on U+2028/U+0085 inside a JSON string and lose that event
+    return [line.decode("utf-8", errors="replace") for line in data[:end].splitlines()], offset + end
 
 
 def tick(conn, data_dir: Path, analysis_id: int) -> int:
@@ -276,10 +280,16 @@ def tick(conn, data_dir: Path, analysis_id: int) -> int:
     if not lines:
         if offset != row["eve_offset"]:
             conn.execute("UPDATE analyses SET eve_offset = ? WHERE id = ?", (offset, analysis_id))
+        if analysis_id in _acp_due:
+            run_acp(conn, analysis_id)
+            _acp_due.discard(analysis_id)
         return 0
+    names = _names.setdefault(analysis_id, {k: {} for k in ("_mac_hostname", "_mac_ip", "_dns_names", "_mdns_names")})
     log = EveLogger(analysis_id, parse_networks(analysis_lan(conn, analysis_id)), str(app_config("oui_csv")),
                     load_classtypes(classification_file()), own_ips=own_ips(conn, row["lan_if"]),
-                    own_host=own_identity(), own_scan=_own_scan(data_dir, analysis_id), own_tx=False)
+                    own_host=own_identity(), own_scan=_own_scan(data_dir, analysis_id), own_tx=False,
+                    _mac_hostname=names["_mac_hostname"], _mac_ip=names["_mac_ip"],
+                    _dns_names=names["_dns_names"], _mdns_names=names["_mdns_names"])
     conn.execute("BEGIN IMMEDIATE")       # finish() reads before it writes, see EveLogger.finish
     try:
         for line in lines:
@@ -290,12 +300,15 @@ def tick(conn, data_dir: Path, analysis_id: int) -> int:
     except Exception:
         conn.execute("ROLLBACK")
         raise
+    if log.n_alerts:
+        _acp_due.add(analysis_id)
     oui.online_vendors(conn, analysis_id)
     evidence = _evidence.setdefault(analysis_id, NetEvidence())
     evidence.merge(log.evidence)
     run_discovery(conn, analysis_id, evidence)
-    if log.n_alerts:
+    if analysis_id in _acp_due:
         run_acp(conn, analysis_id)
+        _acp_due.discard(analysis_id)
     return len(lines)
 
 

@@ -307,6 +307,19 @@ def test_is_external():
         assert not logger.is_external(ip, nets), ip
 
 
+def test_merge_services_unites_lowercases_and_keeps_named_apps():
+    merged = logger.merge_services(
+        [{"port": 22, "proto": "TCP", "app": None}],
+        [{"port": 22, "proto": "tcp", "app": "ssh"}],
+    )
+    assert merged == [{"port": 22, "proto": "tcp", "app": "ssh"}]
+    two = logger.merge_services([
+        {"port": 80, "proto": "tcp", "app": "http"},
+        {"port": 80, "proto": "tcp", "app": "https"},
+    ])
+    assert two == [{"port": 80, "proto": "tcp", "app": "http"}, {"port": 80, "proto": "tcp", "app": "https"}]
+
+
 def _process_scan(tmp_path, ports, *, proto="TCP", src="192.168.1.139", dest="192.168.1.142"):
     """Write one flow per (dest_port, minute) and run the logger; returns the connection."""
     path = tmp_path / "s.db"

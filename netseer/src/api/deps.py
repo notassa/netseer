@@ -193,7 +193,7 @@ def read_flash(request: Request) -> list[tuple[str, str]]:
 
 def layout_context(request: Request, conn: sqlite3.Connection, active: str) -> dict[str, Any]:
     """Context for the signed-in layout: active nav item, all analyses and the selected one (cookie)."""
-    analyses = conn.execute("SELECT id, name, mode, status, error FROM analyses ORDER BY id DESC").fetchall()
+    analyses = conn.execute("SELECT id, name, mode, status, error, started_at FROM analyses ORDER BY id DESC").fetchall()
     try:
         selected_id = int(request.cookies.get(ANALYSIS_COOKIE, ""))
     except ValueError:
@@ -203,9 +203,10 @@ def layout_context(request: Request, conn: sqlite3.Connection, active: str) -> d
     if selected is not None and selected["mode"] == "live":      # live attribution banner (A13)
         new_devices = conn.execute("SELECT COUNT(*) FROM devices WHERE analysis_id = ? AND attributed = 0",
                                    (selected["id"],)).fetchone()[0]
-    live_refresh_s = (int(get_setting(conn, "live_interval_s"))
-                      if selected is not None and selected["mode"] == "live" and selected["status"] == "running"
-                      else None)
+    # A started session whose link dropped keeps refreshing: it goes back to running by itself.
+    capturing = selected is not None and selected["mode"] == "live" and (
+        selected["status"] == "running" or selected["status"] == "waiting_interfaces" and selected["started_at"])
+    live_refresh_s = int(get_setting(conn, "live_interval_s")) if capturing else None
     return {"active": active, "analyses": analyses, "selected": selected, "live_new_devices": new_devices,
             "live_refresh_s": live_refresh_s, "dev_filter": get_setting(conn, "ignore_own_traffic")}
 
