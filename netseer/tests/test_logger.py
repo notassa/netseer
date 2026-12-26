@@ -243,6 +243,26 @@ def test_packet_bins_keep_total(processed, minutes, expected):
     assert default_bin_minutes(conn, 1) == 1
 
 
+def test_live_session_defaults_to_finer_bins(tmp_path):
+    from netseer.src.api.routers.alerts import default_bin_minutes, traffic_series
+
+    path = tmp_path / "live-default.db"
+    db.init_db(path)
+    conn = db.connect(path)
+    lo, hi = 1_000_000, 1_000_000 + 10 * 3600     # 10 hours of traffic
+    for aid, mode in ((1, "live"), (2, "offline")):
+        conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (?, 't', ?, 'running', 'x')",
+                     (aid, mode))
+        conn.execute("INSERT INTO traffic_stats(analysis_id, second) VALUES (?, ?), (?, ?)", (aid, lo, aid, hi))
+        conn.execute("INSERT INTO packet_stats(analysis_id, minute, packets, bytes) VALUES (?, '2026-10-21T10:00', 1, 1), "
+                     "(?, '2026-10-21T20:00', 1, 1)", (aid, aid))
+    live = traffic_series(conn, 1)
+    assert live["default_seconds"] == 60 and default_bin_minutes(conn, 1) == 1
+    offline = traffic_series(conn, 2)
+    assert offline["default_seconds"] != 60 and default_bin_minutes(conn, 2) != 1
+    conn.close()
+
+
 def test_external_sources(processed):
     conn, _ = processed
     rows = {r["ip"]: r for r in conn.execute("SELECT * FROM external_hosts")}

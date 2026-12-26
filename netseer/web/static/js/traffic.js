@@ -40,16 +40,6 @@ window.trafficChart = function (traffic, dataUnit, analysisId) {
       backgroundColor: INGRESS, fill: false, tension: 0.2, pointRadius: traffic.points.length <= 60 ? 3 : 0 },
   ];
 
-  // Crowded charts widen past the card and scroll, opening at the earliest time (left).
-  const PX_PER_BIN = 8;
-  const inner = canvas.parentElement, scroller = inner.parentElement;
-  const fitWidth = () => {
-    const want = traffic.points.length * PX_PER_BIN;
-    inner.style.width = want > scroller.clientWidth ? want + "px" : "";
-    scroller.scrollLeft = 0;
-  };
-  fitWidth();
-
   const chart = new Chart(canvas, {
     type: "line",
     data: { labels: traffic.points.map(p => p.t), datasets: datasets() },
@@ -62,27 +52,28 @@ window.trafficChart = function (traffic, dataUnit, analysisId) {
                               ticks: { maxRotation: 0, autoSkipPadding: 24, callback(v) {   // full date stays in the tooltip
                                 const t = this.getLabelForValue(v), all = this.chart.data.labels;
                                 const time = seconds % 60 === 0 ? t.slice(11, 16) : t.slice(11);
-                                return all[0].slice(0, 10) === all[all.length - 1].slice(0, 10)
+                                return all[this.min].slice(0, 10) === all[this.max].slice(0, 10)
                                   ? time : `${t.slice(5, 10)} ${time}`;
                               } } },
-                          y: { stacked: true, title: { display: true, text: `${unitWord} per ${binLabel(seconds)}` },
+                          y: { stacked: true, beginAtZero: true, title: { display: true, text: `${unitWord} per ${binLabel(seconds)}` },
                               ticks: { precision: 0, callback: fmt } } } },
   });
+  const view = chartScroll(chart);
 
   const binNote = document.getElementById("traffic-bin-note");
   let requestId = 0;
   let settings;
 
   const applyFresh = fresh => {
+    const reopened = fresh.seconds !== seconds;
     seconds = fresh.seconds;
     traffic.points = fresh.points;
     chart.data.labels = fresh.points.map(p => p.t);
     chart.data.datasets = datasets();
     chart.options.scales.x.title.text = `Time (UTC), ${binLabel(seconds)} bins`;
     chart.options.scales.y.title.text = `${unitWord} per ${binLabel(seconds)}`;
-    fitWidth();
     binNote.textContent = fresh.raised ? `Raised to ${fresh.seconds} s to keep the chart readable.` : "";
-    chart.update();
+    view.refresh(reopened);
   };
 
   const fetchTraffic = url => {

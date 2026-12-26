@@ -11,7 +11,7 @@
   <div class="card">
     <h2 style="margin-top:0">{{ title }} per <span class="js-bin-label">{{ bin_label }}</span></h2>
     {% if rows %}
-    <div class="chart-box" data-series="{{ key }}"><div class="chart-scroll" tabindex="0" role="region" aria-label="{{ title }} chart, scrollable"><div class="chart-inner"><canvas id="{{ key }}-chart"></canvas></div></div></div>
+    <div class="chart-box" data-series="{{ key }}"><div class="chart-scroll" tabindex="0" role="region" aria-label="{{ title }} chart, scrollable"><div class="chart-inner"><div class="chart-view"><canvas id="{{ key }}-chart"></canvas></div></div></div></div>
     {% else %}<p class="muted">{{ empty }}</p>{% endif %}
   </div>
 {% endmacro %}
@@ -130,6 +130,7 @@
 {% if selected %}
 <script src="/static/vendor/chart.umd.min.js"></script>
 <script src="/static/js/binsettings.js"></script>
+<script src="/static/js/chartscroll.js"></script>
 <script type="application/json" id="alerts-mix-data">{{ mix | tojson }}</script>
 <script>
 (function () {
@@ -144,43 +145,36 @@
   const binMinutes = {{ bin_minutes }};
   const binLabel = m => (m % 60 === 0 ? `${m / 60} h` : `${m} min`);
   const seriesAppliers = [];
-  const resizers = [];
-  const PX_PER_BIN = 8;
+  let mixChart = null;
   document.querySelectorAll(".chart-box[data-series]").forEach(box => {
     const key = box.dataset.series, [rows, api, color] = series[key];
     const card = box.closest(".card");
     const canvas = document.getElementById(`${key}-chart`);
-    const inner = canvas.parentElement, scroller = inner.parentElement;
     const chart = new Chart(canvas, {
       type: "line",
       data: { labels: rows.map(p => p.t),
               datasets: [{ label: key, data: rows.map(p => p[key]), borderColor: color,
                            backgroundColor: color, tension: 0.2, pointRadius: 3 }] },
       options: { maintainAspectRatio: false, layout: { padding: { bottom: 20 } },
+                 interaction: { mode: "index", intersect: false },
                  plugins: { legend: { display: false } },
                  scales: { y: { beginAtZero: true, title: { display: true, text: key } } } }
     });
-    const fitWidth = () => {
-      const want = chart.data.labels.length * PX_PER_BIN;
-      inner.style.width = want > scroller.clientWidth ? want + "px" : "";
-    };
-    fitWidth();
+    const view = chartScroll(chart);
     let handle;
     let currentMinutes = binMinutes;
     const apply = async m => {
+      const reopen = m !== currentMinutes;
       currentMinutes = m;
       handle.setCurrent(m);
       const fresh = await getJSON(`/api/analyses/{{ selected.id }}/${api}?minutes=${m}`);
       chart.data.labels = fresh.map(p => p.t);
       chart.data.datasets[0].data = fresh.map(p => p[key]);
-      chart.update();
-      fitWidth();
-      chart.resize();
+      view.refresh(reopen);
       card.querySelector(".js-bin-label").textContent = binLabel(m);
     };
     handle = binSettings(box, { current: binMinutes, unit: "min", unitMin: 1, onApply: apply, onReset: () => apply(binMinutes) });
     seriesAppliers.push(() => apply(currentMinutes));
-    resizers.push(() => { fitWidth(); chart.resize(); });
   });
   document.addEventListener("live:updated", e => {
     // Charts are not swapped: refetch each with its current bin; if a chart appeared that had no data at load, reload.
@@ -228,14 +222,14 @@
       show(currentKind);
     });
     show("classtype");
-    resizers.push(() => chart.resize());
+    mixChart = chart;
   }
 
-  // The overview starts open but can be collapsed, so resize its canvases when reopened.
+  // The overview starts open but can be collapsed, so resize the mix chart when reopened.
   const overview = document.getElementById("alerts-overview");
   if (overview) {
     overview.addEventListener("toggle", () => {
-      if (overview.open) requestAnimationFrame(() => resizers.forEach(fn => fn()));
+      if (overview.open) requestAnimationFrame(() => { if (mixChart) mixChart.resize(); });
     });
   }
 

@@ -2,6 +2,7 @@
 
 Newest first. The five newest stay in `dump.md`; move the oldest one here when a new one is added.
 
+- [2026-12-26] next (LLM reply length) → cause shown, fix approved and applied, 434 tests passed: 2 of 4 baseline first replies hit the 900-token cap, 0 of 6 with field limits; advice quality is still weak → this commit
 - [2026-12-26] next (K2) → done: offline explanations include up to 5 related network records, wrong-device citations are flagged, 431 tests passed; the local model cited no record in the one measured run → this commit
 - [2026-12-26] next (G1, E1 trial run) → done: guidance checks passed on 3 merged-capture cases; pilot on 4 cases showed the same first check with or without the AI, no code changed → this commit
 - [2026-12-26] next (K1) → done: passed on 3 merged-capture cases, all 11 observations trace to their EVE lines, no code changed → e9aab49, corrected after the reanalysis

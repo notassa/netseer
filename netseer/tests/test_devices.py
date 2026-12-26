@@ -327,6 +327,14 @@ def test_network_shows_traffic_volume_and_shared_chart(analysed):
     assert "trafficChart" in js.text
 
 
+def test_time_charts_load_chartscroll_and_view(analysed):
+    client, _ = analysed
+    for path in ("/network", "/alerts"):
+        page = client.get(path).text
+        assert "/static/js/chartscroll.js" in page
+        assert 'class="chart-view"' in page
+
+
 def test_format_total_bytes(analysed):
     assert format_total(999, 0, "byte") == ("999 B", "Total bytes")
     assert format_total(7773808617, 0, "byte") == ("7.77 GB", "Total bytes")

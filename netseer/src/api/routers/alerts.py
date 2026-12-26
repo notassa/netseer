@@ -238,6 +238,12 @@ TRAFFIC_MAX_POINTS = 2500
 TRAFFIC_DEFAULT_BINS = (5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600)
 
 
+def _is_live(conn: sqlite3.Connection, analysis_id: int) -> bool:
+    """True when the analysis is a live session; a missing row is not live."""
+    row = conn.execute("SELECT mode FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
+    return row is not None and row[0] == "live"
+
+
 def traffic_series(conn: sqlite3.Connection, analysis_id: int, seconds: int | None = None) -> dict:
     """Traffic volume per `seconds`-wide bin split by direction (ii, ie, ei) for the Home chart."""
     lo, hi = conn.execute("SELECT MIN(second), MAX(second) FROM traffic_stats WHERE analysis_id = ?",
@@ -247,7 +253,8 @@ def traffic_series(conn: sqlite3.Connection, analysis_id: int, seconds: int | No
                              (analysis_id,)).fetchone() is not None
         return {"seconds": 60, "default_seconds": 60, "raised": False, "points": [], "needs_reanalysis": needs}
     span = hi - lo + TRAFFIC_MIN_S
-    default = next((b for b in TRAFFIC_DEFAULT_BINS if span / b <= TRAFFIC_DEFAULT_POINTS), 3600)
+    default = 60 if _is_live(conn, analysis_id) else \
+        next((b for b in TRAFFIC_DEFAULT_BINS if span / b <= TRAFFIC_DEFAULT_POINTS), 3600)
     requested = seconds or default
     floor = TRAFFIC_MIN_S
     while span / floor > TRAFFIC_MAX_POINTS:
@@ -296,7 +303,8 @@ def default_bin_minutes(conn: sqlite3.Connection, analysis_id: int) -> int:
     if not lo:
         return 60
     span = (datetime.fromisoformat(hi) - datetime.fromisoformat(lo)).total_seconds() / 60 + 1
-    return next((m for m in BIN_CHOICES if span / m <= MAX_BINS), BIN_CHOICES[-1])
+    cap = TRAFFIC_MAX_POINTS if _is_live(conn, analysis_id) else MAX_BINS
+    return next((m for m in BIN_CHOICES if span / m <= cap), BIN_CHOICES[-1])
 
 
 @router.get("/api/analyses/{analysis_id}/packets")
