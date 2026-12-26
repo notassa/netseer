@@ -18,6 +18,7 @@ Your data: dataset in `~/netseer-data/ait-webserver/`, report evidence in `~/net
 - `Answer sheet.md`: the lecturer writes the correct answer for each of the 30 cases. No AI text in it.
 - `Rating form.md`: the lecturer rates 30 cases, two explanations each. The A/B key is `~/netseer-data/evidence/scoring-cases/key.json`; don't share it.
 - `UAT and SUS form.md`: the lecturer's app test, after the rating form.
+- `Non-expert test proposal.md`: draft for you and your supervisor, not approved.
 - `Readiness and scope.md`: what was rehearsed and what is not ready.
 - `FYP2 Report Preview.docx`: old preview from 24 December. The current one is `~/netseer-data/evidence/b0-merged/report-preview.docx`.
 - Explaining NetSeer to an examiner, and the demo script: `report/WRITEUP.md`.
