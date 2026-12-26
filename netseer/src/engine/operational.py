@@ -17,6 +17,7 @@ import hashlib
 import ipaddress
 import json
 import sqlite3
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -253,6 +254,28 @@ def candidate_rejections(conn: sqlite3.Connection, case_id: int) -> list[str]:
     return reasons
 
 
+def _groups(conn: sqlite3.Connection, case_id: int, analysis_id: int) -> list[sqlite3.Row]:
+    """The first MAX_GROUPS mandatory alert groups of a case, in export order."""
+    return conn.execute(
+        "SELECT g.* FROM case_groups cg JOIN alert_groups g ON g.id = cg.group_id "
+        "WHERE cg.case_id = ? AND g.analysis_id = ? ORDER BY g.count DESC, g.first_seen, g.id LIMIT ?",
+        (case_id, analysis_id, MAX_GROUPS)).fetchall()
+
+
+def records_stamp(conn: sqlite3.Connection, case_id: int, eve_path: str | Path) -> str:
+    """A canonical fingerprint of one case's operational inputs (identity, groups, EVE file)."""
+    row = conn.execute(
+        "SELECT c.analysis_id, c.last_seen FROM cases c JOIN analyses a ON a.id = c.analysis_id "
+        "WHERE c.id = ?", (case_id,)).fetchone()
+    if row is None:
+        raise KeyError(case_id)
+    st = Path(eve_path).stat()          # raises OSError when the file is missing
+    groups = _groups(conn, case_id, row["analysis_id"])
+    payload = [case_id, row["analysis_id"], row["last_seen"], st.st_size, st.st_mtime_ns,
+               [[g["id"], g["rep_alert_id"], g["count"], g["last_seen"]] for g in groups]]
+    return hashlib.sha256(json.dumps(payload).encode()).hexdigest()
+
+
 def operational_observations(conn: sqlite3.Connection, case_id: int, eve_path: str | Path) -> dict:
     """Typed operational observations for one case from one EVE snapshot.
 
@@ -281,14 +304,12 @@ def operational_observations(conn: sqlite3.Connection, case_id: int, eve_path: s
         result["gaps"].append(f"Case {case_id} has no valid last_seen cutoff; no operational observations.")
         return result
 
-    groups = conn.execute(
-        "SELECT g.* FROM case_groups cg JOIN alert_groups g ON g.id = cg.group_id "
-        "WHERE cg.case_id = ? AND g.analysis_id = ? ORDER BY g.count DESC, g.first_seen, g.id LIMIT ?",
-        (case_id, analysis_id, MAX_GROUPS)).fetchall()
+    groups = _groups(conn, case_id, analysis_id)
     anchors = [_group_anchor(conn, g, analysis_id, cutoff) for g in groups]
 
     raw_to_idx: dict[bytes, list[int]] = {}
     by_flow: dict[tuple, list[int]] = {}
+    flow_ids: set[bytes] = set()
     for i, a in enumerate(anchors):
         if a["parsed"] is None:
             continue
@@ -296,6 +317,7 @@ def operational_observations(conn: sqlite3.Connection, case_id: int, eve_path: s
         p = a["parsed"]
         by_flow.setdefault(_flow_key(p["flow_id"], p["proto"], p["src_ip"], p["src_port"],
                                      p["dest_ip"], p["dest_port"]), []).append(i)
+        flow_ids.add(str(p["flow_id"]).encode("ascii"))
 
     buffers: list[list[dict]] = [[] for _ in anchors]
     seen: list[set] = [set() for _ in anchors]
@@ -311,6 +333,8 @@ def operational_observations(conn: sqlite3.Connection, case_id: int, eve_path: s
             sha.update(raw_line)
             n_bytes += len(raw_line)
             n_lines += 1
+            if n_lines % 500 == 0:
+                time.sleep(0.0001)     # hand the interpreter to page requests; without it they wait seconds
             stripped = raw_line.strip()
             if not stripped:
                 continue
@@ -318,6 +342,8 @@ def operational_observations(conn: sqlite3.Connection, case_id: int, eve_path: s
                 occurrences[i] += 1
                 if occurrences[i] == 1:
                     first_line[i] = n_lines
+            if not any(fid in stripped for fid in flow_ids):
+                continue
             try:
                 ev = json.loads(stripped)
             except ValueError:
@@ -373,8 +399,9 @@ def operational_observations(conn: sqlite3.Connection, case_id: int, eve_path: s
 
     entries = [by_identity[i] for i in order]
     entries.sort(key=lambda e: e["obs"]["line"])   # stable: ties keep deterministic insertion order
-    capped = len(entries) > MAX_OBSERVATIONS
-    result["capped"] = capped
+    global_capped = len(entries) > MAX_OBSERVATIONS
+    result["capped"] = global_capped or any(
+        a["verified"] and capped_anchor[i] for i, a in enumerate(anchors))
 
     items = []
     for rank, entry in enumerate(entries[:MAX_OBSERVATIONS], 1):
@@ -409,7 +436,7 @@ def operational_observations(conn: sqlite3.Connection, case_id: int, eve_path: s
             result["gaps"].append(
                 f"Alert {a['alert_id']} (group {a['group_id']}): per-anchor observation cap ({MAX_ITEMS}) "
                 "exceeded; further distinct observations dropped.")
-    if capped:
+    if global_capped:
         result["gaps"].append(f"Global observation cap ({MAX_OBSERVATIONS}) exceeded; "
                               "further distinct observations dropped.")
     if not items:

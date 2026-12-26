@@ -133,8 +133,9 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     prompt_text = ""
     subject_id = summary_analysis["id"] if summary_analysis is not None else (inc["id"] if inc is not None else None)
     if subject_id is not None:
-        state = explain.status(conn, subject_id, intent)
-        system, user = prompt_maker.messages(explain.evidence_for(conn, subject_id, intent), intent)
+        state = explain.status(conn, subject_id, intent, data_dir=request.app.state.data_dir)
+        system, user = prompt_maker.messages(
+            explain.evidence_for(conn, subject_id, intent, data_dir=request.app.state.data_dir), intent)
         prompt_text = f"SYSTEM:\n{system}\n\nUSER:\n{user}"
         row = saved or (conn.execute("SELECT * FROM interpretations WHERE id = ?", (state["interpretation"],)).fetchone()
                         if state["state"] == "done" else None)
@@ -194,9 +195,9 @@ def start_explain(request: Request, case_id: int, intent: str = Form(...), conn:
     """Start (or reuse) an explanation in the background; poll the GET for its state."""
     _case(conn, case_id)
     intent = _case_intent(intent)
-    if explain.status(conn, case_id, intent)["state"] != "done":
-        explain.start(request.app.state.db_path, case_id, intent)
-    return explain.status(conn, case_id, intent)
+    if explain.status(conn, case_id, intent, data_dir=request.app.state.data_dir)["state"] != "done":
+        explain.start(request.app.state.db_path, case_id, intent, data_dir=request.app.state.data_dir)
+    return explain.status(conn, case_id, intent, data_dir=request.app.state.data_dir)
 
 
 @router.post("/api/cases/{case_id}/explain/stop", dependencies=[Depends(verify_csrf)])
@@ -207,20 +208,20 @@ def stop_explain(case_id: int, intent: str = Form(...), conn: sqlite3.Connection
 
 
 @router.get("/api/cases/{case_id}/explain")
-def explain_state(case_id: int, intent: str, conn: sqlite3.Connection = Depends(get_db)):
+def explain_state(request: Request, case_id: int, intent: str, conn: sqlite3.Connection = Depends(get_db)):
     """State of an explanation: done (with its id), running, failed (with the error) or none."""
     _case(conn, case_id)
-    return explain.status(conn, case_id, _case_intent(intent))
+    return explain.status(conn, case_id, _case_intent(intent), data_dir=request.app.state.data_dir)
 
 
 @router.get("/api/analyses/{analysis_id}/explain")
-def analysis_explain_state(analysis_id: int, intent: str = "summarise_analysis",
+def analysis_explain_state(request: Request, analysis_id: int, intent: str = "summarise_analysis",
                            conn: sqlite3.Connection = Depends(get_db)):
     """State of the selected analysis's Overall Summary."""
     _analysis(conn, analysis_id)
     if intent != "summarise_analysis":
         raise HTTPException(status_code=400, detail="Unknown question.")
-    return explain.status(conn, analysis_id, intent)
+    return explain.status(conn, analysis_id, intent, data_dir=request.app.state.data_dir)
 
 
 @router.post("/api/analyses/{analysis_id}/explain", dependencies=[Depends(verify_csrf)])
@@ -232,9 +233,9 @@ def start_analysis_explain(request: Request, analysis_id: int, intent: str = For
         raise HTTPException(status_code=400, detail="Unknown question.")
     if conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ?", (analysis_id,)).fetchone()[0] == 0:
         raise HTTPException(status_code=400, detail="This analysis has no cases to summarise.")
-    if explain.status(conn, analysis_id, intent)["state"] != "done":
-        explain.start(request.app.state.db_path, analysis_id, intent)
-    return explain.status(conn, analysis_id, intent)
+    if explain.status(conn, analysis_id, intent, data_dir=request.app.state.data_dir)["state"] != "done":
+        explain.start(request.app.state.db_path, analysis_id, intent, data_dir=request.app.state.data_dir)
+    return explain.status(conn, analysis_id, intent, data_dir=request.app.state.data_dir)
 
 
 @router.post("/api/analyses/{analysis_id}/explain/stop", dependencies=[Depends(verify_csrf)])
@@ -256,8 +257,8 @@ def start_summary(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     if conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ?", (selected["id"],)).fetchone()[0] == 0:
         return redirect("/ai", "error", "This analysis has no cases to summarise.")
     intent = "summarise_analysis"
-    if explain.status(conn, selected["id"], intent)["state"] != "done":
-        explain.start(request.app.state.db_path, selected["id"], intent)
+    if explain.status(conn, selected["id"], intent, data_dir=request.app.state.data_dir)["state"] != "done":
+        explain.start(request.app.state.db_path, selected["id"], intent, data_dir=request.app.state.data_dir)
     return redirect(f"/ai?intent={intent}")
 
 

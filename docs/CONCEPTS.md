@@ -113,7 +113,7 @@ The knowledge base lives in SQLite (`ai/kb/build_kb.py`), **built offline** once
 
 Retrieval is hybrid and deterministic first: keyed lookup (SID → rule → technique → mitigations), then SQLite **FTS5/BM25** over playbooks. Embeddings are out of scope.
 
-**Operational retrieval (offline cases).** *Approved by the owner 2026-12-26, not built yet: "Up next", K2, in `docs/README.md`.* For a case's first 5 alert groups, NetSeer retrieves up to 5 related flow, DNS or HTTP records from the same capture's `eve.json`. Each gets an `E#` ID, traces to its EVE line, and is part of the cache key. They are kept separate from `K#` knowledge and never change the ACP score. Reading runs in the background; missing records are listed in `unknowns[]`. Live cases are unchanged.
+**Operational retrieval (offline cases).** For a case's first 5 alert groups, NetSeer retrieves up to 5 related flow, DNS or HTTP records from the same capture's `eve.json`. Each gets an `E#` ID, traces to its EVE line, and is part of the cache key. They are kept separate from `K#` knowledge and never change the ACP score. Reading runs only in the background explanation job, never for a page view. The records are saved with the explanation and reused by the case's other questions until `eve.json` or the case's alert groups change. Missing records are listed in `unknowns[]`. If the prompt passes 8,500 characters, records are left out from the end and the number is stated. Live cases are unchanged.
 
 **Retrieval methods (C5, for evaluation).** `exact` = keyed lookup only (rules, techniques, mitigations, classtypes); `bm25` = playbooks only, queried with the classtypes, techniques and signature words; `both` = exact then BM25 (what the app uses). Every retrieved item records its `method`, `rank` (1-based within its method), raw FTS5 `bm25` value (playbooks only; lower is better in SQLite) and `source` table; the bundle records `kb_version` (the KB file's modification time, UTC). Items are deduplicated by (kind, key).
 
@@ -141,7 +141,7 @@ Score: **0** no knowledge retrieved · **1** knowledge retrieved, but none of th
 
 ### A8. Hallucination check (verifier)
 1. Schema check (pydantic; retry once).
-2. Citation check: every claim and action cites an existing `E#`/`K#`.
+2. Citation check: every claim and action cites an existing `E#`/`K#`. An IP address named in a claim or action must appear in what it cites, when the cited facts name any address (catches evidence swapped between two devices).
 3. Entity check: IPs, ports, SIDs, CVEs, ATT&CK IDs, counts and timestamps must exist in the evidence package.
 4. Overclaim check: assertions of compromise or success are flagged unless the evidence confirms them.
    For the SSDP discovery case in A4, the prompt asks for read-only checks. The verifier flags unsupported attack claims and disruptive advice that match its wording checks. Saved case explanations are checked when reopened and in the history badge.

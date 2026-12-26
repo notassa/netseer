@@ -36,7 +36,7 @@
 <details>
   <summary>Evidence package ({{ result.evidence.facts | length }} facts, {{ result.evidence.knowledge | length }} knowledge items)</summary>
   <ul>
-    {% for f in result.evidence.facts %}<li><strong>{{ f.id }}</strong> {{ f.text }}</li>{% endfor %}
+    {% for f in result.evidence.facts %}<li><strong>{{ f.id }}</strong> {{ f.text }}{% if result.evidence.operational is defined and f.id in result.evidence.operational.lines %} <span class="muted">(eve.json line {{ result.evidence.operational.lines[f.id] }})</span>{% endif %}</li>{% endfor %}
     {% for k in result.evidence.knowledge %}<li><strong>{{ k.id }}</strong> {{ k.title }}: {{ k.text }}{% if k.url %} <a href="{{ k.url }}" rel="noopener noreferrer" target="_blank">source</a>{% endif %}</li>{% endfor %}
   </ul>
   {% if result.evidence.unknowns %}<p class="muted">Unknown: {{ result.evidence.unknowns | join(' ') }}</p>{% endif %}

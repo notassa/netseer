@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-26)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 417 passed (2026-12-26, `docs/history/build-record.md`).
+- **Last recorded full test run:** 431 passed (2026-12-26, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -16,7 +16,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 | K1 two-branch retrieval | Offline export checked, repeated on the merged capture | Independent relevance labels, sufficiency after truncation, model integration |
 | G1 checked guidance | Offline contract checked, repeated on the merged capture | Dashboard integration, independent quality review |
 | U1 first check in the UI | Done | Independent review of action quality |
-| K2 operational retrieval in the app | Not started, ready | All of it (CONCEPTS A6 edit and ticket approved 2026-12-26; CURRENT-PLAN §9) |
+| K2 operational retrieval in the app | Done | Local model cited no record in the one measured run |
 | K3 dense retrieval experiment | Optional, blocked | Independent relevance labels that show BM25 misses |
 | E1 locked experiments | **Blocked** | Needs B0's labels and split. All 14 Chapter 5 result cells stay blank until measured |
 
@@ -33,10 +33,10 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 1. **ACP rules: sources and proposal.** Done 2026-12-26.
 2. **ACP rules: build and popup.** Done 2026-12-26 (model A5-2.0). Results: `report/REVISION-NOTES.md`, "ACP sourced rules, before and after"; files in `~/netseer-data/evidence/acp-accuracy/item2-after/`. The report text still describes the old model.
 3. **ACP rules: held-out check.** Done 2026-12-26, no rule changed. High got worse (12 of 14 malicious to 2 of 7), Medium and Low got better. Results: `report/REVISION-NOTES.md`, "ACP sourced rules, held-out day".
-4. **K1 on the merged capture.** Done 2026-12-26: passed on 3 cases. Results: `report/REVISION-NOTES.md`, "K1 repeated on the merged capture"; files in `~/netseer-data/evidence/k1-merged/reanalyzed/`. Open gap for item 6: NetSeer's own port scan alert has no Suricata record, so it gets no related records.
-5. **G1, then the E1 trial run.** Done 2026-12-26: contract passed on 3 cases; pilot repeated on 4 cases, and the model added nothing to the displayed first check. Results: `report/REVISION-NOTES.md`, "G1 and the E1 pilot repeated on the merged capture". **`next` now means item 6.**
-6. **K2 operational retrieval in the app** (CURRENT-PLAN §9). CONCEPTS A6 edit approved 2026-12-26. Done when: an offline case's explanation can cite related flow, DNS or HTTP records, the page stays responsive, and fixtures K01, K03, A06 and G01 pass.
-7. **LLM reply length.** Done when: the cause of the two 900-token replies is shown from `b0-merged/model/` or new runs, and a fix is proposed. Don't apply it without the owner's OK.
+4. **K1 on the merged capture.** Done 2026-12-26: passed on 3 cases. Results: `report/REVISION-NOTES.md`, "K1 repeated on the merged capture"; files in `~/netseer-data/evidence/k1-merged/reanalyzed/`. Open gap: NetSeer's own port scan alert has no Suricata record, so it gets no related records.
+5. **G1, then the E1 trial run.** Done 2026-12-26: contract passed on 3 cases; pilot repeated on 4 cases, and the model added nothing to the displayed first check. Results: `report/REVISION-NOTES.md`, "G1 and the E1 pilot repeated on the merged capture".
+6. **K2 operational retrieval in the app.** Done 2026-12-26: offline explanations list related flow, DNS and HTTP records as `E#` facts, pages stay responsive, K01, K03, A06 and G01 pass. Results: `report/REVISION-NOTES.md`, "K2 network records in the app". **`next` now means item 7.**
+7. **LLM reply length.** Done when: the cause of the two 900-token replies is shown from `b0-merged/model/` or new runs, and a fix is proposed. Don't apply it without the owner's OK. Also look at: the general SSDP rule in the system prompt was repeated as advice for an Nmap case in the K2 check.
 8. **Output scoring: keyword score and mutation test** (CURRENT-PLAN §5, step 4). Evaluation code in `netseer/eval/` only, no app change. Done when: a script gives each explanation a 0.00–1.00 keyword score from its case evidence, injects each listed error type, and reports the mutation score per type with false alarms on unaltered copies; tests cover one caught and one missed error.
 9. **Scoring cases and the lecturer's forms.** After items 2, 6 and 7, because they change cases or explanations. Done when: the cases are picked at random within each severity band before anyone sees their explanations, RAG-R0 and RAG-R3 explanations are saved for each, and `forme/` holds a blinded rating form (0–4) and a UAT/SUS form. Sample size: 30 cases (owner, 2026-12-26).
 10. **A2 on `RUSSEL merged`.** Done when: current code's groups, memberships, titles, factors and scores are compared with P1 (`ac55260`) on the merged input, rule runs and linked cases are counted, and the result is recorded. Input: `b0-merged/`.

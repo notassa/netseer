@@ -101,7 +101,7 @@ def cmd_pregen(args: argparse.Namespace) -> int:
         for subject_id in ids:
             try:
                 row = conn.execute("SELECT * FROM interpretations WHERE id = ?",
-                                   (explain.generate(conn, subject_id, args.intent),)).fetchone()
+                                   (explain.generate(conn, subject_id, args.intent, data_dir=args.data),)).fetchone()
             except LLMError as exc:
                 print(f"{scope} {subject_id}: {exc}", file=sys.stderr)
                 return 1

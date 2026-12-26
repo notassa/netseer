@@ -378,6 +378,22 @@ For live feature parity, keep the shared first check as the default. Before enab
 
 Scripts, exports and pilot outputs: `~/netseer-data/evidence/g1-merged/`.
 
+### K2 network records in the app (2026-12-26)
+
+Offline case explanations now include up to 5 related flow, DNS or HTTP records from the capture's `eve.json`, each with an `E#` ID and its line number. This replaces statements that operational records exist only in the offline export. Live cases have none.
+
+One run on a copy of the database, case 5076, "Explain technically", `llama3.2:3b`:
+
+| Measure | Result |
+|---|---|
+| Records added | 4 (3 flow, 1 HTTP); 1 of 5 alert groups had none |
+| Time to explanation | 96.5 s, of which 86.8 s was the model |
+| Slowest page during the job | 0.07 s (25 loads) |
+| Claims or actions citing a record | 0 |
+| Verifier | 1 flag: an action cited `E#`, which does not exist |
+
+The evidence is available to the model and the reader. This run does not show that the model uses it, or that explanations improve. The same reply advised an SSDP check for an Nmap case, repeating a general rule from the system prompt. The verifier now also flags a claim that names one device and cites evidence about another; this changed the verifier version, so earlier saved explanations stay in history and are regenerated when asked again. Files: `~/netseer-data/evidence/k2-app/`.
+
 ### Pre-expert walkthrough
 
 

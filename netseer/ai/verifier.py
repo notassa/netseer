@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from netseer.ai.schemas import TEXT_FIELDS, ExplainOutput
 
-VERIFIER_VERSION = "2"  # bump when checks change
+VERIFIER_VERSION = "3"  # bump when checks change
 
 IP = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 PORT = re.compile(r"\bports?\s+(\d{1,5})\b", re.I)
@@ -63,6 +63,7 @@ def _numbers(text: str) -> set[str]:
 def verify(out: ExplainOutput, evidence: dict) -> dict:
     """Checks 2–5; returns {passed, flags[{check, text, detail}]}. Each flag names the sentence to highlight."""
     flags: list[dict] = []
+    evidence = {k: v for k, v in evidence.items() if k != "operational"}   # line numbers/hash digits are not citable
     ids = {f["id"] for f in evidence["facts"]} | {k["id"] for k in evidence["knowledge"]}
     corpus = json.dumps(evidence, ensure_ascii=False)
     numbers = _numbers(corpus)
@@ -78,6 +79,16 @@ def verify(out: ExplainOutput, evidence: dict) -> dict:
         for ref in item.refs:
             if ref not in ids:
                 flag("citation", text, f"cites {ref}, which does not exist")
+    facts_by_id = {f["id"]: f["text"] for f in evidence["facts"]}
+    know_by_id = {k["id"]: k["text"] for k in evidence["knowledge"]}
+    for item, text in [(c, c.text) for c in out.claims] + [(a, a.action) for a in out.recommended_actions]:
+        cited_ips = {ip for ref in item.refs if ref in facts_by_id for ip in IP.findall(facts_by_id[ref])}
+        if not cited_ips:
+            continue
+        k_ips = {ip for ref in item.refs if ref in know_by_id for ip in IP.findall(know_by_id[ref])}
+        for ip in IP.findall(text):
+            if ip in corpus and ip not in cited_ips and ip not in k_ips:
+                flag("citation", text, f"names {ip}, but the cited evidence is about {', '.join(sorted(cited_ips))}")
     for text in _texts(out):
         for ref in REF.findall(text):
             if ref not in ids:

@@ -2,6 +2,7 @@
 
 Newest first. The five newest stay in `dump.md`; move the oldest one here when a new one is added.
 
+- [2026-12-26] next (ACP build) → done: sourced rules and the "How this works" popup built, 414 tests passed, before and after recorded → this commit
 - [2026-12-26] review docs/NEW-RAG-IDEA.md → mostly a duplicate of Update 2 and CURRENT-PLAN §9, conflicts with CONCEPTS A6 (embeddings) and the approved ACP scope; filed as `docs/history/update-3-dashboard-rag-brief.md` → this commit
 - [2026-12-26] next (ACP sources) → done: every rule and number checked, Elastic entity risk scoring proposed; A4/A5 edit approved by the owner the same day → 065aa4a
 - [2026-12-24] Proceed with next stage → approved the development guidance pilot and live-path checks, held-out scoring awaits independent review → this commit

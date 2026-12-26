@@ -302,7 +302,7 @@ Added 25 December 2026. The owner accepted these choices when starting this plan
 
 | Ticket | Depends on | Work and proof | Rollback |
 |---|---|---|---|
-| K2 operational retrieval in the app | K1 and G1 rerun on the merged capture (`CONCEPTS.md` A6 edit approved 2026-12-26) | Add the K1 observations to the evidence package for offline cases, cited like other facts and included in the cache key. Reading must not block a page: K1 took 14.75 s on an 890 MB file. Show the gap when records are missing. Live cases keep the current behaviour until capture-run provenance is checked. Pass K01, K03, A06 and G01. | Case facts plus knowledge branch, as today |
+| K2 operational retrieval in the app (done 2026-12-26) | K1 and G1 rerun on the merged capture (`CONCEPTS.md` A6 edit approved 2026-12-26) | Add the K1 observations to the evidence package for offline cases, cited like other facts and included in the cache key. Reading must not block a page: K1 took 14.75 s on an 890 MB file. Show the gap when records are missing. Live cases keep the current behaviour until capture-run provenance is checked. Pass K01, K03, A06 and G01. | Case facts plus knowledge branch, as today |
 | K3 dense retrieval experiment (optional) | K1 with independent relevance labels showing BM25 misses | Offline only. Compare BM25, dense, BM25 + dense with rank fusion, and optional reranking on the same labelled bundles, with cost on this host. Values in Update 2 (k = 60, top 20, top 5) are starting points. New dependencies need the owner's approval. | Nothing in the app changes |
 
 ## Copy-ready kickoff

@@ -363,7 +363,7 @@ def test_summary_button_shows_above_the_case_picker(case):
 def test_summary_post_starts_and_redirects(case, monkeypatch):
     client, conn, inc = case
     started = []
-    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent: started.append((subject_id, intent)))
+    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent, data_dir=None: started.append((subject_id, intent)))
     assert client.post("/ai/summary").status_code == 400
     assert started == []
     r = client.post("/ai/summary", data={"csrf_token": csrf(client, "/ai")})
@@ -381,7 +381,7 @@ def test_summary_uses_selected_analysis_not_the_viewed_case(case, monkeypatch):
     assert "Generate Overall Summary" in page.text and "This analysis has no cases yet." in page.text
     assert 'type="submit" disabled' in page.text
     started = []
-    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent: started.append((subject_id, intent)))
+    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent, data_dir=None: started.append((subject_id, intent)))
     r = client.post("/ai/summary", data={"csrf_token": csrf(client, "/ai")})
     assert r.status_code == 303 and r.headers["location"] == "/ai" and started == []
 
@@ -390,7 +390,7 @@ def test_summary_post_with_no_selected_analysis_redirects(case, monkeypatch):
     client, conn, inc = case
     client.cookies.delete("netseer_analysis")
     started = []
-    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent: started.append((subject_id, intent)))
+    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent, data_dir=None: started.append((subject_id, intent)))
     r = client.post("/ai/summary", data={"csrf_token": csrf(client, "/ai")})
     assert r.status_code == 303 and r.headers["location"] == "/ai" and started == []
 
@@ -403,7 +403,7 @@ def test_cached_summary_reopens_via_history(case, monkeypatch):
     sid = explain.generate(conn, 1, "summarise_analysis", stub)
     assert stub.calls == 1
     started = []
-    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent: started.append((subject_id, intent)))
+    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent, data_dir=None: started.append((subject_id, intent)))
     r = client.post("/ai/summary", data={"csrf_token": csrf(client, "/ai")})
     assert r.status_code == 303 and started == []         # cached summary reused, no new job
     assert r.headers["location"] == "/ai?intent=summarise_analysis"

@@ -21,6 +21,7 @@ MAX_HOSTS = 5
 MAX_GROUPS = 5
 MAX_CASES = 5
 KNOWLEDGE_CHARS = 250          # per K# item; keeps the prompt inside num_ctx 4096
+PROMPT_CHARS = 8500            # num_ctx 4096 less 900 reply tokens, about 3 characters per token
 
 INTENTS = {
     "explain_simple": ("Explain simply",
@@ -92,6 +93,46 @@ def _host_fact(conn: sqlite3.Connection, analysis_id: int, ip: str, role: str) -
     return f"{role} {ip} is outside the LAN{name}"
 
 
+def _record_text(item: dict) -> str:
+    """One typed operational observation as a natural-language 'record' fact."""
+    endpoints = item["endpoints"]
+    if item["type"] == "flow":
+        data = item["data"]
+        reverse = data["direction"] == "reverse"
+        src_ip, src_port = (endpoints["destination_ip"], endpoints["destination_port"]) if reverse \
+            else (endpoints["source_ip"], endpoints["source_port"])
+        dst_ip, dst_port = (endpoints["source_ip"], endpoints["source_port"]) if reverse \
+            else (endpoints["destination_ip"], endpoints["destination_port"])
+        return (f"Network record: {endpoints['protocol']} flow between alert source {src_ip} port {src_port} "
+                f"and alert destination {dst_ip} port {dst_port}, {_ts(data['start'])} to {_ts(data['end'])} UTC, "
+                f"{data['packets_from_alert_source']} packets from the alert source and "
+                f"{data['packets_from_alert_destination']} from the alert destination.")
+    if item["type"] == "http":
+        return (f"Network record: HTTP status {item['data']['status']} on the alert's connection between "
+                f"{endpoints['source_ip']} port {endpoints['source_port']} and "
+                f"{endpoints['destination_ip']} port {endpoints['destination_port']} at "
+                f"{_ts(item['timestamp'])} UTC.")
+    return (f"Network record: DNS response code {item['data']['rcode']} on the alert's connection between "
+            f"{endpoints['source_ip']} port {endpoints['source_port']} and "
+            f"{endpoints['destination_ip']} port {endpoints['destination_port']} at "
+            f"{_ts(item['timestamp'])} UTC.")
+
+
+def _operational_unknowns(operational: dict, listed: list[dict]) -> list[str]:
+    """The record-dependent unknowns for the currently listed records."""
+    unknowns: list[str] = []
+    n = len(listed)
+    if operational.get("capped"):
+        unknowns.append(f"More related network records exist than the {n} listed.")
+    listed_groups = {c["group_id"] for it in listed for c in it.get("contributing", [])}
+    anchors = operational.get("anchors", [])
+    k = sum(1 for a in anchors if a["group_id"] not in listed_groups)
+    if k > 0:
+        unknowns.append(f"No related flow, DNS or HTTP record is listed for {k} of the {len(anchors)} "
+                        "alert groups checked.")
+    return unknowns
+
+
 class _Package:
     def __init__(self) -> None:
         self.facts: list[dict] = []
@@ -121,7 +162,7 @@ class _Package:
 
 
 def build_evidence(conn: sqlite3.Connection, case_id: int, intent: str = "explain_simple",
-                   method: str = "both") -> dict:
+                   method: str = "both", operational: dict | None = None) -> dict:
     """The evidence package of one case."""
     inc = conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
     if inc is None:
@@ -206,9 +247,40 @@ def build_evidence(conn: sqlite3.Connection, case_id: int, intent: str = "explai
     conf = confidence.score(bundle["items"], intent, bundle["missing_sids"])
     for gap in conf["gaps"]:
         p.unknowns.append(f"Evidence gap: {gap}")
+    lines: dict[str, int] = {}
+    if operational is not None:
+        state = operational.get("state")
+        if state == "missing":
+            p.unknowns.append("The capture's stored network records are not available, so no related flow, "
+                              "DNS or HTTP records are included.")
+        elif state == "unread":
+            p.unknowns.append("Related flow, DNS and HTTP records are looked up when the explanation is generated.")
+        elif state == "read":
+            items = list(operational.get("items", []))
+            base = len(p.facts)
+            for item in items:
+                p.fact(_record_text(item), "record")
+            dropped = 0
+            while dropped < len(items):
+                listed = items[:len(items) - dropped]
+                tmp = {"facts": list(p.facts), "unknowns": list(p.unknowns) + _operational_unknowns(operational, listed),
+                       "knowledge": p.knowledge, "scope": "case", "band": inc["band"]}
+                system, user = messages(tmp, intent)
+                if len(system) + len(user) <= PROMPT_CHARS:
+                    break
+                p.facts.pop()          # drop the last record fact
+                dropped += 1
+            listed = items[:len(items) - dropped]
+            p.unknowns.extend(_operational_unknowns(operational, listed))
+            if dropped:
+                p.unknowns.append(f"{dropped} related network record{'s' if dropped != 1 else ''} "
+                                  "left out to keep the prompt within its size limit.")
+            lines = {f"E{base + i + 1}": it["line"] for i, it in enumerate(listed)}
     result = p.done(inc["band"], retrieval={"method": bundle["method"], "kb_version": bundle["kb_version"],
                                            "score": conf["score"], "reasons": conf["reasons"]},
                     scope="case", case_id=case_id, analysis_id=inc["analysis_id"], success_signal=bool(success))
+    if operational is not None:
+        result["operational"] = {**operational, "lines": lines}
     if ssdp_only:
         result["ssdp_discovery_only"] = True
     return result
