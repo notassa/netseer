@@ -103,7 +103,7 @@ alert_groups(id PK, analysis_id, src_ip, dest_ip, sid, signature, classtype, pro
              first_seen, last_seen, count, max_priority, rep_alert_id, alert_ids_json)
 cases(id PK, analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, n_alerts,
           likelihood REAL, impact REAL, band, score REAL, factors_json, evidence_json)
-case_groups(case_id, group_id)
+case_groups(case_id, group_id)   -- indexed on each column
 interpretations(id PK, case_id NULL, analysis_id NULL, intent, model, evidence_hash,
                 output_json, verification_json, created_at, latency_s)   -- one owner per row
 packet_stats(analysis_id, minute, packets, bytes)            -- per minute; flows spread over their duration

@@ -38,3 +38,15 @@ def test_setup_page_renders_and_static_is_served(client):
     assert 'name="csrf_token"' in r.text
     assert client.get("/static/css/app.css").status_code == 200
     assert client.get("/static/vendor/chart.umd.min.js").status_code == 200
+
+
+def test_init_db_adds_the_group_index_to_an_existing_database(tmp_path):
+    path = tmp_path / "n.db"
+    cli.main(["--db", str(path), "init-db"])
+    conn = sqlite3.connect(path)
+    conn.execute("DROP INDEX idx_case_groups_group")
+    conn.commit()
+    conn.close()
+    cli.main(["--db", str(path), "init-db"])
+    plan = sqlite3.connect(path).execute("EXPLAIN QUERY PLAN DELETE FROM case_groups WHERE group_id = 1").fetchall()
+    assert "idx_case_groups_group" in str(plan)

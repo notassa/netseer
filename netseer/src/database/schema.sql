@@ -162,6 +162,7 @@ CREATE TABLE IF NOT EXISTS case_groups (
     group_id     INTEGER NOT NULL REFERENCES alert_groups(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_case_groups_case ON case_groups(case_id);
+CREATE INDEX IF NOT EXISTS idx_case_groups_group ON case_groups(group_id);   -- the cascade from alert_groups needs it
 
 CREATE TABLE IF NOT EXISTS interpretations (
     id                 INTEGER PRIMARY KEY,
