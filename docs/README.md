@@ -12,7 +12,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 | D0, D1 audit and report baseline | Done | Word pagination on Windows |
 | B0 freeze baseline and data | In progress | Repeated on the merged capture. Independent episode labels, cross-host clock bounds, split, stage limits |
 | A1 neutral wording | Done | – |
-| A2 link provenance | Done | Quiet-gap linking kept; bounded groups not adopted |
+| A2 link provenance | Done | Repeated on the merged capture. A5-2.0 has since replaced R1–R4 linking with address-pair cases |
 | K1 two-branch retrieval | Offline export checked, repeated on the merged capture | Independent relevance labels, sufficiency after truncation, model integration |
 | G1 checked guidance | Offline contract checked, repeated on the merged capture | Dashboard integration, independent quality review |
 | U1 first check in the UI | Done | Independent review of action quality |
@@ -24,7 +24,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 1. **Independent review** of episodes and labels. Both adjudication sheets are empty.
 2. **Device attribution** of `RUSSEL merged` (analysis 18).
 
-**Dataset:** `RUSSEL merged` (analysis 18, full capture) is the B0 baseline since 2026-12-25. K1, G1 and the E1 pilot were repeated on it 2026-12-26. A2 was measured only on `RUSSEL` (analysis 15, first rotation); rerun it before freezing E1.
+**Dataset:** `RUSSEL merged` (analysis 18, full capture) is the B0 baseline since 2026-12-25. K1, G1, the E1 pilot and A2 were repeated on it 2026-12-26.
 **Known weakness:** 2 of 8 repeated local model replies hit the 900-token limit and cited evidence that does not exist. The verifier flagged both.
 
 ## Up next
@@ -38,8 +38,10 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 6. **K2 operational retrieval in the app.** Done 2026-12-26: offline explanations list related flow, DNS and HTTP records as `E#` facts, pages stay responsive, K01, K03, A06 and G01 pass. Results: `report/REVISION-NOTES.md`, "K2 network records in the app".
 7. **LLM reply length.** Done 2026-12-26: cause shown, fix approved by the owner and applied. The running app needs a restart to use it. Advice quality is still weak. Results: `report/REVISION-NOTES.md`, "LLM reply length"; files in `~/netseer-data/evidence/llm-length/`.
 8. **Output scoring: keyword score and mutation test.** Done 2026-12-26: `netseer/eval/ai_eval.py`; 28 of 50 altered copies detected on 5 saved explanations. No person has checked those explanations as correct yet, so this is a trial run. Results: `report/REVISION-NOTES.md`, "Output scoring trial"; files in `~/netseer-data/evidence/output-scoring/`.
-9. **Scoring cases and the lecturer's forms.** Done 2026-12-26: 30 cases of analysis 19 (10 High, 10 Medium, 10 Low), 60 of 60 explanations usable, forms in `forme/`. The lecturer writes the reference answers in `forme/Answer sheet.md` before reading `forme/Rating form.md`; not done yet. Results: `report/REVISION-NOTES.md`, "Scoring cases"; files in `~/netseer-data/evidence/scoring-cases/`. **`next` now means item 10.**
-10. **A2 on `RUSSEL merged`.** Done when: current code's groups, memberships, titles, factors and scores are compared with P1 (`ac55260`) on the merged input, rule runs and linked cases are counted, and the result is recorded. Input: `b0-merged/`.
+9. **Scoring cases and the lecturer's forms.** Done 2026-12-26: 30 cases of analysis 19 (10 High, 10 Medium, 10 Low), 60 of 60 explanations usable, forms in `forme/`. The lecturer writes the reference answers in `forme/Answer sheet.md` before reading `forme/Rating form.md`; not done yet. Results: `report/REVISION-NOTES.md`, "Scoring cases"; files in `~/netseer-data/evidence/scoring-cases/`.
+10. **A2 on `RUSSEL merged`.** Done 2026-12-26: the A2 revision matches P1 exactly (795 cases, 33 rule runs, 19 linked cases); current code gives 51 cases by design. Results: `report/REVISION-NOTES.md`, "A2 repeated on the merged capture"; files in `~/netseer-data/evidence/a2-merged/`.
+
+Nothing is queued: `next` has no item to run until the owner adds one.
 
 **Blocked:** E1 held-out scoring, until an independent reviewer completes the episode labels.
 

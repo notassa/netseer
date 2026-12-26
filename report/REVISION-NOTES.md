@@ -104,7 +104,7 @@ Nine of the ten High cases disappear or lose High; the one left is scan case 339
 
 ### B0 repeated on the merged capture (2026-12-25)
 
-**This is the current baseline.** The owner chose the merged webserver capture, `log.pcap` in `~/netseer-data/ait-webserver/logs/suricata/`, as the RF-1 dataset. It holds 2,364,461 packets from 2022-01-20 13:17:28.097486 to 2022-01-25 06:56:56.499919 UTC, the sum of the two rotations (2,065,276 + 299,185). `RUSSEL merged` (analysis 18) contains it. `RUSSEL` (analysis 15) and every other AIT measurement in this file, including K1, G1, A2 and E1, use the first rotation only.
+**This is the current baseline.** The owner chose the merged webserver capture, `log.pcap` in `~/netseer-data/ait-webserver/logs/suricata/`, as the RF-1 dataset. It holds 2,364,461 packets from 2022-01-20 13:17:28.097486 to 2022-01-25 06:56:56.499919 UTC, the sum of the two rotations (2,065,276 + 299,185). `RUSSEL merged` (analysis 18) contains it. `RUSSEL` (analysis 15) and every other AIT measurement in this file, including the first K1, G1, A2 and E1 runs, use the first rotation only unless its section says it was repeated on the merged capture.
 
 | Item | First rotation (B0) | Merged |
 |---|---:|---:|
@@ -277,6 +277,31 @@ Each fired R1–R4 run has a versioned record in the existing case evidence JSON
 On the pinned RUSSEL input, A2 matched P1's ordered alert and group rows, 673 case memberships, titles, factors and scores. The check reconciled all 26,086 groups and verified 26 scoped rule runs across 14 linked cases. A synthetic live tick retained its case ID and refreshed its links after the database connection reopened and the EVE tail advanced. A separate check committed a rebuild during a case detail read and verified that the detail retained a consistent view of the case, groups and alerts.
 
 A separate synthetic timing check placed five same-signature groups 30 minutes apart. The current quiet-gap rule linked them into one R2 case spanning 120 minutes. A scratch variant with a 30-minute total-span cap produced five single-group cases. A2 retains the existing gap semantics. The synthetic comparison records the membership trade-off without selecting a new production limit.
+
+### A2 repeated on the merged capture (2026-12-26)
+
+Input: the pinned B0 database and EVE, 1,137,942 stored alerts. All comparisons ran on copies. Files: `~/netseer-data/evidence/a2-merged/`.
+
+**The A2 change alone (`7be0320` against P1 `ac55260`).** Alerts, groups, memberships, titles, factors and scores are identical: 29,694 groups and 795 cases. It stored 33 rule runs (29 R1, 4 R2) in 19 linked cases; 776 cases have a single group. Every run's group IDs, first and last times and rule names agree with the stored groups.
+
+**Current code (`395ab62`, model A5-2.0) against P1, same stored alerts.** The results differ by design: A5-2.0 leaves out checksum alerts, makes one case per address pair within 5 hours of its first alert, and scores by the worst Suricata priority. R1–R4 runs no longer exist, and the old factors have no counterpart to compare.
+
+| | P1 | Current |
+|---|---|---|
+| Alerts in cases | 1,137,942 | 72,235 |
+| Alert groups | 29,694 | 86 |
+| Cases | 795 | 51 |
+| High / Medium / Low / Note | 10 / 79 / 539 / 167 | 2 / 3 / 46 / 0 |
+
+- The 1,065,707 left-out alerts are all checksum alerts (sid 2200074: 1,064,720; sid 2200075: 987).
+- Of P1's 795 cases, 677 held only those alerts, 101 map to one current case and 17 are split. Of the current cases, 23 combine several P1 cases.
+- Six cases hold identical alerts on both sides; 2 of them keep the same title and 2 the same band. No score matches, because the scales differ.
+- Of P1's 10 High cases, 1 stays High, 2 become Medium and 7 become Low. The other current High case, an Nmap scan from 192.168.230.122, was Low in P1.
+- All 51 current link records match their groups. Memberships, bands and scores match a separate recalculation from the alerts. No case has the multi-tactic flag.
+
+**Fresh ingest.** Processing the EVE again with current code gives 50 cases. The one alert that differs is NetSeer's own port-scan alert: the new rule places it at 2022-01-24 03:57:02 instead of 2022-01-20 15:30:17, so it joins the Nmap case.
+
+**Limits.** This shows what changed, not which grouping is more accurate; no attack labels were used. The merged-capture reductions reported under B0 (29,694 groups, 795 cases) describe the old model, not the current app.
 
 ### K1 · Offline retrieval candidate
 
