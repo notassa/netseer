@@ -16,7 +16,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 | K1 two-branch retrieval | Offline export checked | Independent relevance labels, sufficiency after truncation, model integration |
 | G1 checked guidance | Offline contract checked | Dashboard integration, independent quality review |
 | U1 first check in the UI | Done | Independent review of action quality |
-| K2 operational retrieval in the app | Not started | K1 and G1 reruns, owner's approval of the CONCEPTS A6 edit and the ticket (CURRENT-PLAN §9) |
+| K2 operational retrieval in the app | Not started | K1 and G1 reruns (CONCEPTS A6 edit and ticket approved 2026-12-26; CURRENT-PLAN §9) |
 | K3 dense retrieval experiment | Optional, blocked | Independent relevance labels that show BM25 misses |
 | E1 locked experiments | **Blocked** | Needs B0's labels and split. All 14 Chapter 5 result cells stay blank until measured |
 
@@ -39,7 +39,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 3. **ACP rules: held-out check.** Only after item 2 is committed. Merge the 2023-02-20 captures (recipe in the evidence `README.txt`), replay them on a database copy with the code before and after item 2, and run `label_check.py` on both. Done when: both results are recorded in `report/REVISION-NOTES.md` whatever they show, and no rule was changed because of them.
 4. **K1 on the merged capture.** Done when: exact, BM25 and combined exports exist for a case, the mandatory facts match across methods, and each observation traces to its EVE line.
 5. **G1, then the E1 trial run.** Done when: the G1 reply contract and fallback checks pass on the new K1 export, and the development pilot is repeated with the local model. Not held-out scoring.
-6. **K2 operational retrieval in the app** (CURRENT-PLAN §9). Needs the owner's approval of the CONCEPTS A6 edit first. Done when: an offline case's explanation can cite related flow, DNS or HTTP records, the page stays responsive, and fixtures K01, K03, A06 and G01 pass.
+6. **K2 operational retrieval in the app** (CURRENT-PLAN §9). CONCEPTS A6 edit approved 2026-12-26. Done when: an offline case's explanation can cite related flow, DNS or HTTP records, the page stays responsive, and fixtures K01, K03, A06 and G01 pass.
 7. **A2 on `RUSSEL merged`.** Done when: current code's groups, memberships, titles, factors and scores are compared with P1 (`ac55260`) on the merged input, rule runs and linked cases are counted, and the result is recorded. Input: `b0-merged/`.
 8. **LLM reply length.** Done when: the cause of the two 900-token replies is shown from `b0-merged/model/` or new runs, and a fix is proposed. Don't apply it without the owner's OK.
 

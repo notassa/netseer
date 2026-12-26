@@ -112,6 +112,8 @@ The knowledge base lives in SQLite (`ai/kb/build_kb.py`), **built offline** once
 
 Retrieval is hybrid and deterministic first: keyed lookup (SID → rule → technique → mitigations), then SQLite **FTS5/BM25** over playbooks. Embeddings are out of scope.
 
+**Operational retrieval (offline cases).** *Approved by the owner 2026-12-26, not built yet: "Up next", K2, in `docs/README.md`.* For a case's first 5 alert groups, NetSeer retrieves up to 5 related flow, DNS or HTTP records from the same capture's `eve.json`. Each gets an `E#` ID, traces to its EVE line, and is part of the cache key. They are kept separate from `K#` knowledge and never change the ACP score. Reading runs in the background; missing records are listed in `unknowns[]`. Live cases are unchanged.
+
 **Retrieval methods (C5, for evaluation).** `exact` = keyed lookup only (rules, techniques, mitigations, classtypes); `bm25` = playbooks only, queried with the classtypes, techniques and signature words; `both` = exact then BM25 (what the app uses). Every retrieved item records its `method`, `rank` (1-based within its method), raw FTS5 `bm25` value (playbooks only; lower is better in SQLite) and `source` table; the bundle records `kb_version` (the KB file's modification time, UTC). Items are deduplicated by (kind, key).
 
 **Retrieved-evidence confidence (0–3, before generation).** Each Prompt Maker intent names the knowledge kinds it needs:

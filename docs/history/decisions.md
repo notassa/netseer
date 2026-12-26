@@ -138,7 +138,11 @@ The owner started the plan with its recommended choices unchanged. Details and t
 - ACP stays deterministic, with no machine learning.
 - **Approved (owner, 2026-12-26):** Elastic entity risk scoring replaces the A5 model, and same-address cases replace R1–R4, including the 5 h window, which comes from an example value in Microsoft's API reference. Splunk was not chosen: it needs an impact and confidence per detection, and its tactic threshold differs between versions. Accepted trade-offs: no Critical cases, and a scan of many hosts gives one case per host. Audit: `~/netseer-data/evidence/acp-accuracy/proposal-sourced-rules.md`.
 
+### K2 operational retrieval (owner, 2026-12-26)
+- **CONCEPTS A6 edit and the K2 ticket approved.** Build after the K1 and G1 reruns.
+
 ### Report objectives (owner, 2026-12-26)
+- **A lecturer will do the user test.** Whether the lecturer also acts as the independent reviewer is not decided.
 - **The report targets small networks in general, not Oriental Tech.** The supervisor asked for this. Oriental Tech stays as the iFYP industry partner; the original plan to capture its network is dropped.
 - **The owner's problem statement is the official one** (§1.3), with grammar fixes and a source added for the third reason (Alhuzali, 2025).
 - **The owner's aim is the official one** and replaces the report's earlier wording (§1.4).
