@@ -286,6 +286,24 @@ The pinned RUSSEL replay case 1 and the “What should I do now?” intent expor
 
 The rule KB stores SID without revision. Candidate exports expose that gap and keep the original rubric labeled as knowledge coverage. Capture locators establish where an observation came from. Independent relevance, revision-qualified guidance, token-budget sufficiency and live-run provenance remain open.
 
+### K1 repeated on the merged capture (2026-12-26)
+
+Same exporter and the "What should I do now?" intent, on the pinned merged alerts and EVE from B0. Groups and cases were rebuilt on a copy with the current rules (model A5-2.0): 86 groups, 51 cases. Exported: both High cases and one of the three Medium cases, which tie at 47.
+
+| Case | Band | Mandatory facts | References: exact, BM25, combined | Observations |
+|---|---|---:|---|---|
+| 34 Nmap user agent, 172.19.131.174 to 172.19.130.68 | High | 9 | 5, 2, 7 | 4 flow, 1 HTTP |
+| 33 Nmap user agent, 192.168.230.122 to 172.19.130.68 | High | 6 | 4, 2, 6 | 1 flow, 1 HTTP |
+| 32 403 Forbidden, 172.19.130.68 to 192.168.230.122 | Medium | 9 | 4, 2, 6 | 2 flow, 3 HTTP |
+
+- **Facts:** identical across the three methods and equal to the export without observations.
+- **Tracing:** a separate script read the EVE lines itself. All 12 observations share flow ID, protocol and endpoints with their alert lines, HTTP ones also the transaction ID, and none is later than the case's last alert. All 12 anchor alerts match their stored records.
+- **Gaps shown:** case 32 reached the cap of five observations and says so.
+- **Cost:** case 34 took 16.63 s and 48,304 KiB peak RSS for 1,498,284 lines (1,024,370,128 bytes), three exports, no model. One run.
+- **Limits:** this shows that observations are traceable, not that they are relevant or that explanations improve. No DNS observation came up. Case 1 of the first rotation included checksum alerts, which the current rules leave out of cases, so the two runs are not a before and after.
+
+Scripts and outputs: `~/netseer-data/evidence/k1-merged/`.
+
 ### G1 · Offline checked guidance
 
 The offline evaluator exports a strict selection request and a canonical result for each retrieval method. A context ID binds the selection to the case's alert membership, EVE snapshot, retrieved references, item budget, intent and guidance policy. The reply selects a read-only step and, when required, one admitted observation. NetSeer renders the typed observation, first check, case band and evidence limits. Missing and rejected replies yield a deterministic case-alert check. Rejected text is retained in the private result outside the guidance fields.

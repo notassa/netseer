@@ -13,10 +13,10 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 | B0 freeze baseline and data | In progress | Repeated on the merged capture. Independent episode labels, cross-host clock bounds, split, stage limits |
 | A1 neutral wording | Done | – |
 | A2 link provenance | Done | Quiet-gap linking kept; bounded groups not adopted |
-| K1 two-branch retrieval | Offline export checked | Independent relevance labels, sufficiency after truncation, model integration |
+| K1 two-branch retrieval | Offline export checked, repeated on the merged capture | Independent relevance labels, sufficiency after truncation, model integration |
 | G1 checked guidance | Offline contract checked | Dashboard integration, independent quality review |
 | U1 first check in the UI | Done | Independent review of action quality |
-| K2 operational retrieval in the app | Not started | K1 and G1 reruns (CONCEPTS A6 edit and ticket approved 2026-12-26; CURRENT-PLAN §9) |
+| K2 operational retrieval in the app | Not started | G1 rerun (CONCEPTS A6 edit and ticket approved 2026-12-26; CURRENT-PLAN §9) |
 | K3 dense retrieval experiment | Optional, blocked | Independent relevance labels that show BM25 misses |
 | E1 locked experiments | **Blocked** | Needs B0's labels and split. All 14 Chapter 5 result cells stay blank until measured |
 
@@ -32,8 +32,8 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 1. **ACP rules: sources and proposal.** Done 2026-12-26.
 2. **ACP rules: build and popup.** Done 2026-12-26 (model A5-2.0). Results: `report/REVISION-NOTES.md`, "ACP sourced rules, before and after"; files in `~/netseer-data/evidence/acp-accuracy/item2-after/`. The report text still describes the old model.
-3. **ACP rules: held-out check.** Done 2026-12-26, no rule changed. High got worse (12 of 14 malicious to 2 of 7), Medium and Low got better. Results: `report/REVISION-NOTES.md`, "ACP sourced rules, held-out day". **`next` now means item 4.**
-4. **K1 on the merged capture.** Done when: exact, BM25 and combined exports exist for a case, the mandatory facts match across methods, and each observation traces to its EVE line.
+3. **ACP rules: held-out check.** Done 2026-12-26, no rule changed. High got worse (12 of 14 malicious to 2 of 7), Medium and Low got better. Results: `report/REVISION-NOTES.md`, "ACP sourced rules, held-out day".
+4. **K1 on the merged capture.** Done 2026-12-26: passed on 3 cases. Results: `report/REVISION-NOTES.md`, "K1 repeated on the merged capture"; files in `~/netseer-data/evidence/k1-merged/`. **`next` now means item 5.**
 5. **G1, then the E1 trial run.** Done when: the G1 reply contract and fallback checks pass on the new K1 export, and the development pilot is repeated with the local model. Not held-out scoring.
 6. **K2 operational retrieval in the app** (CURRENT-PLAN §9). CONCEPTS A6 edit approved 2026-12-26. Done when: an offline case's explanation can cite related flow, DNS or HTTP records, the page stays responsive, and fixtures K01, K03, A06 and G01 pass.
 7. **LLM reply length.** Done when: the cause of the two 900-token replies is shown from `b0-merged/model/` or new runs, and a fix is proposed. Don't apply it without the owner's OK.

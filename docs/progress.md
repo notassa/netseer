@@ -4,6 +4,7 @@ Last updated: 2026-12-26
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-26] Repeat the K1 evidence retrieval check on the merged capture: passed on 3 cases, no code changed
 - [2026-12-26] Check the sourced ACP rules on the held-out CTU day: High worse, Medium and Low better, no rule changed
 - [2026-12-26] Fix "database is locked" failures when a page loads while an analysis saves its devices (offline and live)
 - [2026-12-26] Add an index on `case_groups(group_id)` so case rebuilds are fast
