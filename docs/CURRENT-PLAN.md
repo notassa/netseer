@@ -38,7 +38,11 @@ Use the report toolchain and preserve table syntax, citations, university format
 
 ### Proposed text for Chapter 1
 
-**Problem.** A small-office administrator may see several technical alerts for one activity. The same rule can also match routine traffic involving many devices. An explanation that converts this pattern directly into an attack label can prompt unnecessary intervention. Administrators need a concise account of what the sensor recorded, what remains uncertain and which record or person to check next.
+**Problem.** Small offices face issues in understanding their IDS alerts. While low-cost intrusion detection is now available for small networks, it is still quite a challenge for non-expert users to interpret intrusion detection alerts. Suricata and other tools generate technically detailed alerts, which are suitable for the trained analyst and not the home office, small business or educational laboratory administrator. This means that the user might not know which alerts to act on, how related alerts are connected, or how to take appropriate action. There are a few reasons behind this issue.
+
+First, raw alerts are presented as stand-alone and devoid of context, which makes them hard to understand. The high volume of alerts and false alerts adds to this, leading to alert fatigue and missed alerts (Bhusal & Rastogi, 2022; Albasheer et al., 2022). Secondly, although there are existing dashboards and Security Information and Event Management (SIEM) platforms, small network administrators may find them difficult to use, as they need to be configured and require a certain level of expertise to operate (Manzoor et al., 2024). Lastly, AI language models can put together explanations, but without structured evidence these explanations may be incorrect or hallucinated (Alhuzali, 2025).
+
+Thus, it is necessary to have a solution that creates structured, contextualised alerts and presents understandable, evidence-based explanations to non-expert users, without trying to replace the detection engine or become a complete SIEM.
 
 **Aim.** This project aims to develop an AI-assisted explainable alert interpretation system that improves the understanding and usability of intrusion detection outputs for non-expert users in Oriental Tech's network environment.
 
