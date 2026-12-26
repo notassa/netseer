@@ -12,16 +12,17 @@ Agent rules: `AGENTS.override.md`, "dump.md: idea inbox". Reviewed keeps the fiv
 
 ## Up next
 Kept in step with `docs/README.md`, which has the details.
-1. ACP fix: fewer false Critical cases, better grouping (needs your approval below)
-2. ACP held-out check: test the fix on a CTU day not used to design it
-3. A2: rerun the case-link check on `RUSSEL merged`
-4. K1: rerun the evidence retrieval check on the merged capture
-5. G1: rerun the guidance check, then the E1 trial run with the local AI
-6. K2: use related network records in the app's explanations (needs your approval of the CONCEPTS edit)
-7. LLM: find out why 2 of 8 local AI replies ran too long, and propose a fix
+1. ACP sources: find a source for every rule and number, and propose the new rules (no code)
+2. ACP build: the approved rules, plus a "How this works" popup on the case page (needs your approval of item 1)
+3. ACP held-out check: test the new rules on a CTU day not used to design them
+4. A2: rerun the case-link check on `RUSSEL merged`
+5. K1: rerun the evidence retrieval check on the merged capture
+6. G1: rerun the guidance check, then the E1 trial run with the local AI
+7. K2: use related network records in the app's explanations (needs your approval of the CONCEPTS edit)
+8. LLM: find out why 2 of 8 local AI replies ran too long, and propose a fix
 
-Your decision before item 1: approve the new ACP rules listed under "Owner decision" in `docs/README.md`?
-Your decision before item 3: leave "invalid checksum" alerts out of ACP?
+Your decision after item 1: approve the sourced ACP rules it proposes?
+Your decision before item 4: leave "invalid checksum" alerts out of ACP?
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Inbox

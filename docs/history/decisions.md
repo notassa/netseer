@@ -130,3 +130,9 @@ The owner started the plan with its recommended choices unchanged. Details and t
 - **RF-1 stays on the webserver capture.** The labelled service scan (12 Nmap alerts) is an ACP case study, not an accuracy score. The other labelled attack steps raise no recognisable alerts on this sensor.
 - **Reference data:** line labels from AIT Log Data Set V2.1, with `labels.csv` for phase times only. The AMiner and Wazuh JSON files are not ground truth.
 - **Primary replay is CTU-SME-11** (owner, 2026-12-25; replaces AIT `russellmitchell` in that role). Reason: one flat /24 with mixed client devices, and per-flow labels. Four devices, 22 February 2023, one pcap each. The AIT webserver results stay as the completed baseline and ACP case study.
+
+### Sourced ACP rules (owner, 2026-12-26)
+- **Every ACP rule and number needs a source** (recent paper or industry practice). If no source gives the number, the rule is removed; "adapted" numbers are not accepted. This covers existing rules too.
+- **The scoring model may be replaced** (Munir 2014 and OWASP) if a published one fits better. The exact rules still need the owner's approval.
+- **A "How this works" popup** shows how the rules work and their sources, on the case page only.
+- ACP stays deterministic, with no machine learning.

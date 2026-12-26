@@ -4,6 +4,7 @@ Last updated: 2026-12-26
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-26] Replace the queued ACP fix with sourced-only rules: "Up next" items 1 (sources and proposal), 2 (build and popup), 3 (held-out check); no app code changed
 - [2026-12-26] Diagnose ACP faults on the CTU replay and queue the fix and a held-out check as "Up next" items 1 and 2; no app code changed
 - [2026-12-25] Prepare the merged, de-duplicated CTU-SME-11 capture for upload (2,568,694 packets, 1.52 GB, outside git)
 - [2026-12-25] Make CTU-SME-11 the primary replay in the plan and report text; four device captures and labels stored outside the repo, not yet run through ACP
