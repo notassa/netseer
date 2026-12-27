@@ -3,9 +3,10 @@
 {% block title %}Devices{% endblock %}
 {% macro unk(v) %}{% if v is none or v == "" %}<span class="unknown">unknown</span>{% else %}{{ v }}{% endif %}{% endmacro %}
 {% macro svc(s) %}<span class="badge">{{ s.port }}/{{ s.proto }}{% if s.app %} {{ s.app }}{% endif %}</span> {% endmacro %}
-{# First 3 services; the rest fold into a click-to-expand list so long rows stay short. #}
+{# First 3 services; the rest fold into a click-to-expand list so long rows stay short. Past max_services only a count is shown. #}
 {% macro services(list) %}{% for s in list[:3] %}{{ svc(s) }}{% else %}<span class="unknown">none seen</span>{% endfor %}
-{%- if list | length > 3 %}<details class="more"><summary>+{{ list | length - 3 }} more</summary>{% for s in list[3:] %}{{ svc(s) }}{% endfor %}</details>{% endif %}{% endmacro %}
+{%- if list | length > 3 %}<details class="more"><summary>+{{ list[3:max_services] | length }} more</summary>{% for s in list[3:max_services] %}{{ svc(s) }}{% endfor %}</details>{% endif %}
+{%- if list | length > max_services %} <span class="muted">{{ '{:,}'.format(list | length - max_services) }} more not shown</span>{% endif %}{% endmacro %}
 {% block content %}
 <h1>Devices</h1>
 {% if not selected %}

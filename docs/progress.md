@@ -4,6 +4,7 @@ Last updated: 2026-12-27
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-27] Devices page lists at most 50 services per device, identified ones first, then a count of the rest; 530 tests
 - [2026-12-27] Process time in the analysis pop-up counts up while an offline analysis runs; 528 tests
 - [2026-12-27] Analyses table shows only ID, Name, Mode and Created (UTC), the rest is in the row's pop-up; the note box there has a fixed size and scrolls; 528 tests
 - [2026-12-27] Crash audit: tests can no longer start or stop the real scan and capture units; `startnetseer.sh` also writes `netseer.log`; 528 tests

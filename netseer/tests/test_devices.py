@@ -452,6 +452,36 @@ def test_devices_grouped_by_mac(analysed):
     assert page.count("Same MAC") == 2
 
 
+def _service_cells(client, conn, services: list[dict]) -> list[list[str]]:
+    """Badges of 192.168.100.24 in the table, the attribution modal and its pop-up, plus the "not shown" note."""
+    conn.execute("UPDATE devices SET services_json = '[]' WHERE analysis_id = 1")
+    conn.execute("UPDATE devices SET services_json = ? WHERE analysis_id = 1 AND ip = '192.168.100.24'",
+                 (json.dumps(services),))
+    conn.commit()
+    cells = [c for c in re.findall(r"<td>(.*?)</td>", client.get("/devices").text, re.S) if 'class="badge">21/tcp' in c]
+    return [re.findall(r'<span class="badge">(.*?)</span>', c) + re.findall(r"[\d,]+ more not shown", c) for c in cells]
+
+
+def test_long_service_list_is_capped_with_identified_first(analysed):
+    services = [{"port": 21, "proto": "tcp", "app": "ftp"}, {"port": 22, "proto": "tcp", "app": None},
+                {"port": 23, "proto": "tcp", "app": "failed"}, {"port": 24, "proto": "tcp", "app": "ftp-data"}]
+    services += [{"port": p, "proto": "tcp", "app": "failed"} for p in range(1000, 5000)]
+    services.append({"port": 60000, "proto": "tcp", "app": "http"})
+    cells = _service_cells(*analysed, services)
+    assert len(cells) == 3
+    for cell in cells:
+        assert cell[:5] == ["21/tcp ftp", "60000/tcp http", "24/tcp ftp-data", "23/tcp failed", "1000/tcp failed"]
+        assert len(cell) == 51 and cell[-1] == "3,955 more not shown"
+
+
+def test_service_list_of_fifty_is_unchanged(analysed):
+    services = [{"port": p, "proto": "tcp", "app": "http" if p == 70 else None} for p in range(21, 71)]
+    cells = _service_cells(*analysed, services)
+    assert len(cells) == 3
+    for cell in cells:
+        assert cell == [f"{p}/tcp" for p in range(21, 70)] + ["70/tcp http"]
+
+
 def test_router_mac_not_grouped(analysed):
     client, conn = analysed
     conn.execute("UPDATE devices SET mac = '00:50:56:00:00:01' WHERE analysis_id = 1 "

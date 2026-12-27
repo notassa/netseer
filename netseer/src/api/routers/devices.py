@@ -24,6 +24,16 @@ from netseer.src.engine.scorer import device_bands, device_levels
 
 router = APIRouter()
 
+MAX_SERVICES = 50   # services listed per device; the page says how many more there are
+UNIDENTIFIED_RANK = {"ftp-data": 1, "failed": 2, None: 3}
+
+
+def order_services(services: list[dict]) -> list[dict]:
+    """Port order; a list too long to show in full puts the identified services first."""
+    capped = len(services) > MAX_SERVICES
+    return sorted(services, key=lambda s: (UNIDENTIFIED_RANK.get(s.get("app"), 0) if capped else 0,
+                                           s["port"], s["proto"]))
+
 
 def set_device_type(conn: sqlite3.Connection, device_id: int, device_type: str) -> None:
     """Record a device's type (context, not scored) and mark it attributed."""
@@ -59,7 +69,7 @@ def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
         for r in rows:
             d = dict(r)
             d["randomised"] = is_randomised(r["mac"])
-            d["services"] = json.loads(r["services_json"] or "[]")
+            d["services"] = order_services(json.loads(r["services_json"] or "[]"))
             d["profile"] = json.loads(r["profile_json"] or "{}")
             d["risk_label"] = levels.get(r["ip"], "Unknown")
             d["worst_band"] = bands.get(r["ip"])
@@ -112,7 +122,7 @@ def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
                     if k not in seen:
                         seen.add(k)
                         svc.append(s)
-            row["services"] = sorted(svc, key=lambda s: (s["port"], s["proto"]))
+            row["services"] = order_services(svc)
             device_rows.append(row)
     networks = ensure_networks(conn, selected) if selected is not None else []
     pending = [d for d in devices if not d["attributed"]]
@@ -120,6 +130,7 @@ def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
     return render(request, "devices.html", {
         **ctx,
         "devices": devices,
+        "max_services": MAX_SERVICES,
         "device_rows": device_rows,
         "networks": networks,
         "pending": pending,
