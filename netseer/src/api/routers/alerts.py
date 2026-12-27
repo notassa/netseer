@@ -197,6 +197,7 @@ def alerts_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         "packets": packet_series(conn, selected["id"], minutes),
         "alert_counts": alert_series(conn, selected["id"], minutes),
         "top_devices": top_devices(conn, selected["id"]),
+        "top_ports": top_ports(conn, selected["id"]),
         "device_types": DEVICE_TYPE_LABEL,
         "mix": alert_mix(conn, selected["id"]),
         "options": {col: distinct_values(conn, f"SELECT {col} AS v FROM alerts WHERE analysis_id = ?", (selected["id"],))
@@ -294,6 +295,17 @@ def top_devices(conn: sqlite3.Connection, analysis_id: int, limit: int = 5) -> l
         "COUNT(*) AS total FROM devices d JOIN alerts a ON a.analysis_id = d.analysis_id "
         "AND (a.src_ip = d.ip OR a.dest_ip = d.ip) WHERE d.analysis_id = ? GROUP BY d.ip "
         "ORDER BY total DESC, d.ip LIMIT ?", (analysis_id, limit)).fetchall()
+
+
+def top_ports(conn: sqlite3.Connection, analysis_id: int, limit: int = 10) -> list[dict]:
+    """The protocol + destination port pairs with the most alerts; rows without a port (e.g. ICMP) are skipped."""
+    rows = conn.execute(
+        "SELECT proto, dest_port, COUNT(*) AS n FROM alerts WHERE analysis_id = ? AND dest_port IS NOT NULL "
+        "GROUP BY proto, dest_port ORDER BY n DESC, proto, dest_port LIMIT ?",
+        (analysis_id, limit),
+    ).fetchall()
+    return [{"label": f"{r['proto'].upper() if r['proto'] else 'unknown'} {r['dest_port']}", "count": r["n"]}
+            for r in rows]
 
 
 def default_bin_minutes(conn: sqlite3.Connection, analysis_id: int) -> int:

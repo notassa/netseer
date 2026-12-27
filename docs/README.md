@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-27)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 532 passed (2026-12-27, `docs/history/build-record.md`).
+- **Last recorded full test run:** 544 passed (2026-12-27, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -31,10 +31,6 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-2. **Top targeted ports chart on the Alerts page** (approved 2026-12-27). In session 23, TCP 6881 and UDP 111 carry about 79% of the 428,188 alerts.
-   - Build: horizontal bars of alert counts by protocol + destination port, top 10, labels like `TCP 6881`, in the Alert overview. Query the `alerts` table in `netseer/src/api/routers/alerts.py` (beside `top_devices`); reuse the "Detected Alert Classes" bar style (`netseer/web/templates/alerts.html:186`). Skip alerts without a port.
-   - Docs: Alerts row of CONCEPTS A10, brief §9. Out of scope: scoring, schema, ingest.
-   - Finish check: a test for order, limit and alerts without a port; full suite passes; browser check of session 23 on a database copy.
 3. **Destination port pie on the Network page** (approved 2026-12-27, with the new `kind = 'port'` rows in `proto_stats`). In session 23, 62.2% of bytes have an unknown app protocol, and TCP 6881 is 60.9% of those bytes.
    - Build: a third pie in the Protocols card, top 7 + Other, labels like `TCP 6881`. Count ports in `_proto` (`netseer/src/engine/logger.py`) for the whole network only (`ip = ''`); reuse `netseer/web/static/js/protopies.js`. The server makes the top 7 + Other in the selected data unit: session 23 has 94,485 distinct ports.
    - Docs: Network row of CONCEPTS A10, brief §9, the `kind` comment in `schema.sql`. Out of scope: device pop-ups, new tables or columns. Older sessions show the pie only after a re-analysis, which replaces their device types.

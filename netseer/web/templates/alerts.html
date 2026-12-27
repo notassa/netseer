@@ -34,6 +34,13 @@
     {% else %}<p class="muted">No alerts in this analysis.</p>{% endif %}
   </div>
   <div class="card">
+    <h2 style="margin-top:0">Top targeted ports</h2>
+    {% if top_ports %}
+    <div class="mix-scroll" tabindex="0" role="region" aria-label="Top targeted ports, scrollable"><div class="chart-box" id="ports-box"><canvas id="ports-chart"></canvas></div></div>
+    <div class="field-hint">Destination ports with the most alerts (top 10). Alerts without a port, such as ICMP, are not counted.</div>
+    {% else %}<p class="muted">No alerts with a destination port.</p>{% endif %}
+  </div>
+  <div class="card">
     <h2 style="margin-top:0">Top 5 devices by alerts</h2>
     <div id="alerts-top-devices" data-live>
     {% if top_devices %}
@@ -132,6 +139,7 @@
 <script src="/static/js/binsettings.js"></script>
 <script src="/static/js/chartscroll.js"></script>
 <script type="application/json" id="alerts-mix-data">{{ mix | tojson }}</script>
+<script type="application/json" id="alerts-ports-data">{{ top_ports | tojson }}</script>
 <script>
 (function () {
   const css = getComputedStyle(document.documentElement);
@@ -146,6 +154,7 @@
   const binLabel = m => (m % 60 === 0 ? `${m / 60} h` : `${m} min`);
   const seriesAppliers = [];
   let mixChart = null;
+  let portsChart = null;
   document.querySelectorAll(".chart-box[data-series]").forEach(box => {
     const key = box.dataset.series, [rows, api, color] = series[key];
     const card = box.closest(".card");
@@ -225,11 +234,39 @@
     mixChart = chart;
   }
 
+  let ports = JSON.parse(document.getElementById("alerts-ports-data").textContent);
+  const portsCanvas = document.getElementById("ports-chart");
+  if (portsCanvas) {
+    const chart = new Chart(portsCanvas, {
+      type: "bar", data: { labels: [], datasets: [{ data: [], backgroundColor: accent }] },
+      options: { indexAxis: "y", maintainAspectRatio: false,
+                 plugins: { legend: { display: false },
+                            tooltip: { callbacks: { title: items => items.length ? items[0].label : "",
+                                                    label: c => ` ${c.raw} alerts` } } },
+                 scales: { x: { beginAtZero: true, title: { display: true, text: "Alerts" },
+                                ticks: { precision: 0 } } } }
+    });
+    const show = () => {
+      chart.data.labels = ports.map(p => p.label);
+      chart.data.datasets[0].data = ports.map(p => p.count);
+      document.getElementById("ports-box").style.height = Math.max(160, ports.length * 30 + 44) + "px";
+      chart.resize();
+      chart.update();
+    };
+    document.addEventListener("live:updated", e => {
+      const el = e.detail.doc.getElementById("alerts-ports-data");
+      ports = el ? JSON.parse(el.textContent) : ports;
+      show();
+    });
+    show();
+    portsChart = chart;
+  }
+
   // The overview starts open but can be collapsed, so resize the mix chart when reopened.
   const overview = document.getElementById("alerts-overview");
   if (overview) {
     overview.addEventListener("toggle", () => {
-      if (overview.open) requestAnimationFrame(() => { if (mixChart) mixChart.resize(); });
+      if (overview.open) requestAnimationFrame(() => { if (mixChart) mixChart.resize(); if (portsChart) portsChart.resize(); });
     });
   }
 
