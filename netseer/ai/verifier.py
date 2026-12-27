@@ -43,10 +43,10 @@ SSDP_NEGATION = re.compile(r"\b(?:not|no|never|cannot|can't|isn't|wasn't|without
 SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
 
-def parse(raw: str) -> tuple[ExplainOutput | None, str | None]:
-    """Check 1: the reply as ExplainOutput, or (None, why it failed)."""
+def parse(raw: str, model: type[ExplainOutput] = ExplainOutput) -> tuple[ExplainOutput | None, str | None]:
+    """Check 1: the reply as `model`, or (None, why it failed)."""
     try:
-        return ExplainOutput.model_validate_json(raw), None
+        return model.model_validate_json(raw), None
     except ValidationError as exc:
         return None, f"the reply does not match the schema ({exc.error_count()} errors)"
 

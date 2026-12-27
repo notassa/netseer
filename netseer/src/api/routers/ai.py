@@ -8,13 +8,14 @@ import sqlite3
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from markupsafe import Markup, escape
 
-from netseer.ai import explain, guidance, prompt_maker
+from netseer.ai import explain, guidance, prompt_maker, summary
 from netseer.ai.prompt_maker import INTENTS
 from netseer.ai.schemas import ExplainOutput
 from netseer.ai.verifier import SENTENCE, verify
 from netseer.src.api.client import who
 from netseer.src.api.deps import get_db, layout_context, redirect, render, require_admin, require_user, verify_csrf
 from netseer.src.database.db import audit
+from netseer.src.engine.constants import DEVICE_TYPE_LABEL
 from netseer.src.engine.contextor import SSDP_DISCOVERY_TITLE
 
 router = APIRouter(dependencies=[Depends(require_user)])
@@ -150,12 +151,7 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
                       "verification": verification, "flags": verification["flags"],
                       "outdated": state.get("interpretation") != row["id"]}
 
-    summary_cases_rows = prompt_maker.summary_cases(conn, summary_analysis["id"]) if summary_analysis is not None else []
-    summary_case = summary_cases_rows[0] if summary_cases_rows else None
-
-    sampled_cases = []
-    if summary_analysis is not None and result and not result["outdated"]:
-        sampled_cases = summary_cases_rows
+    overall = summary.analysis_summary(conn, summary_analysis["id"]) if summary_analysis is not None else None
 
     history = conn.execute(
         "SELECT p.id, p.intent, p.model, p.created_at, p.latency_s, p.verification_json, "
@@ -184,8 +180,8 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         "result": result, "history": history, "summary_history": summary_history, "case_history": case_history,
         "sections": SECTIONS, "marked": marked, "check_names": CHECK_NAMES,
         "prompt_text": prompt_text, "summary_analysis": summary_analysis, "summary_available": summary_available,
-        "sampled_cases": sampled_cases, "history_is_selected": selected is not None and selected["id"] == analysis_id,
-        "summary_case": summary_case, "first_check": guidance.case_alert_check(),
+        "overall": overall, "types": DEVICE_TYPE_LABEL, "history_is_selected": selected is not None and selected["id"] == analysis_id,
+        "first_check": guidance.case_alert_check(),
         "evidence_limit": guidance.EVIDENCE_LIMIT, "alerts_review": guidance.ALERTS_REVIEW,
     })
 

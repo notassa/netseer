@@ -9,7 +9,7 @@ import pytest
 
 from netseer.src.api.deps import COLUMN_HELP, page_qs
 from netseer.src.api.routers.alerts import top_devices
-from netseer.src.api.routers.home import format_total
+from netseer.ai.summary import format_total
 from netseer.src.config import CONFIG_DIR, setting_defaults
 from netseer.src.database import db
 from netseer.src.engine import logger, oui

@@ -169,9 +169,7 @@
   {{ prompt_section() }}
 </div>
 
-{% set panel_case = summary_case %}
-{% set panel_raw_href = '/cases/' ~ summary_case.id ~ '#raw-alerts' if summary_case else '' %}
-{% include "_first_check.html" %}
+{% include "_overall_summary.html" %}
 
 {% if result %}
 <div class="card">
@@ -184,19 +182,12 @@
   {% else %}
   <h2>Summary</h2>
   <p>{{ marked(result.out.summary, result.flags) }}</p>
-  {{ actions_block() }}
-  <p>If you do not recognize the activity or it keeps happening, send IT the relevant case link and when the alerts appeared.</p>
+  {% if result.out.recommended_actions %}{{ actions_block() }}{% endif %}
   {% for key, heading in sections[1:] %}
   <h2>{{ heading }}</h2>
   <p>{{ marked(result.out[key], result.flags) }}</p>
   {% endfor %}
   {{ claims_block() }}
-  {% if sampled_cases %}
-  <h2>Cases sampled</h2>
-  <ul>
-    {% for c in sampled_cases %}<li>{{ band_chip(c.band) }} <a href="/cases/{{ c.id }}">{{ c.title }}</a></li>{% endfor %}
-  </ul>
-  {% endif %}
   {% endif %}
   {{ verifier_flags() }}
   {{ evidence_block() }}

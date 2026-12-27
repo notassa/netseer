@@ -1,0 +1,73 @@
+{% from "macros.html" import band_chip %}
+{% set ai = result.out if result and not result.outdated and result.out.raw is not defined else none %}
+{% set links_ok = selected and selected.id == summary_analysis.id %}
+<div class="card">
+  <h2>Overview</h2>
+  <p class="muted">{{ overall.period }}</p>
+  <p>NetSeer recorded {{ '{:,}'.format(overall.events) }} event{{ '' if overall.events == 1 else 's' }} and {{ '{:,}'.format(overall.counts.alerts) }} alert{{ '' if overall.counts.alerts == 1 else 's' }} across {{ '{:,}'.format(overall.counts.devices) }} device{{ '' if overall.counts.devices == 1 else 's' }} and {{ overall.traffic }} of traffic. The alerts form {{ '{:,}'.format(overall.counts.cases) }} case{{ '' if overall.counts.cases == 1 else 's' }}{% if overall.bands %}: {% for band, count in overall.bands %}{{ '{:,}'.format(count) }} {{ band }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}.</p>
+  {% if ai %}<p><span class="muted">AI:</span> {{ marked(ai.summary, result.flags) }}</p>{% endif %}
+
+  <h2>What was found</h2>
+  <p>Every case is counted once, under its most common alert class.</p>
+  <div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Alert class</th><th>Cases</th><th>Alerts</th><th>Highest band</th><th>Devices</th></tr></thead>
+    <tbody>
+    {% for c in overall.classes %}
+      <tr>
+        <td>{{ c.name }}{% if c.meaning %}<br><span class="muted">{{ c.meaning }}</span>{% endif %}</td>
+        <td>{{ '{:,}'.format(c.cases) }}</td>
+        <td>{{ '{:,}'.format(c.alerts) }}</td>
+        <td>{{ band_chip(c.band) }}</td>
+        <td>{{ c.devices }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if ai %}<p><span class="muted">AI:</span> {{ marked(ai.what_happened, result.flags) }}</p>{% endif %}
+
+  <h2>Devices at risk</h2>
+  {% if overall.devices %}
+  <ol>
+    {% for d in overall.devices %}
+    <li>{{ d.ip }}{% if d.hostname %} <span class="muted">{{ d.hostname }}</span>{% endif %} · {{ types[d.type] }} · risk {{ '%.0f' | format(100 * d.risk) }}%{% if d.top_case %} · main case: <a href="/cases/{{ d.top_case.id }}">{{ d.top_case.title }}</a>{% endif %}</li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p>No device in a Medium, High or Critical case.</p>
+  {% endif %}
+
+  <h2>Do first</h2>
+  {% if not overall.top_cases %}
+  <p>Nothing urgent was found: no case has a scored priority. {% if links_ok %}<a href="/alerts">Review the recorded alerts</a>{% else %}Review the recorded alerts{% endif %} as routine.</p>
+  {% else %}
+  <ol>
+    <li>
+      <strong>{% if overall.top_cases | length == 1 %}Triage this case first.{% else %}Triage these cases first.{% endif %}</strong> {% if overall.top_cases | length > 1 %}Check all of them quickly before you investigate one in depth.{% endif %} Do the hosts and times match activity you expect?
+      <ul>
+      {% for c in overall.top_cases %}
+        <li>{{ band_chip(c.band) }} <a href="/cases/{{ c.id }}#raw-alerts">{{ c.title }}</a> <span class="muted">{{ '{:,}'.format(c.n_alerts) }} alert{{ '' if c.n_alerts == 1 else 's' }} · {% if c.device_ip %}device risk {{ '%.0f' | format(100 * c.device_risk) }}% ({{ c.device_ip }}) · {% endif %}{{ c.n_tactics }} ATT&CK tactic{{ '' if c.n_tactics == 1 else 's' }} · {% if c.n_signatures >= 10 %}10 or more signatures{% else %}{{ c.n_signatures }} signature{{ '' if c.n_signatures == 1 else 's' }}{% endif %} · last seen {{ c.last_seen[:16] | replace('T', ' ') }} UTC</span></li>
+      {% endfor %}
+      </ul>
+      {% if overall.tied > 1 %}<p class="muted">{{ '{:,}'.format(overall.tied) }} cases share the top score. Ties are ordered by device risk, ATT&CK tactics, distinct signatures, then most recent activity.</p>{% endif %}
+      {% if overall.more %}<p>{% if links_ok %}<a href="/cases">{{ '{:,}'.format(overall.more) }} more scored cases</a>{% else %}{{ '{:,}'.format(overall.more) }} more scored cases{% endif %}</p>{% endif %}
+      {% if ai %}<p><span class="muted">AI:</span> {{ marked(ai.why_it_matters, result.flags) }}</p>{% endif %}
+    </li>
+    <li>
+      <strong>Look for related activity.</strong>
+      {% set ip = overall.top_cases[0].device_ip %}
+      {% if ip %}Review other alerts {% if links_ok %}<a href="/alerts?src_ip={{ ip | urlencode }}">from</a>{% else %}from{% endif %} and {% if links_ok %}<a href="/alerts?dest_ip={{ ip | urlencode }}">to</a>{% else %}to{% endif %} {{ ip }}. Has this happened before?{% else %}Review other alerts on the hosts in the first case. Has this happened before?{% endif %}
+    </li>
+    <li>
+      <strong>Decide and act.</strong>
+      <ul>
+        <li>Expected: note the reason and move to the next case.</li>
+        <li>Not sure: check the device itself: who uses it, what is running, and its recent logins and logs.</li>
+        <li>Confirmed: save the evidence, then isolate the device from the network. Fix the cause before you reconnect it.</li>
+      </ul>
+    </li>
+  </ol>
+  {% endif %}
+  <p class="muted">{{ evidence_limit }}</p>
+</div>

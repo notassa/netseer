@@ -6,9 +6,10 @@ import json
 
 import pytest
 
-from netseer.ai import explain, guidance, prompt_maker, verifier
+from netseer.ai import explain, prompt_maker, verifier
 from netseer.ai.llm_caller import OllamaBackend
-from netseer.ai.schemas import ExplainOutput
+from netseer.ai.schemas import ExplainOutput, SummaryOutput
+from netseer.ai.summary import analysis_summary
 from netseer.src.config import set_setting
 from netseer.src.database import db
 from netseer.src.engine.acp import run_acp
@@ -51,8 +52,6 @@ def clean_summary(evidence: dict) -> dict:
         "why_it_matters": f"Review the highest-ranked case first [{case['id']}].",
         "risk_explanation": "Each band rates the cases in it, as the breakdown shows.",
         "uncertainty": "Whether any attempt succeeded is unknown.",
-        "recommended_actions": [{"action": "Review the top case.", "reason": "It ranks highest.",
-                                 "refs": [case["id"]]}],
         "claims": [{"text": "Cases were found.", "refs": [overview["id"]]}],
     }
 
@@ -197,6 +196,7 @@ def test_ssdp_discovery_package_uses_observation_and_read_only_guidance(scored):
     assert all(k["kind"] != "classtype" for k in evidence["knowledge"])
     summary = prompt_maker.build_analysis_evidence(conn, 1)
     assert any("an SSDP discovery pattern" in f["text"] for f in summary["facts"] if f["kind"] == "case")
+    assert [c["name"] for c in analysis_summary(conn, 1)["classes"]] == ["SSDP discovery"]
 
 
 def test_normal_case_prompt_has_no_ssdp_rule_or_leftover_placeholder(case):
@@ -223,7 +223,10 @@ def test_output_schema_limits_case_and_keeps_analysis_plain(case):
     assert defs["Action"]["properties"]["refs"]["items"] == {"type": "string", "enum": ids}
     assert defs["Cited"]["properties"]["refs"]["items"] == {"type": "string", "enum": ids}
     analysis = explain.evidence_for(conn, 1, "summarise_analysis")
-    assert prompt_maker.output_schema(analysis) == prompt_maker.output_schema()
+    for limited in (True, False):
+        s = prompt_maker.output_schema(analysis, limited=limited)
+        assert "recommended_actions" not in s["properties"]
+        assert "Action" not in s["$defs"]
 
 
 class StubBackend:
@@ -313,6 +316,42 @@ def test_analysis_summary_evidence(case):
     assert "case_id" not in ev and "band" not in ev
     assert ev["facts"][1]["text"].startswith("Bands of the cases")
     assert sum(f["kind"] == "case" for f in ev["facts"]) >= 1
+
+
+def test_analysis_facts_list_every_class_and_prompt_stays_under_limit(case):
+    _, conn, _ = case
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'classes', 'offline', 'done', 'x')")
+
+    def add(title, classtype, band, score, i):
+        ev = json.dumps({"classtypes": {classtype: 1}, "internal_hosts": [], "signatures": []})
+        conn.execute(
+            "INSERT INTO cases(analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, "
+            "n_alerts, band, score, evidence_json) VALUES (2, ?, 'single', ?, '[]', '2026-01-01T00:00:00+00:00', "
+            "'2026-01-01T00:00:00+00:00', 1, ?, ?, ?)",
+            (title, json.dumps([f"10.0.0.{i}"]), band, score, ev))
+
+    add("a", "trojan-activity", "High", 90, 1)
+    add("b", "attempted-dos", "High", 80, 2)
+    add("c", "attempted-recon", "Medium", 70, 3)
+    add("d", "trojan-activity", "Low", 60, 4)
+    ev = prompt_maker.build_analysis_evidence(conn, 2)
+    classes = [f["text"] for f in ev["facts"] if f["kind"] == "class"]
+    for name in ("trojan-activity", "attempted-dos", "attempted-recon"):
+        assert any(text.startswith(f"Alert class {name}:") for text in classes)
+
+    for i in range(5, 17):                                    # 15 classes total: the prompt must stay in limit
+        add(f"case{i}", f"class-{i}", "Low", 50, i)
+    ev = prompt_maker.build_analysis_evidence(conn, 2)
+    system, user = prompt_maker.messages(ev, "summarise_analysis")
+    assert len(system) + len(user) <= prompt_maker.PROMPT_CHARS
+
+
+def test_summary_reply_without_actions_parses_for_analysis_only(case):
+    _, conn, _ = case
+    ev = explain.evidence_for(conn, 1, "summarise_analysis")
+    raw = json.dumps(clean_summary(ev))
+    assert verifier.parse(raw, SummaryOutput)[0] is not None
+    assert verifier.parse(raw, ExplainOutput)[0] is None
 
 
 def test_ai_page_shows_explanation_with_badge_and_flags(case, monkeypatch):
@@ -479,7 +518,7 @@ def test_all_note_analysis_has_no_case_examples(case):
     assert "case_id" not in ev and "band" not in ev
     assert sum(f["kind"] == "case" for f in ev["facts"]) == 0     # no Note examples
     assert ev["facts"][0]["text"].startswith('Analysis "notes"')
-    assert any("1 note case" in u for u in ev["unknowns"])         # honest uncertainty
+    assert any("only counted in their alert class" in u for u in ev["unknowns"])
 
 
 def test_migration_moves_legacy_summaries_to_analysis(tmp_path):
@@ -570,7 +609,8 @@ def test_summary_view_shows_analysis_and_own_section(case, monkeypatch):
     sid = explain.generate(conn, 1, "summarise_analysis", stub)
     page = client.get("/ai?intent=summarise_analysis").text
     assert "Summary of the whole analysis" in page
-    assert "send IT the relevant case link" in page
+    assert "with IT" not in page
+    assert "send IT" not in page
     assert "Generate Overall Summary" in page
     assert f'href="/ai?interpretation={sid}"' in page                 # dedicated saved section link
     saved = client.get("/ai").text
@@ -589,8 +629,9 @@ def test_summary_generate_stores_analysis_ownership_and_prompt(case, monkeypatch
     assert row["analysis_id"] == 1 and row["case_id"] is None and row["intent"] == "summarise_analysis"
     assert explain.generate(conn, 1, "summarise_analysis", stub) == sid and stub.calls == 1   # cached by analysis
     system, user = prompt_maker.messages(ev, "summarise_analysis")
-    assert "escalate to IT" in user                                     # urgency + escalation guidance
-    assert "one to three safe, concrete checks" in user
+    assert "recommended_actions" not in user
+    assert "escalate" not in user
+    assert "Do not recommend actions" in system
 
 
 def test_first_check_panel_shows_without_generation(case):
@@ -611,7 +652,7 @@ def test_first_check_panel_summary_and_collapsed_evidence(case, monkeypatch):
     explain.generate(conn, 1, "summarise_analysis", stub)
     page = client.get("/ai?intent=summarise_analysis")
     assert page.status_code == 200
-    assert "First check" in page.text
+    assert "Do first" in page.text
     assert f'href="/cases/{inc["id"]}#raw-alerts"' in page.text
     assert '<details data-pause-live>' in page.text
     assert page.text.index("<summary>Model explanation and evidence") < page.text.index("<summary>Evidence package")
@@ -625,9 +666,9 @@ def test_first_check_panel_note_only_shows_alerts_review(case):
     client.cookies.set("netseer_analysis", "2")
     page = client.get("/ai?intent=summarise_analysis")
     assert page.status_code == 200
-    assert "First check" in page.text
-    assert guidance.ALERTS_REVIEW in page.text                             # Note-only fallback
-    assert 'href="/cases/700"' not in page.text                            # no Note case linked from the panel
+    assert "Do first" in page.text
+    assert "Nothing urgent was found" in page.text                        # Note-only fallback
+    assert 'href="/cases/700"' not in page.text                           # no Note case linked from the panel
 
 
 def test_first_check_panel_scopes_to_summary_analysis(case, monkeypatch):

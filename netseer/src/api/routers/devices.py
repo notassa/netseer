@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from netseer.src.api.deps import (distinct_values, get_db, layout_context, order_by, page_qs, paging, redirect, render,
                                   require_admin, require_user, verify_csrf, verify_csrf_header)
-from netseer.src.api.routers.home import format_total
+from netseer.ai.summary import format_total
 from netseer.src.api.routers.cases import case_rows
 from netseer.src.config import get_setting
 from netseer.src.database.db import audit

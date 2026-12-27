@@ -496,6 +496,16 @@ The first amplification-scan wording appears in the sensor signature. ACP formed
 
 The targeted correction gives a single-group case matching SID 2019102 on UDP destination port 1900 an observation title. Startup corrects the legacy title. The copied case kept its Medium band, score, group membership and raw evidence. The detail and PDF show the observation title. The case prompt preserves the sensor evidence and asks for read-only checks. The current verifier flags the saved interpretation's unsupported overload claim and blocking advice when opened. The history badge reflects those checks without altering the saved answer. The checks match specific wording patterns. No new model output was generated for this check.
 
+### Overall Summary over all cases (2026-12-27)
+
+The earlier summary gave the model at most five cases. In analysis 19 those held 146 of 49,575 alerts and 3 of 11 alert classes. The rebuilt summary counts every case in code; the model only adds prose.
+
+Wording that is safe to use: "The recommendation sequence was adapted from NIST SP 800-61 Rev. 3 (Nelson et al., 2025) and Kersten et al. (2023). The three-outcome structure was designed for this project." Do not call it validated or NIST-compliant, and do not apply Kersten's 2.5 times result to NetSeer.
+
+Limits to report: the 3B model's prose is generic, and score ties are common (279 of 281 cases in analysis 5), so a serious case can rank low. In analysis 5 the first case with a `successful-*` alert ranks 213th.
+
+Not yet in `report/src/`: this text and the references for Nelson et al. (2025) and Kersten et al. (2023). `08-ai.png` shows the old page.
+
 ## Before you submit
 1. **Screenshot for Figure 4.12.** Save `13-network-live.png` to `docs/screenshots/`, then rebuild.
 2. **Approval page.** Check the supervisor certification wording against the official UniKL template.

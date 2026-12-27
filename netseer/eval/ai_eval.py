@@ -19,7 +19,7 @@ import re
 import sys
 from pathlib import Path
 
-from netseer.ai.schemas import TEXT_FIELDS, ExplainOutput
+from netseer.ai.schemas import TEXT_FIELDS, ExplainOutput, SummaryOutput
 from netseer.ai.verifier import IP, SENTENCE, verify
 from netseer.src.config import DEFAULT_DB_PATH
 from netseer.src.database import db
@@ -211,7 +211,8 @@ def evaluate(rows) -> dict:
             skipped.append(iid)
             print(f"explanation {iid}: skipped (raw output)")
             continue
-        out = ExplainOutput.model_validate(data["output"])
+        out_model = SummaryOutput if evidence.get("scope") == "analysis" else ExplainOutput
+        out = out_model.model_validate(data["output"])
         flags = verify(out, evidence)["flags"]
         score, missing = keyword_score(out, evidence)
         explanations.append({"id": iid, "case_id": case_id, "intent": intent, "model": model,

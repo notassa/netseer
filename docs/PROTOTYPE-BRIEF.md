@@ -192,7 +192,7 @@ Index every `analysis_id` column. All pages read through `analysis_id`. Interpre
   - Evidence package with `E#` facts: groups, hosts with device type, each A5 factor, band, score, timeline, TI.
   - `K#` knowledge from rag.py.
   - `unknowns[]`.
-  - Intent templates for the case Prompt Maker buttons and **Generate Overall Summary**. The analysis prompt asks for about 200 words or fewer using the existing JSON schema and citations. It leads with a plain-language overview, prioritizes safe checks and asks what findings warrant contacting IT.
+  - Intent templates for the case Prompt Maker buttons and **Generate Overall Summary**. The analysis prompt asks for about 150 words of prose with citations and no actions; NetSeer writes the numbers and the **Do first** steps itself (CONCEPTS A7).
 - **rag.py + kb/build_kb.py:** keyed lookup (SID → rule → ATT&CK → mitigations) plus FTS5/BM25 over playbooks (CONCEPTS A6).
   - `rag.retrieve_bundle(..., method)` (`exact` | `bm25` | `both`, app uses `both`) → `{method, kb_version, items, missing_sids}`; items carry `method`, `rank`, raw `bm25` (playbooks), `source`. `rag.retrieve` = `both` items.
 - **confidence.py:** `REQUIRED[intent]` knowledge kinds and `score(items, intent, missing_sids)` → `{score 0–3, reasons, gaps}` (CONCEPTS A6). `build_evidence` / `build_analysis_evidence(…, intent, method)` add `retrieval {method, kb_version, score, reasons}` and one `Evidence gap: …` unknown per gap; the prompt sends knowledge as id, kind, key, title, text only.
@@ -231,7 +231,7 @@ Index every `analysis_id` column. All pages read through `analysis_id`. Interpre
 | Information | Admin only: **NetSeer details** (default, first tab; memory and disk with %), Account activity (time, user, event, IP, MAC, vendor) and Process log (time, level, event, analysis, detail); **Clear log** per tab | C1 |
 | Settings | One page of collapsible `<details>` sections, all closed by default (header click opens; `#tab-<name>` in the URL opens that section); Configuration first (admin), then Theme (all); Accounts, AI (backend + API keys), Knowledge base, MAC vendors (Wireshark list update), **Detonate** factory reset (admin) | C1–C3 |
 
-**First check:** Case Detail and AI link to the current case's raw alerts. Overall Summary and the analysis PDF use the first case in the same score-ranked non-Note sample. The panel is available without an explanation. Saved model prose, verifier flags and citations expand together. Live refresh pauses while the raw alert drawer or model details are open and resumes after they close.
+**First check:** Case Detail and AI link to the current case's raw alerts. Overall Summary shows **Do first** instead, and the analysis PDF uses the first case in the summary case order (CONCEPTS A7). Both are available without an explanation. Saved model prose, verifier flags and citations expand together. Live refresh pauses while the raw alert drawer or model details are open and resumes after they close.
 
 Use the shared [dashboard layout standards](UI-STANDARDS.md) for card sizing, narrow screens and browser checks.
 

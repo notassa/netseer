@@ -11,6 +11,7 @@ Newest first. The five newest stay in `dump.md`; move the oldest one here when a
   - Doc error found: `docs/CONCEPTS.md` A3 "Rulesets" lists ThreatFox, which has no suricata-update source; the installed sets are SSLBL, URLhaus and Feodo Tracker. Fixed 2026-12-27.
 
 ## Reviewed
+- [2026-12-26] next (A2) → done: the link change altered no case (795 on both sides, 33 rule runs in 19 linked cases); today's rules turn the same alerts into 51 cases, no code changed, 448 tests passed → this commit
 - [2026-12-26] next (scoring cases) → done: 30 random cases, an explanation with and without RAG for each, blinded rating form and UAT/SUS form, 448 tests passed; reference answers still to be written → this commit
 - [2026-12-26] next (output scoring) → done: script gives each saved explanation a keyword score and injects 7 error types, 439 tests passed; 28 of 50 altered copies detected, wrong citations of real evidence and reversed meaning never detected → this commit
 - [2026-12-26] next (LLM reply length) → cause shown, fix approved and applied, 434 tests passed: 2 of 4 baseline first replies hit the 900-token cap, 0 of 6 with field limits; advice quality is still weak → this commit

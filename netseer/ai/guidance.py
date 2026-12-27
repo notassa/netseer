@@ -128,7 +128,7 @@ def evaluate(evidence: dict, intent: str, raw_reply: str | None = None, max_obse
             },
             "observation": _observation(admitted[selected]) if selected else None,
             "first_check": first_check,
-            "when_to_ask_for_help": "If the activity is unfamiliar or recurs, share the case, time range and linked alerts with IT.",
+            "when_to_ask_for_help": "If you cannot explain the activity, check the device: who uses it, what is running, and its recent logins and logs.",
             "unknowns": [EVIDENCE_LIMIT, *evidence["unknowns"], *evidence["operational"]["gaps"]],
         },
     }

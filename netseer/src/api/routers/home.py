@@ -5,7 +5,6 @@ The report (report.pdf) is a read-only snapshot of one analysis, rendered by net
 
 from __future__ import annotations
 
-import json
 import sqlite3
 from datetime import datetime, timezone
 
@@ -13,7 +12,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 
 from netseer.ai.guidance import ALERTS_REVIEW, EVIDENCE_LIMIT, case_alert_check
-from netseer.ai.prompt_maker import summary_cases
+from netseer.ai.summary import (analysis_counts, at_risk_devices, fmt_ts, format_total, report_period,
+                                summary_cases, volume_totals)
 from netseer.src.api import network_report
 from netseer.src.api.deps import get_db, layout_context, render, require_user
 from netseer.src.api.routers.alerts import traffic_series
@@ -21,53 +21,10 @@ from netseer.src.api.routers.cases import case_rows
 from netseer.src.config import get_setting
 from netseer.src.engine.acp import ensure_acp
 from netseer.src.engine.constants import BANDS, DEVICE_TYPE_LABEL
-from netseer.src.engine.scorer import device_bands, device_levels
 
 router = APIRouter(dependencies=[Depends(require_user)])
 
 REPORT_MAX_BINS = 12            # the report's traffic chart never draws more than this many bins
-
-
-def format_total(nbytes: int, packets: int, unit: str) -> tuple[str, str]:
-    """Human-readable total traffic for one analysis, in the user's chosen unit."""
-    if unit == "packet":
-        return f"{packets:,} pkt", "Total packets"
-    value = nbytes * 8 if unit == "bit" else nbytes
-    units = ["b", "kb", "Mb", "Gb"] if unit == "bit" else ["B", "KB", "MB", "GB"]
-    label = "Total bits" if unit == "bit" else "Total bytes"
-    x, i = float(value), 0
-    while x >= 1000 and i < len(units) - 1:
-        x /= 1000
-        i += 1
-    digits = 0 if (i == 0 or x >= 100) else (1 if x >= 10 else 2)
-    return f"{x:.{digits}f} {units[i]}", label
-
-
-def analysis_counts(conn: sqlite3.Connection, analysis_id: int) -> dict[str, int]:
-    """Row counts shown on Home and in the report: alerts, groups, cases, devices."""
-    return {
-        "alerts": conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (analysis_id,)).fetchone()[0],
-        "groups": conn.execute("SELECT COUNT(*) FROM alert_groups WHERE analysis_id = ?", (analysis_id,)).fetchone()[0],
-        "cases": conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ?", (analysis_id,)).fetchone()[0],
-        "devices": conn.execute("SELECT COUNT(*) FROM devices WHERE analysis_id = ?", (analysis_id,)).fetchone()[0],
-    }
-
-
-def at_risk_devices(conn: sqlite3.Connection, analysis_id: int) -> list[dict]:
-    """Devices in a Medium, High or Critical case, worst first (risk DESC, then IP for a stable order)."""
-    bands = device_bands(conn, analysis_id)
-    levels = device_levels(conn, analysis_id)
-    return [dict(d) | {"label": levels.get(d["ip"], "Unknown"), "band": bands.get(d["ip"])}
-            for d in conn.execute("SELECT ip, hostname, type, risk FROM devices WHERE analysis_id = ? "
-                                  "ORDER BY risk DESC, ip", (analysis_id,))
-            if bands.get(d["ip"]) in ("Critical", "High", "Medium")]
-
-
-def volume_totals(conn: sqlite3.Connection, analysis_id: int) -> tuple[int, int]:
-    """Total bytes and packets observed for one analysis."""
-    return conn.execute(
-        "SELECT COALESCE(SUM(bytes), 0), COALESCE(SUM(packets), 0) FROM packet_stats WHERE analysis_id = ?",
-        (analysis_id,)).fetchone()
 
 
 @router.get("/")
@@ -96,42 +53,6 @@ def home(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         "analysis": analysis,
         "types": DEVICE_TYPE_LABEL,
     })
-
-
-def _fmt_epoch(epoch: float) -> str:
-    """Epoch seconds as a UTC minute label."""
-    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%d %H:%M")
-
-
-def _fmt_ts(value: str) -> str:
-    """Stored ISO timestamp as a UTC minute label, unchanged when it will not parse."""
-    try:
-        return datetime.fromisoformat(str(value)).strftime("%Y-%m-%d %H:%M")
-    except (ValueError, TypeError):
-        return str(value)
-
-
-def _report_period(conn: sqlite3.Connection, analysis_id: int) -> str:
-    """Capture span from per-file epochs when known, else the observed packet/alert bounds; no outage inference."""
-    starts: list[float] = []
-    ends: list[float] = []
-    for row in conn.execute("SELECT detail_json FROM analysis_info WHERE analysis_id = ? AND kind = 'capture'",
-                            (analysis_id,)):
-        for f in json.loads(row["detail_json"] or "{}").get("files", []):
-            if isinstance(f.get("start"), (int, float)) and isinstance(f.get("end"), (int, float)):
-                starts.append(f["start"])
-                ends.append(f["end"])
-    if starts:
-        return f"Capture · {_fmt_epoch(min(starts))} to {_fmt_epoch(max(ends))} UTC"
-    packets = conn.execute("SELECT MIN(minute), MAX(minute) FROM packet_stats WHERE analysis_id = ?",
-                           (analysis_id,)).fetchone()
-    alerts = conn.execute("SELECT MIN(ts), MAX(ts) FROM alerts WHERE analysis_id = ? AND ts IS NOT NULL",
-                          (analysis_id,)).fetchone()
-    lo = min(x for x in (packets[0], alerts[0]) if x) if (packets[0] or alerts[0]) else None
-    hi = max(x for x in (packets[1], alerts[1]) if x) if (packets[1] or alerts[1]) else None
-    if lo is not None and hi is not None:
-        return f"Observed · {_fmt_ts(lo)} to {_fmt_ts(hi)} UTC"
-    return "unavailable"
 
 
 def _report_warning(conn: sqlite3.Connection, analysis_id: int) -> str:
@@ -202,9 +123,9 @@ def report_pdf(analysis_id: int, conn: sqlite3.Connection = Depends(get_db)) -> 
         devices = [(d["hostname"] or "—", d["ip"], DEVICE_TYPE_LABEL[d["type"]], d["label"], f"{100 * d['risk']:.0f}%")
                    for d in at_risk_devices(conn, analysis_id)[:5]]
         cases = [(str(r["id"]), r["title"], r["band"] or "—", "—" if r["score"] is None else f"{r['score']:.0f}", f"{r['n_alerts']:,}",
-                  _fmt_ts(r["last_seen"]) if r["last_seen"] else "")
+                  fmt_ts(r["last_seen"]) if r["last_seen"] else "")
                  for r in case_rows(conn, analysis_id, limit=5)]
-        period = _report_period(conn, analysis_id)
+        period = report_period(conn, analysis_id)
         warning = _report_warning(conn, analysis_id)
         traffic = _report_traffic(conn, analysis_id)
         protocols = _proto_list(conn, analysis_id, "proto")

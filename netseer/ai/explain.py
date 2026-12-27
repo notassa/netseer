@@ -15,6 +15,7 @@ from pathlib import Path
 
 from netseer.ai import prompt_maker
 from netseer.ai.llm_caller import LLMBackend, LLMError, OllamaBackend, Stopped, backend_for
+from netseer.ai.schemas import ExplainOutput, SummaryOutput
 from netseer.ai.verifier import parse, verify
 from netseer.src.database import db
 from netseer.src.engine import operational
@@ -106,16 +107,17 @@ def generate(conn: sqlite3.Connection, subject_id: int, intent: str, backend: LL
         return hit["id"]
     system, user = prompt_maker.messages(evidence, intent)
     # limits were measured on Ollama only and strict cloud schemas may reject them
-    schema = prompt_maker.output_schema(evidence if isinstance(backend, OllamaBackend) else None)
+    schema = prompt_maker.output_schema(evidence, limited=isinstance(backend, OllamaBackend))
+    model = SummaryOutput if evidence["scope"] == "analysis" else ExplainOutput
     with _llm_lock:
         started = time.monotonic()
         raw = _chat(backend, system, user, schema, stop)
-        out, error = parse(raw)
+        out, error = parse(raw, model)
         retried = out is None
         if retried:                          # check 1: one retry, told what was wrong
             raw = _chat(backend, system, f"{user}\n\nYour previous reply was rejected: {error}. "
                                          "Reply again with JSON that matches the schema exactly.", schema, stop)
-            out, error = parse(raw)
+            out, error = parse(raw, model)
         latency = time.monotonic() - started
     if out is None:
         verification = {"passed": False, "flags": [{"check": "schema", "text": "", "detail": error}]}
