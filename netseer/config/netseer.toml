@@ -27,4 +27,5 @@ classification_file = "/var/lib/suricata/rules/classification.config"   # falls 
 session_minutes = 10             # session length; only the Extend button adds time
 secure_cookies = false           # set true behind Nginx TLS
 min_free_disk_factor = 2.5       # refuse an upload unless free disk >= 2.5 x its size
+max_session_gb = 52              # A13: total pcap size of one offline session
 trusted_proxies = []             # peers allowed to set X-Forwarded-For (set ["127.0.0.1"] behind Nginx)

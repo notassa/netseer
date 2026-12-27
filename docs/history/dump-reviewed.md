@@ -18,6 +18,7 @@ Newest first. The five newest stay in `dump.md`; move the oldest one here when a
   - Doc error found: `docs/CONCEPTS.md` A3 "Rulesets" lists ThreatFox, which has no suricata-update source; the installed sets are SSLBL, URLhaus and Feodo Tracker. Fixed 2026-12-27.
 
 ## Reviewed
+- [2026-12-27] idea: upload several pcaps with a queue → feasible, not queued; of the five follow-ups the owner approved drag and drop and the size popup ("Up next" 1 and 2) and scrapped analyse only on click, the 100 GB cap and two parallel uploads → this commit
 - [2026-12-27] idea: analyze the L1 findings build plan → already approved; sound after three fixes (link before scoring, one saved explanation is lost anyway, live rows pause); ticket 1 (engine) built, 496 tests passed; tickets 2 (Findings table) and 3 (tactic progression) still open → this commit
 - [2026-12-27] next: "Download eve.json" → "Export eve.json" on the Network page → done, label only → this commit
 - [2026-12-26] eve.json export (Network page) → new, built: admin-only download in the analysis pop-up, logged; 468 tests passed → this commit

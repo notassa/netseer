@@ -229,7 +229,7 @@ Still open: fill Table 4.12 statuses and the Table 4.13 numbers after building; 
 - **Network selection:** if no analysis is selected, the Network page asks for the mode.
 - **Offline flow:**
   1. Upload **one** pcap/pcapng at a time, picked or dropped on the upload form (a drop only selects the file; several files or a folder are refused) (validated: a real pcap/pcapng file header, not only the magic bytes, and a **SHA-256 not already stored** in any analysis, so each capture is kept once) into a **session**: a new one or an existing offline session. "Analyse after upload" keeps its last state in the browser. The admin can **delete any file** of a session: its results are cleared and it waits as `pending` for Analyse; deleting the last file deletes the session.
-  2. All files of a session are **merged into one analysis** in time order (`mergecap`), so adding files makes a longer analysis. "Analyse after upload" can be turned off to collect several files first (status `pending`), then **Analyse**.
+  2. All files of a session are **merged into one analysis** in time order (`mergecap`), so adding files makes a longer analysis. "Analyse after upload" can be turned off to collect several files first (status `pending`), then **Analyse**. One session holds at most **52 GB** of pcap in total; an upload that would go over is refused before any data is sent, and the earlier files stay.
   3. Files stream straight to disk (status `uploading`), then run Suricata offline, then ACP 1–7. A progress bar shows each stage (upload %, merging, loading rules, reading capture %, processing %).
   4. Show the **Device Attribution** prompt.
   5. Results are stored locally under `src/database/pcaps/<id>/` and `src/database/eves/<id>/` and stay browsable. The merged capture is deleted after a successful run; the original files are kept. A capture that ends mid-packet (recording cut off) is analysed up to the cut and flagged with a note; a capture Suricata cannot open fails the analysis. The Admin can **Re-analyse** a stored analysis without uploading again.
@@ -267,7 +267,7 @@ Stored in the `settings` table, with defaults from `config/netseer.toml`:
 | Detect attacks from inside the LAN | on (EXTERNAL_NET = any, A3); applies to the next analysis or Re-analyse |
 | Scan the LAN when a live session starts | on (`live_discovery_scan`, A13: one arp-scan + nmap top 100 TCP ports from the LAN NIC) |
 | Ignore NetSeer and Tailscale alerts | off; development only, live sessions (A3); applies to new live events or Reprocess, and shows a "Dev filter on" badge |
-| Max pcap upload size | 2048 MB **per file** (any number of files; an upload is refused if free disk < 2.5 × its size) |
+| Max pcap upload size | 2048 MB **per file** (any number of files; at most 52 GB per session, fixed in `netseer.toml`; an upload is refused if free disk < 2.5 × its size, or < the new file plus the merged copy of all the session's files) |
 | LLM backend and model | local `llama3.2:3b` / cloud: **LLM provider** OpenAI, Claude or DeepSeek (OpenAI-compatible `/chat/completions`), model picked from the provider's list (live `/models` with its key, else built-in: Claude `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`; DeepSeek `deepseek-flash`, `deepseek-v4-pro`); each provider has its own encrypted, write-only key |
 | Rules update | "Update Suricata rules" button (`sudo suricata-update`, no arguments allowed by sudoers), then the KB is rebuilt |
 | KB rebuild | button |

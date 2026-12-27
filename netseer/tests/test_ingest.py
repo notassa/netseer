@@ -294,6 +294,34 @@ def test_low_disk_refuses_upload(conn, tmp_path, monkeypatch):
         ingest.begin_upload(conn, tmp_path / "data", "a.pcap", 5 << 20, 1 << 30)
 
 
+def _session_with(conn, size):
+    """A pending offline session that already holds one capture of `size` bytes."""
+    aid = conn.execute("INSERT INTO analyses(name, mode, status, created_at) VALUES ('s', 'offline', 'pending', ?)",
+                       (db.utcnow(),)).lastrowid
+    conn.execute("INSERT INTO analysis_files(analysis_id, filename, sha256, size) VALUES (?, 'a.pcap', 'x', ?)", (aid, size))
+    return aid
+
+
+def test_session_total_is_capped_at_52_gb(conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(ingest.shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(1 << 40, 0, 1 << 40))
+    aid = _session_with(conn, 51 << 30)
+    with pytest.raises(ingest.IngestError, match=r"would exceed the 52 GB limit \(51\.0 GB used\)"):
+        ingest.begin_upload(conn, tmp_path / "data", "b.pcap", (1 << 30) + 1, 2 << 30, aid)
+    assert conn.execute("SELECT status FROM analyses WHERE id = ?", (aid,)).fetchone()[0] == "pending"
+    assert conn.execute("SELECT COUNT(*) FROM analysis_files").fetchone()[0] == 1
+    assert ingest.begin_upload(conn, tmp_path / "data", "b.pcap", 1 << 30, 2 << 30, aid) == aid
+
+
+def test_low_disk_counts_the_merged_copy(conn, tmp_path, monkeypatch):
+    aid = _session_with(conn, 10 << 30)   # 1 GB more needs 1 + 11 GB, well over 2.5 x 1 GB
+    free = (12 << 30) - 1
+    monkeypatch.setattr(ingest.shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(1 << 40, 0, free))
+    with pytest.raises(ingest.IngestError, match="Not enough free disk"):
+        ingest.begin_upload(conn, tmp_path / "data", "b.pcap", 1 << 30, 2 << 30, aid)
+    free += 1
+    assert ingest.begin_upload(conn, tmp_path / "data", "b.pcap", 1 << 30, 2 << 30, aid) == aid
+
+
 def test_start_refuses_before_the_file_arrives(client, tmp_path):
     headers = admin(client)
     data = pcapgen.demo_part_a(tmp_path / "a.pcap").read_bytes()

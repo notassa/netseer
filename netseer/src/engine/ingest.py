@@ -130,18 +130,24 @@ def begin_upload(conn: sqlite3.Connection, data_dir: Path, name: str, size: int,
                  analysis_id: int | None = None, session_name: str | None = None) -> int:
     """Open a one-file upload into a new session or an existing offline session; return the analysis id.
 
-    Checks the per-file cap and free disk. For a new session, `session_name` (if any) becomes its name;
-    otherwise the auto name from the first file. `session_name` is ignored when adding to a session.
+    Checks the per-file cap, the session's total size and free disk. For a new session, `session_name` (if any)
+    becomes its name; otherwise the auto name from the first file. It is ignored when adding to a session.
     The analysis stays `uploading` until `finish_upload`.
     """
     if size > max_file_bytes:
         raise IngestError(f"{Path(name).name} is larger than the {max_file_bytes // (1 << 20)} MB per-file limit.")
-    factor = float(app_config("min_free_disk_factor"))
+    used = conn.execute("SELECT COALESCE(SUM(size), 0) FROM analysis_files WHERE analysis_id = ?",
+                        (analysis_id,)).fetchone()[0]
+    max_gb = int(app_config("max_session_gb"))
+    if used + size > max_gb << 30:
+        raise IngestError(f"This session would exceed the {max_gb} GB limit ({used / (1 << 30):.1f} GB used).")
+    # The new file plus the merged copy of all the session's files must fit.
+    needed = max(size * float(app_config("min_free_disk_factor")), size + used + size)
     Path(data_dir).mkdir(parents=True, exist_ok=True)
     free = shutil.disk_usage(data_dir).free
-    if free < size * factor:
+    if free < needed:
         raise IngestError(f"Not enough free disk space: {free / (1 << 30):.1f} GB free, about "
-                          f"{size * factor / (1 << 30):.1f} GB needed. Delete old analyses first.")
+                          f"{needed / (1 << 30):.1f} GB needed. Delete old analyses first.")
     stored = safe_filename(name)
     if analysis_id is None:
         new_name = " ".join((session_name or "").split()) or auto_name([stored], datetime.now())
