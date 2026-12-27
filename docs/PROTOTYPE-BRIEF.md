@@ -129,6 +129,7 @@ Index every `analysis_id` column. All pages read through `analysis_id`. Interpre
    - Save to `src/database/pcaps/<id>/` and record SHA-256 in `analysis_files`.
    - If there are several files, run `mergecap -F pcap -w merged.pcap <files...>` (chronological merge; classic pcap because libpcap rejects a pcapng whose interfaces differ in snaplen or link type); one analysis per upload. `merged.pcap` is deleted when the run ends, fails or is stopped, and at the next start after a restart; the original captures stay.
    - Run `suricata -c config/suricata/netseer.yaml -r <pcap> -l src/database/eves/<id>/ -k none`.
+   - An `eve.json` import (one `.json` file, new session only; CONCEPTS A13) skips `mergecap` and Suricata: the stored file is hard-linked to `eves/<id>/eve.json` and the status goes `queued → processing`.
    - Status: `uploading → (pending →) queued → running_suricata → processing → awaiting_attribution → done | failed`.
    - Auto name: `Offline — <first file> (+N) — <YYYY-MM-DD HH:MM>`.
 2. **logger.py (ACP 1–2)**

@@ -64,7 +64,7 @@ COLUMN_HELP = {
     "Event": "What happened",
     "Events": "eve.json records Suricata wrote (alerts, flows, DNS, TLS, …)",
     "Evidence": "What the value or finding is based on",
-    "Files": "Capture files in this analysis (merged in time order)",
+    "Files": "Capture files in this analysis (merged in time order), or one imported eve.json",
     "First seen (UTC)": "Time of the first alert or packet, in UTC",
     "Flows": "Number of network flows (connections) Suricata recorded",
     "Gateway": "Router of this network: its internal address receives traffic bound for the internet",

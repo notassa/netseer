@@ -23,13 +23,13 @@
       <option value="adapter">Network Adapter</option>
     </select>
     <form id="upload-form" novalidate>
-      <p class="muted">Upload one packet capture (.pcap / .pcapng) at a time into a <strong>session</strong>. Add more files to the same session later: all its files are merged in time order into one longer analysis.</p>
+      <p class="muted">Upload one packet capture (.pcap / .pcapng) at a time into a <strong>session</strong>. Add more files to the same session later: all its files are merged in time order into one longer analysis. Or upload one Suricata <code>eve.json</code> as its own new session; Suricata does not run again.</p>
       <div id="session-name-field">
         <label for="upload-name">Session Name</label>
         <input type="text" id="upload-name" maxlength="120" style="width:100%">
       </div>
       <label for="upload-file">Capture file</label>
-      <input type="file" id="upload-file" accept=".pcap,.pcapng,.cap" required>
+      <input type="file" id="upload-file" accept=".pcap,.pcapng,.cap,.json" required>
       <div class="flash error" id="upload-drop-error" role="alert" hidden></div>
       <div class="field-hint">Choose a file or drop one here. Up to {{ max_upload_mb }} MB. Keep this page open while the file uploads.</div>
       <label style="font-weight:normal"><input type="checkbox" id="upload-analyse" checked> Analyse after upload (untick to add more files first)</label>
@@ -104,7 +104,7 @@
 
     <table class="data">
       <tr><th>ID</th><td>{{ a.id }}</td></tr>
-      <tr><th>Mode</th><td>{{ a.mode }}</td></tr>
+      <tr><th>Mode</th><td>{{ a.mode }}{% set first_file = (files.get(a.id, []) or [none])[0] %}{% if first_file and first_file.filename.lower().endswith('.json') %} · imported eve.json{% endif %}</td></tr>
       <tr><th>Status</th><td><span class="badge {{ a.status | status_class }} js-status">{{ a.status | replace('_', ' ') }}</span>
         {% if a.mode == "live" and a.status in live_open_states %}
         {% if live_message(a) != a.error %}<div class="muted">{{ live_message(a) }}</div>{% endif %}

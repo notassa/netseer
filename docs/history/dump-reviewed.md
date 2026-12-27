@@ -3,6 +3,7 @@
 Newest first. The five newest stay in `dump.md`; move the oldest one here when a new one is added.
 
 ## Parked until the report is submitted
+- [2026-12-27] next: process time counter in the pop-up while an analysis runs → built for offline runs, 528 tests passed, browser check passed; not tried on the running app → this commit
 - [2026-12-27] idea: fixed-size note box that scrolls in the Analyses pop-up → new, approved, built with 4 rows; browser check passed; not tried on the running app → this commit
 - [2026-12-27] next: Analyses table shows only ID, Name, Mode, Created (UTC) → built, the rest is in the pop-up, 528 tests passed, browser check passed; not tried on the running app → this commit
 - [2026-12-27] next: loading popup on every page → built, 527 tests passed, browser check passed; not tried on the running app → this commit

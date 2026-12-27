@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -669,3 +670,147 @@ def test_eve_json_export_button_only_for_finished_analyses(client):
     page = client.get("/network").text
     assert 'href="/network/analyses/1/eve.json"' in page
     assert 'href="/network/analyses/2/eve.json"' not in page
+
+
+# --- one Suricata eve.json as its own new offline session (no Suricata run) ---
+
+EVE_FIXTURE = Path(__file__).parent / "fixtures" / "eve_sample.json"
+
+
+def _event_type(line: bytes) -> str | None:
+    try:
+        return json.loads(line).get("event_type")
+    except ValueError:
+        return None
+
+
+def _no_suricata(monkeypatch):
+    def boom(*args, **kwargs):
+        raise AssertionError("Suricata must not run for an eve.json import")
+    monkeypatch.setattr(ingest, "_run", boom)
+
+
+def _alert_count(data: bytes) -> int:
+    return sum(1 for line in data.splitlines() if line.strip() and _event_type(line) == "alert")
+
+
+def test_eve_import_runs_end_to_end(client, monkeypatch):
+    _no_suricata(monkeypatch)
+    admin(client)
+    data = EVE_FIXTURE.read_bytes()
+    aid = upload(client, [("eve.json", data)])
+    conn = db.connect(client.app.state.db_path)
+    row = conn.execute("SELECT status, n_alerts FROM analyses WHERE id = ?", (aid,)).fetchone()
+    assert row["status"] in ("awaiting_attribution", "done")
+    assert row["n_alerts"] == _alert_count(data)
+    stored = client.app.state.data_dir / "pcaps" / str(aid) / "eve.json"
+    assert stored.read_bytes() == data
+    titles = [r["title"] for r in conn.execute(
+        "SELECT title FROM analysis_info WHERE analysis_id = ? AND kind = 'capture'", (aid,))]
+    assert any(t.startswith("Imported eve.json") for t in titles)
+
+
+def test_eve_import_rerun_and_stop_keep_the_original(client, monkeypatch):
+    _no_suricata(monkeypatch)
+    admin(client)
+    data = EVE_FIXTURE.read_bytes()
+    aid = upload(client, [("eve.json", data)])
+    conn = db.connect(client.app.state.db_path)
+    expected = conn.execute("SELECT n_alerts FROM analyses WHERE id = ?", (aid,)).fetchone()[0]
+    stored = client.app.state.data_dir / "pcaps" / str(aid) / "eve.json"
+    r = client.post(f"/network/analyses/{aid}/rerun", data={"csrf_token": csrf(client, "/network")})
+    assert r.status_code == 303
+    assert conn.execute("SELECT n_alerts FROM analyses WHERE id = ?", (aid,)).fetchone()[0] == expected
+    assert stored.read_bytes() == data
+    ingest._clear_stopped(conn, client.app.state.data_dir, aid)
+    assert stored.read_bytes() == data
+
+
+@pytest.mark.parametrize("payload", [b"{}\n", b"[1]\n", b"not json", b""])
+def test_eve_import_bad_files_are_refused_with_nothing_kept(client, payload):
+    headers = admin(client)
+    r = client.post("/api/uploads", json={"name": "eve.json", "size": len(payload)}, headers=headers)
+    assert r.status_code == 200, r.text
+    aid = r.json()["id"]
+    r = client.put(f"/api/analyses/{aid}/file", content=payload, headers=headers)
+    assert r.status_code == 400
+    conn = db.connect(client.app.state.db_path)
+    assert conn.execute("SELECT COUNT(*) FROM analyses").fetchone()[0] == 0
+    assert not (client.app.state.data_dir / "pcaps" / str(aid)).exists()
+
+
+def test_eve_import_pcap_bytes_named_json_are_refused(client, tmp_path):
+    headers = admin(client)
+    data = pcapgen.demo_part_a(tmp_path / "a.pcap").read_bytes()
+    r = client.post("/api/uploads", json={"name": "x.json", "size": len(data)}, headers=headers)
+    aid = r.json()["id"]
+    r = client.put(f"/api/analyses/{aid}/file", content=data, headers=headers)
+    assert r.status_code == 400
+    conn = db.connect(client.app.state.db_path)
+    assert conn.execute("SELECT COUNT(*) FROM analyses").fetchone()[0] == 0
+
+
+def test_eve_import_cannot_be_mixed_into_a_pcap_session(client, tmp_path):
+    headers = admin(client)
+    pcap = pcapgen.demo_part_a(tmp_path / "a.pcap").read_bytes()
+    aid = upload(client, [("a.pcap", pcap)], analyse=False)
+    conn = db.connect(client.app.state.db_path)
+    eve = EVE_FIXTURE.read_bytes()
+    r = client.post("/api/uploads", json={"name": "eve.json", "size": len(eve), "analysis_id": aid}, headers=headers)
+    assert r.status_code == 400 and "own new session" in r.json()["detail"]
+    assert conn.execute("SELECT status FROM analyses WHERE id = ?", (aid,)).fetchone()[0] == "pending"
+    assert [r_[0] for r_ in conn.execute("SELECT filename FROM analysis_files")] == ["a.pcap"]
+
+
+def test_pcap_cannot_be_mixed_into_an_eve_import_session(client, tmp_path):
+    headers = admin(client)
+    eve = EVE_FIXTURE.read_bytes()
+    aid = upload(client, [("eve.json", eve)], analyse=False)
+    conn = db.connect(client.app.state.db_path)
+    pcap = pcapgen.demo_part_a(tmp_path / "a.pcap").read_bytes()
+    r = client.post("/api/uploads", json={"name": "b.pcap", "size": len(pcap), "analysis_id": aid}, headers=headers)
+    assert r.status_code == 400 and "own new session" in r.json()["detail"]
+    assert conn.execute("SELECT status FROM analyses WHERE id = ?", (aid,)).fetchone()[0] == "pending"
+    assert [r_[0] for r_ in conn.execute("SELECT filename FROM analysis_files")] == ["eve.json"]
+
+
+def test_eve_import_same_file_twice_is_refused(conn, tmp_path):
+    data = EVE_FIXTURE.read_bytes()
+    ingest.create_offline_analysis(conn, tmp_path / "data", [("eve.json", io.BytesIO(data))], 10**9)
+    with pytest.raises(ingest.IngestError, match="already uploaded"):
+        ingest.create_offline_analysis(conn, tmp_path / "data", [("copy.json", io.BytesIO(data))], 10**9)
+    assert conn.execute("SELECT COUNT(*) FROM analyses").fetchone()[0] == 1
+
+
+def test_eve_import_bad_record_fails_with_cannot_read(client, monkeypatch):
+    _no_suricata(monkeypatch)
+    admin(client)
+    data = b'{"timestamp":"2025-10-09T08:53:20.010000+0000","event_type":"flow"}\n' + b"[1]\n"
+    aid = upload(client, [("eve.json", data)])
+    conn = db.connect(client.app.state.db_path)
+    row = conn.execute("SELECT status, error FROM analyses WHERE id = ?", (aid,)).fetchone()
+    assert row["status"] == "failed"
+    assert "cannot read" in row["error"]
+
+
+def test_eve_import_bad_line_is_skipped_with_a_note(client, monkeypatch):
+    _no_suricata(monkeypatch)
+    admin(client)
+    data = b'{"timestamp":"2025-10-09T08:53:20.010000+0000","event_type":"flow"}\n' + b"garbage\n"
+    aid = upload(client, [("eve.json", data)])
+    conn = db.connect(client.app.state.db_path)
+    row = conn.execute("SELECT status, error FROM analyses WHERE id = ?", (aid,)).fetchone()
+    assert row["status"] in ("awaiting_attribution", "done")
+    assert "skipped" in row["error"]
+
+
+def test_eve_import_alert_only_warns_no_flow_records(client, monkeypatch):
+    _no_suricata(monkeypatch)
+    admin(client)
+    alert = (b'{"timestamp":"2025-10-09T08:53:20.010000+0000","event_type":"alert","src_ip":"192.168.100.60",'
+             b'"dest_ip":"192.168.100.24","alert":{"signature_id":1,"signature":"x","category":"y","severity":3}}\n')
+    aid = upload(client, [("eve.json", alert)])
+    conn = db.connect(client.app.state.db_path)
+    titles = [r["title"] for r in conn.execute(
+        "SELECT title FROM analysis_info WHERE analysis_id = ? AND kind = 'capture'", (aid,))]
+    assert any("no flow records" in t for t in titles)

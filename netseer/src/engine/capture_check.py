@@ -24,6 +24,11 @@ SILENT_MIN = 5                   # consecutive minutes with no active flow insid
 STATS_TAIL_BYTES = 4 << 20       # Suricata's final stats event is near the end of eve.json
 
 
+def is_eve_import(filename: str) -> bool:
+    """True when `filename` is an imported Suricata eve.json rather than a pcap."""
+    return filename.lower().endswith(".json")
+
+
 @dataclass
 class FileFacts:
     """What capinfos reports for one capture file."""
@@ -195,9 +200,18 @@ def loss_findings(stats: dict | None) -> list[tuple[str, str, dict]]:
 def run_checks(conn: sqlite3.Connection, analysis_id: int, pcap_dir: Path, eve: Path,
                truncated: str | None = None) -> int:
     """Replace the analysis's capture findings; returns how many were stored."""
-    files = [file_facts(pcap_dir / r["filename"], r["sha256"]) for r in conn.execute(
-        "SELECT filename, sha256 FROM analysis_files WHERE analysis_id = ? ORDER BY rowid", (analysis_id,))]
-    findings = file_findings(files)
+    rows = conn.execute("SELECT filename, sha256 FROM analysis_files WHERE analysis_id = ? ORDER BY rowid",
+                        (analysis_id,)).fetchall()
+    if rows and is_eve_import(rows[0]["filename"]):
+        findings = [("info", "Imported eve.json: Suricata did not run here. Alerts depend on the rules and "
+                              "HOME_NET of the sensor that wrote the file, and packet-level checks were skipped.",
+                     {"files": [{"name": rows[0]["filename"], "sha256": rows[0]["sha256"]}]})]
+        if conn.execute("SELECT 1 FROM packet_stats WHERE analysis_id = ?", (analysis_id,)).fetchone() is None:
+            findings.append(("warning", "The file has no flow records: devices, traffic charts and the network "
+                                        "map may be incomplete.", {}))
+    else:
+        files = [file_facts(pcap_dir / r["filename"], r["sha256"]) for r in rows]
+        findings = file_findings(files)
     gaps = [(d["start"], d["end"]) for _, _, d in findings if "seconds" in d and "from" in d]
     findings += silent_stretches(conn, analysis_id, gaps)
     findings += loss_findings(last_stats(eve))

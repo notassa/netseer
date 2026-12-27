@@ -233,6 +233,7 @@ Still open: fill Table 4.12 statuses and the Table 4.13 numbers after building; 
   3. Files stream straight to disk (status `uploading`), then run Suricata offline, then ACP 1–7. A progress bar shows each stage (upload %, merging, loading rules, reading capture %, processing %).
   4. Show the **Device Attribution** prompt.
   5. Results are stored locally under `src/database/pcaps/<id>/` and `src/database/eves/<id>/` and stay browsable. The merged capture is deleted after a successful run; the original files are kept. A capture that ends mid-packet (recording cut off) is analysed up to the cut and flagged with a note; a capture Suricata cannot open fails the analysis. The Admin can **Re-analyse** a stored analysis without uploading again.
+- **eve.json import (offline):** instead of a capture, the admin can upload **one** Suricata `eve.json` (a `.json` file) as its own **new** session; it is never mixed with captures or a second eve.json. The first line must be a JSON object with `event_type` and `timestamp`; the size cap and SHA-256 duplicate check apply. Merge and Suricata are skipped, then ACP 1–7 run as usual. The original is kept in `pcaps/<id>/` and hard-linked into `eves/<id>/`, so Stop and Re-analyse never remove it. Unreadable lines are skipped and counted in a note; a record with the wrong structure fails the run. The alerts depend on the rules and HOME_NET of the sensor that wrote the file. Imported sessions are not used for the report's evaluation numbers unless the owner decides so.
 - **Real-time flow:**
   1. The user picks the **mirror NIC** (connected to the switch's SPAN port, no IP, promiscuous) and the **LAN NIC** (dashboard access). Interfaces are listed from `/sys/class/net` with their carrier state.
   2. The session **stalls** through states `waiting_interfaces` (both links must be up) → `waiting_traffic` (the mirror's rx packet counter must increase) → `ready` (user confirms) → `running` → `stopped`.
@@ -292,6 +293,7 @@ The captures are checked so that gaps in the evidence are visible next to the re
 | Silent stretch | `packet_stats` | ≥ 5 consecutive minutes inside the capture span with no active flow. Conservative: a minute that no flow spans had no IP packets |
 | Capture loss | Suricata's final `stats` event | `tcp.reassembly_gap` > 0 (TCP segments missing: loss or one-sided mirroring); `decoder.invalid` |
 | Truncated file | `suricata.log` | Last packet cut off (analysed up to the cut) |
+| Imported eve.json | File name ends in `.json` | The `capinfos` checks are skipped and an Info row says so; no flow records → a warning. Silent stretch and capture loss still run |
 
 ### A17. Network discovery and network map (Devices page)
 **Probable subnets and VLANs.** Each network found is stored in `analysis_info` (`kind = 'network'`) with its evidence and a confidence:

@@ -1,4 +1,4 @@
-"""Offline ingest (brief §6a): validate pcaps, merge them, run Suricata, then ACP 1–2.
+"""Offline ingest (brief §6a): validate pcaps or one imported eve.json, merge pcaps, run Suricata, then ACP 1–2.
 
 Status flow: queued → running_suricata → processing → awaiting_attribution → done | failed | stopped.
 """
@@ -6,6 +6,7 @@ Status flow: queued → running_suricata → processing → awaiting_attribution
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -23,7 +24,7 @@ from netseer.src.config import CONFIG_DIR, SURICATA_CONFIG, adopt_lan, analysis_
 from netseer.src.database import db
 from netseer.src.engine import oui, ti
 from netseer.src.engine.acp import run_acp
-from netseer.src.engine.capture_check import run_checks
+from netseer.src.engine.capture_check import is_eve_import, run_checks
 from netseer.src.engine.logger import own_identity, process_eve_file
 from netseer.src.engine.networks import run_discovery, to_adopt
 from netseer.src.engine.oui import sll_macs, vendor_for
@@ -31,6 +32,7 @@ from netseer.src.engine.oui import sll_macs, vendor_for
 PCAP_MAGICS = {bytes.fromhex(m) for m in ("d4c3b2a1", "a1b2c3d4", "4d3cb2a1", "a1b23c4d", "0a0d0d0a")}
 ACTIVE_STATUSES = ("uploading", "queued", "running_suricata", "processing")
 CHUNK = 1 << 20
+EVE_FIRST_LINE_MAX = 1 << 20       # cap on the first eve.json line buffered for validation
 DELETE_BATCH = 5000
 
 _run_lock = threading.Lock()     # one Suricata run at a time: rule loading alone needs ~1 GB RAM
@@ -161,6 +163,8 @@ def begin_upload(conn: sqlite3.Connection, data_dir: Path, name: str, size: int,
         if row["status"] in ACTIVE_STATUSES:
             raise IngestError("This session is busy (uploading or analysing). Wait for it to finish.")
         taken = {r[0] for r in conn.execute("SELECT filename FROM analysis_files WHERE analysis_id = ?", (analysis_id,))}
+        if is_eve_import(stored) or any(is_eve_import(f) for f in taken):
+            raise IngestError("An eve.json needs its own new session; it cannot be mixed with other files.")
         base, n = stored, 1
         while stored in taken | {"merged.pcap"}:
             stored, n = f"{n}_{base}", n + 1
@@ -172,7 +176,7 @@ def begin_upload(conn: sqlite3.Connection, data_dir: Path, name: str, size: int,
 
 
 class FileSink:
-    """Streams one uploaded file to disk: magic check on the first bytes, size cap, SHA-256."""
+    """Streams one uploaded file to disk: pcap magic (or eve.json first line) check, size cap, SHA-256."""
 
     def __init__(self, conn: sqlite3.Connection, data_dir: Path, analysis_id: int, max_bytes: int):
         if analysis_id not in _expected:
@@ -180,12 +184,21 @@ class FileSink:
         self.conn, self.analysis_id, self.max_bytes = conn, analysis_id, max_bytes
         self.name, self.expected_size, _ = _expected[analysis_id]
         self.path = pcap_dir(data_dir, analysis_id) / self.name
+        self.eve = is_eve_import(self.name)
         self.digest, self.size, self.head = hashlib.sha256(), 0, b""
+        self.first_line, self._saw_first_byte = b"", False
         self.out = open(self.path, "wb")
 
     def write(self, chunk: bytes) -> None:
-        """Append a chunk; raise IngestError on a bad magic number or when the cap is passed."""
-        if len(self.head) < 28:
+        """Append a chunk; raise IngestError on a bad magic number, a bad eve.json first byte or over the cap."""
+        if self.eve:
+            if not self._saw_first_byte and chunk:
+                self._saw_first_byte = True
+                if chunk[:1] != b"{":
+                    raise IngestError(f"{self.name} is not a Suricata eve.json file.")
+            if b"\n" not in self.first_line and len(self.first_line) < EVE_FIRST_LINE_MAX:
+                self.first_line += chunk[:EVE_FIRST_LINE_MAX - len(self.first_line)]
+        elif len(self.head) < 28:
             self.head += chunk[:28 - len(self.head)]
             if len(self.head) >= 4 and not is_pcap_magic(self.head):
                 raise IngestError(f"{self.name} is not a pcap or pcapng file.")
@@ -196,9 +209,20 @@ class FileSink:
         self.out.write(chunk)
 
     def finish(self) -> None:
-        """Close the file and record it in analysis_files; refuse a broken header or a file already uploaded."""
+        """Close the file and record it in analysis_files; refuse a broken header, an invalid eve.json or a duplicate."""
         self.out.close()
-        if not is_capture_header(self.head):
+        if self.eve:
+            line = self.first_line.split(b"\n", 1)[0]
+            if not line:
+                raise IngestError(f"{self.name} is not a Suricata eve.json file.")
+            try:
+                first = json.loads(line.decode("utf-8", errors="replace"))
+            except (ValueError, RecursionError):
+                raise IngestError(f"{self.name} is not a Suricata eve.json file.") from None
+            if not isinstance(first, dict) or not isinstance(first.get("event_type"), str) \
+                    or not isinstance(first.get("timestamp"), str):
+                raise IngestError(f"{self.name} is not a Suricata eve.json file.")
+        elif not is_capture_header(self.head):
             raise IngestError(f"{self.name} is not a valid pcap or pcapng file (bad file header).")
         if self.size != self.expected_size:
             raise IngestError(f"Upload of {self.name} is incomplete: got {self.size} of {self.expected_size} bytes.")
@@ -255,7 +279,7 @@ def create_offline_analysis(conn: sqlite3.Connection, data_dir: Path, uploads: I
             delete_analysis(conn, data_dir, analysis_id, force=True)
         raise
     if analysis_id is None:
-        raise IngestError("Choose at least one pcap or pcapng file.")
+        raise IngestError("Choose at least one pcap, pcapng or eve.json file.")
     conn.execute("UPDATE analyses SET status = 'queued' WHERE id = ?", (analysis_id,))
     return analysis_id
 
@@ -333,59 +357,83 @@ def _set_status(conn: sqlite3.Connection, analysis_id: int, status: str, **cols:
 
 def _detect(conn: sqlite3.Connection, data_dir: Path, analysis_id: int, capture: Path) -> tuple:
     """Run Suricata with the analysis's LAN as HOME_NET, read its eve.json (ACP 1–2) and discover the networks.
-    Returns (logger, networks, truncation warning or None)."""
+    Returns (logger, networks, truncation warning or None). An imported eve.json is linked into eves/ and read
+    without a Suricata run."""
     out = eve_dir(data_dir, analysis_id)
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True, exist_ok=True)
     lan = analysis_lan(conn, analysis_id)
     size = capture.stat().st_size or 1
-
-    def suricata_poll(pid: int) -> None:
-        _check_stop(analysis_id)
-        pos = read_position(pid, capture)
-        if pos:
-            set_progress(analysis_id, "reading capture", 100 * pos / size)
-        elif (get_progress(analysis_id) or {}).get("stage") != "reading capture":
-            set_progress(analysis_id, "loading rules")
-    _set_status(conn, analysis_id, "running_suricata")
-    set_progress(analysis_id, "loading rules")
-    _run([str(app_config("suricata_bin")), "-c", str(SURICATA_CONFIG), "-r", str(capture), "-l", str(out),
-          "-k", "none", "--set", f"vars.address-groups.HOME_NET=[{','.join(lan)}]",
-          # inside_rules: ET rules written as $EXTERNAL_NET → $HOME_NET also fire for an attacker inside the LAN
-          *(["--set", "vars.address-groups.EXTERNAL_NET=any"] if get_setting(conn, "inside_rules") else [])], "Suricata", suricata_poll)
     eve = out / "eve.json"
-    if not eve.exists():
-        raise IngestError("Suricata produced no eve.json.")
-    warning = _check_suricata_read(out)
-    if warning:
-        db.audit(conn, None, "capture_truncated", f"analysis {analysis_id}: {warning}")
-    _set_status(conn, analysis_id, "processing")
+    eve_import = is_eve_import(capture.name)
+    if eve_import:
+        os.link(capture, eve)
+        warning = None
+        _set_status(conn, analysis_id, "processing")
+    else:
+
+        def suricata_poll(pid: int) -> None:
+            _check_stop(analysis_id)
+            pos = read_position(pid, capture)
+            if pos:
+                set_progress(analysis_id, "reading capture", 100 * pos / size)
+            elif (get_progress(analysis_id) or {}).get("stage") != "reading capture":
+                set_progress(analysis_id, "loading rules")
+        _set_status(conn, analysis_id, "running_suricata")
+        set_progress(analysis_id, "loading rules")
+        _run([str(app_config("suricata_bin")), "-c", str(SURICATA_CONFIG), "-r", str(capture), "-l", str(out),
+              "-k", "none", "--set", f"vars.address-groups.HOME_NET=[{','.join(lan)}]",
+              # inside_rules: ET rules written as $EXTERNAL_NET → $HOME_NET also fire for an attacker inside the LAN
+              *(["--set", "vars.address-groups.EXTERNAL_NET=any"] if get_setting(conn, "inside_rules") else [])],
+             "Suricata", suricata_poll)
+        if not eve.exists():
+            raise IngestError("Suricata produced no eve.json.")
+        warning = _check_suricata_read(out)
+        if warning:
+            db.audit(conn, None, "capture_truncated", f"analysis {analysis_id}: {warning}")
+        _set_status(conn, analysis_id, "processing")
     set_progress(analysis_id, "processing", 0)
 
     def on_progress(fraction: float) -> None:
         _check_stop(analysis_id)
         set_progress(analysis_id, "processing", 100 * fraction)
-    log = process_eve_file(conn, analysis_id, eve, lan, str(app_config("oui_csv")), classification_file(),
-                           on_progress=on_progress, own_host=own_identity())
-    if macs := sll_macs(capture):        # Linux cooked capture: no Ethernet header, so no MACs in eve.json
+    try:
+        log = process_eve_file(conn, analysis_id, eve, lan, str(app_config("oui_csv")), classification_file(),
+                               on_progress=on_progress, own_host=own_identity())
+    except IngestError:
+        raise
+    except (AttributeError, TypeError, KeyError, ValueError, OverflowError,
+            sqlite3.ProgrammingError, sqlite3.InterfaceError) as exc:
+        if eve_import:
+            raise IngestError("The eve.json has a record NetSeer cannot read; it may be edited or not from "
+                              "Suricata.") from exc
+        raise
+    if not eve_import and (macs := sll_macs(capture)):
+        # Linux cooked capture: no Ethernet header, so no MACs in eve.json
         oui_csv = str(app_config("oui_csv"))
         conn.executemany("UPDATE devices SET mac = ?, vendor = ? WHERE analysis_id = ? AND ip = ? AND mac IS NULL",
                          [(mac, vendor_for(mac, oui_csv), analysis_id, ip) for ip, mac in macs.items()])
+    if eve_import and log.n_bad_lines:
+        warning = f"Note: {log.n_bad_lines:,} unreadable line(s) of the eve.json skipped."
     return log, run_discovery(conn, analysis_id, log.evidence), warning
 
 
 def run_offline(db_path: Path, data_dir: Path, analysis_id: int) -> None:
-    """Background job: merge the captures, run Suricata, run ACP 1–6 and the capture checks, then await attribution."""
+    """Background job: merge the captures, run Suricata (an eve.json import skips it), run ACP 1–6 and the capture
+    checks, then await attribution."""
     conn = db.connect(db_path)
     started = time.monotonic()
     merged: Path | None = None
     try:
         with _run_lock:
             _check_stop(analysis_id)           # stopped while queued behind another run
-            _set_status(conn, analysis_id, "running_suricata", started_at=db.utcnow())
             files = [pcap_dir(data_dir, analysis_id) / r["filename"] for r in conn.execute(
                 "SELECT filename FROM analysis_files WHERE analysis_id = ? ORDER BY rowid", (analysis_id,))]
             capture = files[0]
+            if is_eve_import(capture.name):
+                _set_status(conn, analysis_id, "processing", started_at=db.utcnow())
+            else:
+                _set_status(conn, analysis_id, "running_suricata", started_at=db.utcnow())
             if len(files) > 1:
                 set_progress(analysis_id, "merging", 0)
                 capture = merged = merge_captures(files, pcap_dir(data_dir, analysis_id) / "merged.pcap", analysis_id)
