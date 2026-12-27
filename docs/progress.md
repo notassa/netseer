@@ -4,6 +4,7 @@ Last updated: 2026-12-27
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-27] Show the ATT&CK tactic progression on multi-tactic cases, in the order observed; display only; 509 tests
 - [2026-12-27] State in CONCEPTS A4 that the minimum of two peer addresses is a design choice, close to V1; no code change
 - [2026-12-27] Check the D1 and V1 source quotes against the papers: word for word, sections correct; no code change
 - [2026-12-27] Show findings on the Cases page: paged table (10 rows), reason and linked cases per row, rule and sources below; 504 tests

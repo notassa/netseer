@@ -10,6 +10,7 @@ import pytest
 from netseer.src.database import db
 from netseer.src.engine.acp import ensure_acp, needs_acp
 from netseer.tests.test_auth import USER_PW, admin_client, csrf, login  # noqa: F401 - fixture
+from netseer.tests.test_contextor import add_alert
 from netseer.tests.test_scorer import SERVER, WORKSTATION, worked_example
 
 
@@ -81,6 +82,69 @@ def test_note_case_page_and_missing_case(scored):
     assert page.status_code == 200
     assert "This case is Note: no alert in it has a scored priority." in page.text
     assert "—" in page.text            # Note score shows an em dash
+
+
+def _progression_rows(page: str) -> list[tuple]:
+    """(ts, tactic, signature, alert_id) rows from the tactic-progression table."""
+    region = page.split('id="tactic-progression"', 1)[1].split('id="why-this-score"', 1)[0]
+    return re.findall(r'<tr><td>(.*?)</td><td>(.*?)</td><td>(.*?)</td><td>#(\d+)</td></tr>', region)
+
+
+def test_tactic_progression_seen_order_not_sorted(scored):
+    client, conn = scored
+    # Seen order TA0011, TA0007, TA0001; sorted by id it would be TA0001, TA0007, TA0011.
+    add_alert(conn, 100, "203.0.113.200", "10.0.0.99", sid=101, tactic="TA0011", priority=1)
+    add_alert(conn, 101, "203.0.113.200", "10.0.0.99", sid=102, tactic="TA0007", priority=2)
+    add_alert(conn, 102, "203.0.113.200", "10.0.0.99", sid=103, tactic="TA0001", priority=2)
+    client.get("/cases")
+    cid = conn.execute("SELECT id FROM cases WHERE rule = 'pair,multi-tactic' AND dest_ips_json LIKE '%10.0.0.99%'"
+                       ).fetchone()["id"]
+    page = client.get(f"/cases/{cid}").text
+    assert [tactic for _, tactic, _, _ in _progression_rows(page)] == \
+        ["Command and Control", "Discovery", "Initial Access"]
+
+
+def test_tactic_progression_two_tactics_one_alert(scored):
+    client, conn = scored
+    client.get("/cases")
+    cid = conn.execute("SELECT id FROM cases WHERE rule = 'pair,multi-tactic'").fetchone()["id"]
+    alert11 = conn.execute("SELECT id FROM alerts WHERE sid = 11").fetchone()["id"]
+    rows = _progression_rows(client.get(f"/cases/{cid}").text)
+    assert rows[0][1] == "Initial Access" and rows[0][3] == str(alert11)
+    assert rows[1][1] == "Execution" and rows[1][3] == str(alert11)
+
+
+def test_tactic_progression_outside_window(scored):
+    client, conn = scored
+    add_alert(conn, 0, "203.0.113.50", "10.0.0.77", sid=201, tactic="TA0001", priority=1)
+    add_alert(conn, 1, "203.0.113.50", "10.0.0.77", sid=202, tactic="TA0002", priority=2)
+    add_alert(conn, 2, "203.0.113.50", "10.0.0.77", sid=203, tactic="TA0003", priority=2)
+    add_alert(conn, 6000, "203.0.113.60", "10.0.0.77", sid=204, priority=2)  # far outside the 8 h flag window
+    client.get("/cases")
+    inside = conn.execute("SELECT id FROM cases WHERE rule = 'pair,multi-tactic' AND src_ips_json LIKE '%203.0.113.50%'"
+                          ).fetchone()["id"]
+    outside = conn.execute("SELECT id FROM cases WHERE rule = 'pair,multi-tactic' AND src_ips_json LIKE '%203.0.113.60%'"
+                           ).fetchone()["id"]
+    sentence = "This case is outside that time window. The flag covers the whole host, so these alerts belong to other cases."
+    assert sentence not in client.get(f"/cases/{inside}").text
+    assert sentence in client.get(f"/cases/{outside}").text
+
+
+def test_unflagged_case_has_no_tactic_progression(scored):
+    client, conn = scored
+    client.get("/cases")
+    note = conn.execute("SELECT id FROM cases WHERE band = 'Note'").fetchone()["id"]
+    assert 'id="tactic-progression"' not in client.get(f"/cases/{note}").text
+
+
+def test_tactic_progression_does_not_write(scored):
+    client, conn = scored
+    client.get("/cases")
+    flagged = conn.execute("SELECT id FROM cases WHERE rule = 'pair,multi-tactic'").fetchone()["id"]
+    before = conn.execute("SELECT evidence_json FROM cases WHERE id = ?", (flagged,)).fetchone()["evidence_json"]
+    client.get(f"/cases/{flagged}")
+    after = conn.execute("SELECT evidence_json FROM cases WHERE id = ?", (flagged,)).fetchone()["evidence_json"]
+    assert before == after
 
 
 def test_changing_a_device_type_does_not_rescore(scored):

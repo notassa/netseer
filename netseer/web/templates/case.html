@@ -47,6 +47,35 @@
   <div class="field-hint">One bar per alert group, from its first to its last alert, rounded out to the step. Scroll sideways for long cases; hover a bar for exact times.</div>
 </div>
 
+{% if tactic_progression %}
+<h2 id="tactic-progression">ATT&amp;CK tactic progression (order observed)</h2>
+{% for flag in tactic_progression %}
+<div class="card">
+  <p class="muted" style="margin-bottom:.4rem">
+    Host <strong>{{ flag.host }}</strong> · {{ flag.first_seen[:19] | replace('T', ' ') }} to {{ flag.last_seen[:19] | replace('T', ' ') }} UTC
+  </p>
+  {% if flag.outside %}
+  <p class="muted" style="margin-bottom:.4rem">This case is outside that time window. The flag covers the whole host, so these alerts belong to other cases.</p>
+  {% endif %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tactic progression table">
+  <table class="data">
+    <thead><tr><th>First seen (UTC)</th><th>Tactic</th><th>Signature</th><th>Alert ID</th></tr></thead>
+    <tbody>
+    {% for s in flag.steps %}
+    <tr><td>{{ s.ts[:19] | replace('T', ' ') }}</td><td>{{ s.tactic }}</td><td>{{ s.signature }}</td><td>#{{ s.alert_id }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted" style="margin-bottom:0">Shows when each tactic was first seen on this host. It does not prove the steps are connected.</p>
+</div>
+{% endfor %}
+<p>
+  <a href="https://github.com/elastic/detection-rules/blob/ac02ecf0d4129ee9aacb4d547982ae06c8d5435a/rules/cross-platform/multiple_alerts_risky_host_esql.toml" target="_blank" rel="noopener noreferrer">Elastic, Alerts in Different ATT&amp;CK Tactics by Host</a>
+</p>
+<blockquote>Examine the timeline of the alerts to understand the sequence of events and determine if there is a pattern or progression in the tactics used.</blockquote>
+{% endif %}
+
 <h2 id="why-this-score">Why this score</h2>
 <div class="card">
   {% if inc.score is not none and deciding %}

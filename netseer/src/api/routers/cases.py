@@ -131,6 +131,28 @@ def case_rows(conn: sqlite3.Connection, analysis_id: int, where: str = "", args:
             for r in conn.execute(sql, (analysis_id, *args))]
 
 
+def _tactic_progression(conn: sqlite3.Connection, row, evidence: dict) -> list[dict]:
+    """Each multi-tactic flag's tactics in the order first observed, one step per tactic."""
+    progression: list[dict] = []
+    for flag in evidence.get("multi_tactic") or []:
+        placeholders = ",".join("?" * len(flag["alerts"]))
+        alerts = conn.execute(
+            f"SELECT id, ts, signature, sid, mitre_tactic FROM alerts WHERE id IN ({placeholders}) "
+            f"ORDER BY ts, id", flag["alerts"]).fetchall()
+        steps: list[dict] = []
+        seen: set[str] = set()
+        for a in alerts:
+            for tactic in (a["mitre_tactic"] or "").split(","):
+                if tactic and tactic not in seen:
+                    seen.add(tactic)
+                    steps.append({"ts": a["ts"], "tactic": MITRE_TACTICS.get(tactic, tactic),
+                                  "signature": a["signature"] or f"SID {a['sid']}", "alert_id": a["id"]})
+        progression.append({"host": flag["host"], "first_seen": flag["first_seen"], "last_seen": flag["last_seen"],
+                            "outside": row["last_seen"] < flag["first_seen"] or row["first_seen"] > flag["last_seen"],
+                            "steps": steps})
+    return progression
+
+
 @router.get("/cases")
 def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     """Table of cases for the selected analysis, filterable by text, band and rule."""
@@ -236,6 +258,7 @@ def case_detail(case_id: int, request: Request, conn: sqlite3.Connection = Depen
         "alerts": alerts,
         "raw_limit": RAW_ALERTS,
         "tactic_names": MITRE_TACTICS,
+        "tactic_progression": _tactic_progression(conn, row, evidence),
         "how_it_works": _how_it_works(conn, row, evidence, factors, groups),
         "first_check": guidance.case_alert_check(),
         "evidence_limit": guidance.EVIDENCE_LIMIT,
