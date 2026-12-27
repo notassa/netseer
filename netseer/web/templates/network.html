@@ -155,7 +155,7 @@
       </form>
       {% endif %}
       <a class="btn small" href="/network/analyses/{{ a.id }}/eve.json" title="Raw Suricata events; contains addresses, DNS and HTTP records">Export eve.json</a>
-      <form method="post" action="/network/analyses/{{ a.id }}/delete" onsubmit="return confirm('Delete this analysis and its stored files?')">
+      <form method="post" action="/network/analyses/{{ a.id }}/delete" class="js-delete" data-title="Deleting session" data-what='"{{ a.name }}" and its files' onsubmit="return confirm('Delete this analysis and its stored files?')">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="btn small danger" type="submit">Delete</button>
       </form>
@@ -171,7 +171,8 @@
     <details style="margin-bottom:1rem"><summary>{{ a.n_files }} file{{ 's' if a.n_files != 1 }}{% if a.total_size %} <span class="muted">({{ (a.total_size / 1048576) | round(1) }} MB)</span>{% endif %}</summary>
       {% for f in files.get(a.id, []) %}<div class="muted row-actions" style="white-space:nowrap;align-items:center">{{ loop.index }}. {{ f.filename }} · {{ (f.size / 1048576) | round(1) }} MB · <span title="SHA-256 {{ f.sha256 }}">{{ f.sha256[:12] }}…</span>
         {% if user.role == "admin" and a.status not in active_statuses %}
-        <form method="post" action="/network/analyses/{{ a.id }}/files/delete"
+        <form method="post" action="/network/analyses/{{ a.id }}/files/delete" class="js-delete"
+              {% if files[a.id] | length == 1 %}data-title="Deleting session" data-what='"{{ a.name }}" and its files'{% else %}data-title="Deleting file" data-what='"{{ f.filename }}" and the session results'{% endif %}
               onsubmit="return confirm('Delete {{ f.filename }}? {{ 'This is the last file: the whole session is deleted.' if files[a.id] | length == 1 else 'The session results are cleared; press Analyse to re-run with the other files.' }}')">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="filename" value="{{ f.filename }}">
           <button class="btn small danger" type="submit" title="Delete this capture file">Delete</button></form>{% endif %}</div>{% endfor %}
@@ -193,6 +194,12 @@
   </div>
 </div>
 {% endfor %}
+<dialog id="deleting-dialog" class="loading-dialog" aria-labelledby="deleting-title" aria-describedby="deleting-text">
+  <div class="modal">
+    <h2 id="deleting-title"></h2>
+    <p id="deleting-text" style="margin:0;overflow-wrap:anywhere"></p>
+  </div>
+</dialog>
 <div class="modal-backdrop" id="busy-modal" role="dialog" aria-modal="true" aria-labelledby="busy-modal-text">
   <div class="modal">
     <p id="busy-modal-text" style="margin:0 0 1rem"></p>
@@ -234,9 +241,11 @@
   const rows = () => [...document.querySelectorAll("#analyses tr[data-id]")].filter(r => active.includes(r.dataset.status));
   if (!rows().length) return;
   const timer = setInterval(async () => {
+    if (document.getElementById("deleting-dialog").open) return;
     for (const row of rows()) {
       try {
         const s = await getJSON(`/api/analyses/${row.dataset.id}/status`);
+        if (document.getElementById("deleting-dialog").open) return;
         if (s.message !== null && s.status !== row.dataset.status) { location.reload(); return; }   // live: new buttons
         row.querySelector(".js-status").textContent = s.status.replaceAll("_", " ");
         const modal = document.getElementById(`analysis-modal-${row.dataset.id}`);
@@ -264,6 +273,27 @@
       } catch (e) { /* transient; try again next tick */ }
     }
   }, 2000);
+})();
+
+// Delete: show a modal "please wait" dialog until the browser gets the slow POST response.
+(function () {
+  const dialog = document.getElementById("deleting-dialog");
+  if (!dialog) return;
+  document.querySelectorAll("form.js-delete").forEach(form => {
+    form.addEventListener("submit", e => {
+      if (e.defaultPrevented) return;                       // confirm() declined
+      dialog.querySelector("#deleting-title").textContent = form.dataset.title;
+      dialog.querySelector("#deleting-text").textContent =
+        `Deleting ${form.dataset.what}. Large sessions can take a while. Please don't refresh or close this page; it will update when the deletion finishes.`;
+      dialog.showModal();
+    });
+  });
+  // Escape must not close it, even when pressed twice.
+  dialog.addEventListener("cancel", e => e.preventDefault());
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && dialog.open) e.preventDefault();
+  }, { capture: true });
+  window.addEventListener("pagehide", () => { if (dialog.open) dialog.close(); });
 })();
 
 // Open an analysis details pop-up from its list row; close on button, backdrop click or Escape.

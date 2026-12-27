@@ -26,8 +26,8 @@ Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Reviewed
 
+- [2026-12-27] idea: pop-up asking not to refresh while a session is deleted → new, built for session and file deletes, 519 tests passed, browser check passed; not tried on the running app → this commit
 - [2026-12-27] audit the ASGI error while deleting sessions → new bug: a big delete held the database lock and page loads failed after 30 s; fixed with batched deletes and no waiting in the session check, 518 tests passed; not tried on the running app → this commit
 - [2026-12-27] idea: upload several pcaps with a queue → feasible, not queued; of the five follow-ups the owner approved drag and drop and the size popup ("Up next" 1 and 2) and scrapped analyse only on click, the 100 GB cap and two parallel uploads → this commit
 - [2026-12-27] idea: reload only the charts and tables, not the whole page → already done on Home (`9b93d52`); now also on Case Detail and AI, and a failed update is retried instead of reloading; 513 tests passed, browser check passed; not tried on a running capture → this commit
 - [2026-12-27] next: tactic progression on multi-tactic cases (L1 ticket 3) → built, 509 tests passed, browser check passed; not tried on a running capture → this commit
-- [2026-12-27] queue item: check the D1 and V1 quotes → both papers read, quotes word for word, sections correct; no code change → this commit

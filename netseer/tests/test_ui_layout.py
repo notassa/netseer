@@ -103,3 +103,13 @@ def test_loading_alerts_dialog_on_originating_page(analysed):
     assert 'id="loading-alerts-status"' in dialog
     assert 'method="dialog"' in dialog
     assert 'autofocus>Cancel<' in dialog
+
+
+def test_delete_wait_dialog_on_network_page(analysed):
+    client, _ = analysed
+    page = client.get("/network").text
+    assert page.count('id="deleting-dialog"') == 1
+    assert 'aria-labelledby="deleting-title"' in page
+    dialog = page.split('id="deleting-dialog"', 1)[1].split("</dialog>", 1)[0]
+    assert "<button" not in dialog
+    assert 'class="js-delete" data-title="Deleting session"' in page
