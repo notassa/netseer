@@ -4,6 +4,7 @@ Last updated: 2026-12-27
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-27] Network map shows alert direction: arrows on red links and sent / received per host; 544 tests
 - [2026-12-27] Network page has a third pie, Destination port, for sessions analysed from now on; 544 tests
 - [2026-12-27] Alerts page shows the top 10 targeted ports as bars; 544 tests
 - [2026-12-27] Junk hostnames are rejected at every name source and long names are shortened on the Network map; the bad name of 175.45.176.2 is cleared from the real database; 532 tests

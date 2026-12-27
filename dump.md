@@ -13,7 +13,6 @@ Agent rules: `AGENTS.override.md`, "dump.md: idea inbox". Reviewed keeps the fiv
 ## Up next
 Kept in step with `docs/README.md`, which has the details.
 
-4. **Alert direction on the Network map** (approved 2026-12-27). Arrows on the red links, and which hosts sent, received or did both.
 5. **Rarest signatures table on the Alerts page** (approved 2026-12-27). The 10 signatures with the fewest alerts.
 
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.

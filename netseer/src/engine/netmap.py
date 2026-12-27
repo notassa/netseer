@@ -4,7 +4,8 @@ Nodes: an Internet root, the discovered networks, the hosts inside them (interna
 "looks local" networks), the busiest outside sources (the rest folded into one node); broadcast, multicast and
 unspecified addresses are dropped (they aren't hosts). Edges: `tree` edges
 (Internet → network → host, Internet → outside source) give the Tree layout its shape; `link` edges are the
-observed traffic between hosts (host_links), red when they carried alerts.
+observed traffic between hosts (host_links), red when they carried alerts. Alert links also carry the direction
+of each alert (`fwd`/`rev`), and every host says whether it sent alerts, received them, or both.
 """
 
 from __future__ import annotations
@@ -114,6 +115,25 @@ def build_map(conn: sqlite3.Connection, analysis_id: int) -> dict:
         for ip in folded:
             shown[ip] = OTHER
 
+    # alert_groups not alerts: the latter takes ~19 s on a big session, groups 0.04 s
+    directions: set[tuple[str, str]] = set()
+    sent: set[str] = set()
+    received: set[str] = set()
+    for src, dest in conn.execute(
+            "SELECT DISTINCT src_ip, dest_ip FROM alert_groups WHERE analysis_id = ? "
+            "AND src_ip IS NOT NULL AND dest_ip IS NOT NULL", (analysis_id,)):
+        sa, sb = shown.get(src), shown.get(dest)
+        if sa:
+            sent.add(sa)
+        if sb:
+            received.add(sb)
+        if sa and sb and sa != sb:
+            directions.add((sa, sb))
+    for node in nodes:
+        if node["data"]["kind"] in ("device", "host", "external"):
+            node["data"]["sent"] = node["data"]["id"] in sent
+            node["data"]["received"] = node["data"]["id"] in received
+
     merged: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0])
     for a, b, flows, nbytes, n_alerts in pairs:
         sa, sb = shown.get(a), shown.get(b)
@@ -127,7 +147,8 @@ def build_map(conn: sqlite3.Connection, analysis_id: int) -> dict:
     ranked = sorted(merged.items(), key=lambda kv: (-kv[1][2], -kv[1][1]))[:MAX_LINKS]
     for i, ((a, b), (flows, nbytes, n_alerts)) in enumerate(ranked):
         edges.append({"data": {"id": f"l{i}", "source": a, "target": b, "flows": flows, "bytes": nbytes,
-                               "alerts": n_alerts, "width": round(1 + min(6.0, math.log10(1 + nbytes) / 1.5), 2)},
+                               "alerts": n_alerts, "fwd": (a, b) in directions, "rev": (b, a) in directions,
+                               "width": round(1 + min(6.0, math.log10(1 + nbytes) / 1.5), 2)},
                       "classes": "link alert" if n_alerts else "link"})
     return {"nodes": nodes, "edges": edges, "summary": {
         "networks": len(members), "hosts": sum(min(len(v), MAX_NETWORK_HOSTS) for v in members.values()),
