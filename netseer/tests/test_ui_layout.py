@@ -150,10 +150,39 @@ def test_analyses_table_id_size_and_process_time(analysed):
                      [("a.pcap",), ("b.pcap",)])
     page = client.get("/network").text
 
+    thead = re.search(r"<thead>.*?</thead>", page, re.S).group()
+    assert re.findall(r"<th(?: [^>]*)?>(.*?)</th>", thead) == ["ID", "Name", "Mode", "Created (UTC)"]
+
     def cells(aid):
         row = re.search(rf'<tr class="clickable" data-id="{aid}".*?</tr>', page, re.S).group()
         return [" ".join(re.sub(r"<[^>]+>", " ", c).split()) for c in re.findall(r"<td.*?</td>", row, re.S)]
 
-    assert [cells(901)[i] for i in (0, 5, 6)] == ["901", "2.0 MB (2 files)", "1:02:03"]
+    assert len(cells(901)) == 4
+    assert cells(901)[0] == "901"
+
+    def modal(aid):
+        start = page.index(f'id="analysis-modal-{aid}"')
+        nxt = page.find('id="analysis-modal-', start + 1)
+        if nxt == -1:
+            nxt = page.find('id="deleting-dialog"', start)
+        return page[start:nxt]
+
+    def process_time(aid):
+        m = re.search(r"<th>Process time</th><td>(.*?)</td>", modal(aid), re.S)
+        return m.group(1)
+
+    m901 = modal(901)
+    assert "<td>901</td>" in m901
+    assert "2 files" in m901
+    assert "2.0 MB" in m901
+    assert process_time(901) == "1:02:03"
     for aid in (902, 903, 904):
-        assert cells(aid)[5:7] == ["–", "–"]
+        assert process_time(aid) == "–"
+
+    m903 = modal(903)
+    assert "js-bar" in m903
+    assert "js-stage" in m903
+
+    table = re.search(r'<table class="data sortable" id="analyses">.*?</table>', page, re.S).group()
+    assert "js-bar" not in table
+    assert "js-status" not in table

@@ -13,7 +13,7 @@ Put the main task within easy reach on each page. Let short cards fit their cont
 | Map | Start with a 320–440 px height at desktop widths and 240–320 px on narrow screens. Keep Fit and Reset visible. Provide an explicit expand control if the compact map makes labels or links hard to use. |
 | Forms and long content | Leave inputs, errors, explanatory text and AI output in the page flow. Use collapsible secondary sections such as the existing Prompt and Evidence package. In dialogs, give long content one scrolling body and keep close and action controls reachable. |
 
-At 140 px wide, the eight Analyses columns would require horizontal scrolling. A 140 px height leaves little space for rows with wrapped names and status messages. Keep the card width responsive and apply the preview height to the table frame.
+At 140 px wide, even the four Analyses columns would require horizontal scrolling. A 140 px height leaves little space for rows with wrapped names. Keep the card width responsive and apply the preview height to the table frame.
 
 ## Page priorities
 
