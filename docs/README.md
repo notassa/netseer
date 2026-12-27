@@ -31,7 +31,10 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-Nothing queued. The open work needs the owner or a reviewer (above).
+1. **Drag and drop on the Network upload form.** One file at a time, as in CONCEPTS A13; dropping several shows a message and uploads nothing. The file picker stays. A drop only selects the file; Upload still starts it. Edit `netseer/web/templates/network.html`. Finish check: browser check that a dropped capture is selected and uploads, and that a drop of two files is refused.
+2. **Popup for a capture over the size limit.** Text: "PCAP file exceeds the max allowed size (x GB).", x from the `max_upload_mb` setting. Replace the `alert()` in `network.html` with the page's existing popup style; the server check stays. Finish check: browser check that an oversized file, picked or dropped, shows the popup and sends no upload request.
+
+Scrapped by the owner 2026-12-27, don't build: analyse only on click, a 100 GB cap, two parallel uploads.
 
 Earlier items 1–10 were finished 2026-12-26 and cleared 2026-12-27; results are in `report/REVISION-NOTES.md`, evidence paths in `docs/history/build-record.md`.
 

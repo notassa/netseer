@@ -4,6 +4,7 @@ Last updated: 2026-12-27
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-27] Queue drag and drop and the size-limit popup for uploads as "Up next" items 1 and 2; no app code changed
 - [2026-12-27] Update Case Detail and AI in place during a live session, and retry a failed update instead of reloading; browser checks can no longer reach sudo; 513 tests
 - [2026-12-27] Show the ATT&CK tactic progression on multi-tactic cases, in the order observed; display only; 509 tests
 - [2026-12-27] State in CONCEPTS A4 that the minimum of two peer addresses is a design choice, close to V1; no code change
