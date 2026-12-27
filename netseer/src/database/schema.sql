@@ -164,6 +164,29 @@ CREATE TABLE IF NOT EXISTS case_groups (
 CREATE INDEX IF NOT EXISTS idx_case_groups_case ON case_groups(case_id);
 CREATE INDEX IF NOT EXISTS idx_case_groups_group ON case_groups(group_id);   -- the cascade from alert_groups needs it
 
+CREATE TABLE IF NOT EXISTS findings (
+    id               INTEGER PRIMARY KEY,
+    analysis_id      INTEGER NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,
+    rule             TEXT NOT NULL,               -- 'shared-host'
+    role             TEXT NOT NULL,               -- 'target' or 'actor'
+    host             TEXT NOT NULL,
+    category         TEXT NOT NULL,
+    anchor_alert_id  INTEGER NOT NULL,            -- smallest member alert id: keeps the finding id across rebuilds
+    first_seen       TEXT NOT NULL,
+    last_seen        TEXT NOT NULL,
+    band             TEXT NOT NULL,
+    n_alerts         INTEGER NOT NULL,
+    n_signatures     INTEGER NOT NULL,
+    n_peers          INTEGER NOT NULL,
+    UNIQUE (analysis_id, rule, role, host, category, anchor_alert_id)
+);
+CREATE TABLE IF NOT EXISTS finding_cases (
+    finding_id  INTEGER NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    case_id     INTEGER NOT NULL REFERENCES cases(id) ON DELETE CASCADE,
+    PRIMARY KEY (finding_id, case_id)
+);
+CREATE INDEX IF NOT EXISTS idx_finding_cases_case ON finding_cases(case_id);   -- the cascade from cases needs it
+
 CREATE TABLE IF NOT EXISTS interpretations (
     id                 INTEGER PRIMARY KEY,
     case_id            INTEGER REFERENCES cases(id) ON DELETE CASCADE,

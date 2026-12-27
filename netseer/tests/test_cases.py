@@ -135,7 +135,7 @@ def test_ensure_acp_rebuilds_old_factor_cases_once(scored, monkeypatch):
     ensure_acp(conn, analysis)
     ensure_acp(conn, analysis)
     assert calls == [1]
-    assert all(json.loads(r["factors_json"])["model_version"] == "A5-2.0"
+    assert all(json.loads(r["factors_json"])["model_version"] == "A5-2.1"
                for r in conn.execute("SELECT factors_json FROM cases WHERE analysis_id = 1"))
 
 

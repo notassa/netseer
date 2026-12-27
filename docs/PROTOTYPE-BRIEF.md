@@ -71,7 +71,7 @@ netseer/
   eval/          (new) unsw_validate.py, acp_metrics.py, ai_eval.py, sys_metrics.py
   src/
     api/         main.py, deps.py, auth.py, routers/{setup,auth,home,network,alerts,cases,devices,ai,settings,api}.py
-    engine/      (new) ingest.py, live.py, logger.py, contextor.py, scorer.py, oui.py, alert_mix.py
+    engine/      (new) ingest.py, live.py, logger.py, contextor.py, linker.py, scorer.py, oui.py, alert_mix.py
     database/    schema.sql, db.py, pcaps/<analysis_id>/, eves/<analysis_id>/
   ai/            prompt_maker.py, rag.py, llm_caller.py, verifier.py, schemas.py, prompts/*.j2, kb/build_kb.py, kb/playbooks/*.md
   web/           templates/, static/{css,js,vendor}/
@@ -104,6 +104,9 @@ alert_groups(id PK, analysis_id, src_ip, dest_ip, sid, signature, classtype, pro
 cases(id PK, analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, n_alerts,
           likelihood REAL, impact REAL, band, score REAL, factors_json, evidence_json)
 case_groups(case_id, group_id)   -- indexed on each column
+findings(id PK, analysis_id, rule, role, host, category, anchor_alert_id, first_seen, last_seen, band, n_alerts, n_signatures,
+         n_peers, UNIQUE(analysis_id, rule, role, host, category, anchor_alert_id))   -- smallest member alert id keeps the id on rebuilds
+finding_cases(finding_id, case_id)   -- indexed on case_id
 interpretations(id PK, case_id NULL, analysis_id NULL, intent, model, evidence_hash,
                 output_json, verification_json, created_at, latency_s)   -- one owner per row
 packet_stats(analysis_id, minute, packets, bytes)            -- per minute; flows spread over their duration
@@ -146,6 +149,7 @@ Index every `analysis_id` column. All pages read through `analysis_id`. Interpre
 ### 6b. ACP 3–6 (C2)
 - **rules.py:** every rule and number of CONCEPTS A3–A5, each with its source (title, link, quote). A test fails if a rule or number has no source. Don't copy the numbers here.
 - **contextor.py:** cases by source and destination address within 5 h of the first alert, alert groups inside a case, multi-tactic host flags, "invalid checksum" alerts left out, title template (CONCEPTS A4).
+- **linker.py:** links cases into findings (CONCEPTS A4, L1). Runs between contextor and scorer, so a failed link step leaves the old model version and is retried. Never changes a case.
 - **scorer.py:** alert score, case band and score, device risk and level (CONCEPTS A5). `factors_json` stores the deciding alert, severity, score, rules and model version. `cases.likelihood` and `cases.impact` are no longer used and stay NULL.
 - **acp.py:** an analysis scored by an older model version is rebuilt when a page first opens it. Device type and TI never change a score.
 - **alert_mix.py:** `SELECT classtype, COUNT(*)` and `SELECT priority, COUNT(*)` per analysis → shares, used only for the "Detected Alert Classes" chart.

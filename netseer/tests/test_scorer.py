@@ -68,7 +68,7 @@ def test_case_band_is_the_highest_severity(conn):  # noqa: F811
     assert inc["band"] == "High" and inc["score"] == 73
     assert inc["likelihood"] is None and inc["impact"] is None
     f = json.loads(inc["factors_json"])
-    assert f["model_version"] == "A5-2.0"
+    assert f["model_version"] == "A5-2.1"
     assert f["severity"] == "High" and f["score"] == 73
     assert f["rules"] == ["pair"]
     assert f["deciding_alert"]["priority"] == 1

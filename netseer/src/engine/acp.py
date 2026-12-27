@@ -6,6 +6,7 @@ import sqlite3
 import time
 
 from netseer.src.engine.contextor import run_contextor
+from netseer.src.engine.linker import run_linker
 from netseer.src.engine.rules import CHECKSUM_SIDS
 from netseer.src.engine.scorer import MODEL_VERSION, roll_up, score_cases
 
@@ -20,8 +21,9 @@ def run_acp(conn: sqlite3.Connection, analysis_id: int) -> dict:
     """Aggregate, correlate, enrich and score one analysis; returns counts and timing for the logs."""
     started = time.monotonic()
     n_groups, n_cases = run_contextor(conn, analysis_id)
+    n_findings = run_linker(conn, analysis_id)  # scoring stamps the model version last, so a failed link step is retried
     rescore(conn, analysis_id)
-    return {"groups": n_groups, "cases": n_cases, "seconds": time.monotonic() - started}
+    return {"groups": n_groups, "cases": n_cases, "findings": n_findings, "seconds": time.monotonic() - started}
 
 
 def needs_acp(conn: sqlite3.Connection, analysis_id: int) -> bool:

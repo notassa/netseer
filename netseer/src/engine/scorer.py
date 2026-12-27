@@ -18,7 +18,7 @@ from netseer.src.engine.contextor import multi_tactic_flags
 from netseer.src.engine.rules import (CHECKSUM_SIDS, FLAG_SCORE, LOOKBACK_DAYS, MAX_ALERTS,
                                       PRIORITY_SEVERITY, RANK_POWER, RISK_LEVELS, SEVERITY_SCORE)
 
-MODEL_VERSION = "A5-2.0"        # CONCEPTS A5 risk model; bump when A5 rules change
+MODEL_VERSION = "A5-2.1"        # CONCEPTS A5 risk model; bump when A5 rules change
 # Sum of the rank weights over the alert cap, as Kibana's getRiemannZetaValue does (E2): all-100 scores give 100.
 _DENOM = sum(1 / k ** RANK_POWER for k in range(1, MAX_ALERTS + 1))
 

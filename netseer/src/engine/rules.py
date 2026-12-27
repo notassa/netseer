@@ -37,6 +37,8 @@ class Rule:
 # --- numbers, defined once and referenced from Rule.numbers --------------------
 
 CASE_WINDOW_H = 5
+FINDING_WINDOW_H = 5
+FINDING_MIN_PEERS = 2
 TACTIC_WINDOW_H = 8
 MIN_RULES = 2
 MIN_TACTICS = 3
@@ -107,11 +109,11 @@ SOURCES: dict[str, Source] = {
         "https://learn.microsoft.com/en-us/azure/sentinel/create-analytics-rules",
         "Alerts are grouped together if they share identical values for each of the mapped entities ... This is the recommended setting.",
     ),
-    "M3": Source(
-        "M3",
-        "Sentinel REST reference",
-        "https://learn.microsoft.com/en-us/rest/api/securityinsights/alert-rules/create-or-update",
-        '"lookbackDuration": "PT5H"',
+    "M4": Source(
+        "M4",
+        "Microsoft Sentinel, Scheduled analytics rules",
+        "https://learn.microsoft.com/en-us/azure/sentinel/scheduled-rules-overview",
+        "By default, alerts created up to 5 hours after the first alert in an incident are added to the same incident.",
     ),
     "W1": Source(
         "W1",
@@ -125,6 +127,24 @@ SOURCES: dict[str, Source] = {
         "https://github.com/OISF/suricata/blob/suricata-8.0.7/suricata.yaml.in",
         "some packets may have an invalid checksum due to the checksum computation being offloaded to the network card.",
     ),
+    "D1": Source(
+        "D1",
+        "Debar and Wespi, Aggregation and Correlation of Intrusion-Detection Alerts (RAID 2001)",
+        "https://doi.org/10.1007/3-540-45474-8_6",
+        "Alerts with the same target and belonging to the same alert class are aggregated.",
+    ),
+    "V1": Source(
+        "V1",
+        "Valeur et al., A Comprehensive Approach to Intrusion Detection Alert Correlation (IEEE TDSC 2004)",
+        "https://doi.org/10.1109/TDSC.2004.21",
+        "this component aggregates the alerts associated with single hosts attacking multiple victims",
+    ),
+    "U1": Source(
+        "U1",
+        "Uetz et al., Can Risk-Based Alerting Mitigate Cybersecurity Alert Fatigue? (preprint, 2026)",
+        "https://arxiv.org/abs/2609.02465",
+        "Spatio-temporal variety in alert types implies higher risk",
+    ),
 }
 
 
@@ -133,9 +153,19 @@ RULES: dict[str, Rule] = {
         "pair",
         "Same source and destination",
         "Alerts between the same source and destination addresses form one case while they stay within the case's time window. A later alert after that window starts a new case.",
-        ("M2", "M3"),
-        {"CASE_WINDOW_H": (CASE_WINDOW_H, ("M3",))},
-        note="The 5 hours come from an example in Microsoft's API reference; it is not confirmed as the default.",
+        ("M2", "M4"),
+        {"CASE_WINDOW_H": (CASE_WINDOW_H, ("M4",))},
+    ),
+    "shared-host": Rule(
+        "shared-host",
+        "Shared host",
+        "Cases are linked when their high or medium alerts share one internal address, in the same role (source or destination), and the same Suricata category, within five hours of the first such alert, and at least two different other addresses are involved. The finding's band is the highest severity among its own alerts. Findings are ordered by band, then by how many different signatures they contain.",
+        ("D1", "V1", "M4", "M1", "U1"),
+        {
+            "FINDING_WINDOW_H": (FINDING_WINDOW_H, ("M4",)),
+            "FINDING_MIN_PEERS": (FINDING_MIN_PEERS, ("D1", "V1")),
+        },
+        note="NetSeer's design choices: Suricata's category as the alert class, internal addresses only, high and medium alerts only, the five-hour window with this key, two as the smallest number of other addresses, taking the highest severity instead of adding severities up, counting signatures over the finding's whole window, and linking cases without merging them.",
     ),
     "multi-tactic": Rule(
         "multi-tactic",

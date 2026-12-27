@@ -53,6 +53,6 @@ def test_all_rule_source_ids_resolve():
 
 
 def test_no_module_level_numbers_in_engine_modules():
-    for name in ("constants.py", "contextor.py", "scorer.py"):
+    for name in ("constants.py", "contextor.py", "scorer.py", "linker.py"):
         bad = _module_numeric_assignments(ENGINE / name)
         assert not bad, f"{name}: numeric module-level assignment at line {bad}"
