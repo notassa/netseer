@@ -10,8 +10,7 @@
 window.chartScroll = function (chart) {
   const view = chart.canvas.parentElement, inner = view.parentElement, scroller = inner.parentElement;
   const PX_PER_BIN = 8;
-  const live = document.getElementById("live-refresh") !== null;
-  let follow = live;
+  let follow = true;   // open at the newest data and stay there until scrolled back
 
   const show = () => {
     const n = chart.data.labels.length;
@@ -30,17 +29,16 @@ window.chartScroll = function (chart) {
 
   const refresh = reopen => {
     if (scroller.clientWidth === 0) return;
-    if (reopen) follow = live;
+    if (reopen) follow = true;
     const n = chart.data.labels.length;
     inner.style.width = n * PX_PER_BIN > scroller.clientWidth ? n * PX_PER_BIN + "px" : "";
     view.style.width = scroller.clientWidth + "px";
     if (follow) scroller.scrollLeft = scroller.scrollWidth;
-    else if (reopen) scroller.scrollLeft = 0;
     show();
   };
 
   scroller.addEventListener("scroll", () => {
-    follow = live && scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - PX_PER_BIN;
+    follow = scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - PX_PER_BIN;
     show();
   });
 

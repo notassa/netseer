@@ -21,8 +21,8 @@ Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Reviewed
 
+- [2026-12-27] next: Traffic Volume charts open at the right → built for every analysis, on Home and Network; the Alerts page's packets and alerts charts share the code and open right too; 481 tests passed → this commit
+- [2026-12-27] next: "Download eve.json" → "Export eve.json" on the Network page → done, label only → this commit
 - [2026-12-27] idea: Overall Summary over all findings of the network → new, approved by the owner, built: every case counted by alert class, devices at risk, **Do first** steps adapted from NIST and Kersten → this commit
 - [2026-12-27] next: review ThreatFox in `docs/CONCEPTS.md` → confirmed and fixed: suricata-update has no ThreatFox source, the text now says Feodo Tracker; same error fixed in the `docs/PROTOTYPE-BRIEF.md` setup command → this commit
 - [2026-12-26] eve.json export (Network page) → new, built: admin-only download in the analysis pop-up, logged; 468 tests passed → this commit
-- [2026-12-26] Proxmox-style line graph → adaptable, built: y-axis stays in view, running live sessions open at the newest data and follow it, 1-minute points for live; refresh without reload already existed; 463 tests passed, not yet tried on a running capture → 2f78cdc
-- [2026-12-26] audit live monitoring mode for bugs → new: 8 bugs and 2 smaller ones found, all fixed after the owner's go-ahead, 459 tests passed; not yet tried on a real capture → 004c2a4 and this commit
