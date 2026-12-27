@@ -32,7 +32,6 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
 1. **Tactic progression** on multi-tactic cases: ticket 3 of `docs/NetSeer L1 findings build plan.md`, CONCEPTS A10. Finish check: that ticket's tests, then the plan's "Final check" for the case page.
-2. **D1 and V1 quotes** in `netseer/src/engine/rules.py`: compare with Debar & Wespi 2001 §5.3 and Valeur et al. 2004 §4.9. Needs the papers from the owner; no open copy was found 2026-12-27.
 
 Earlier items 1–10 were finished 2026-12-26 and cleared 2026-12-27; results are in `report/REVISION-NOTES.md`, evidence paths in `docs/history/build-record.md`.
 
