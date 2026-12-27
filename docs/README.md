@@ -33,6 +33,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 1. **Drag and drop on the Network upload form.** One file at a time, as in CONCEPTS A13; dropping several shows a message and uploads nothing. The file picker stays. A drop only selects the file; Upload still starts it. Edit `netseer/web/templates/network.html`. Finish check: browser check that a dropped capture is selected and uploads, and that a drop of two files is refused.
 2. **Popup for a capture over the size limit.** Text: "PCAP file exceeds the max allowed size (x GB).", x from the `max_upload_mb` setting. Replace the `alert()` in `network.html` with the page's existing popup style; the server check stays. Finish check: browser check that an oversized file, picked or dropped, shows the popup and sends no upload request.
+3. **64 GB total pcap per session** (approved 2026-12-27). In `ingest.begin_upload`, before any bytes are accepted: refuse when the session's stored files plus the new file exceed 64 GB, with "This session would exceed the 64 GB limit (x GB used)."; earlier files stay. Also require free disk for the new file plus the full merged copy (all the session's files), and keep the present 2.5 × check. The limit is a fixed value in `netseer/config/netseer.toml`, not a Settings field. Edit CONCEPTS A13 and the "Max pcap upload size" row with it. Finish check: tests just under and just over the cap and for low disk, then the full suite.
 
 Scrapped by the owner 2026-12-27, don't build: analyse only on click, a 100 GB cap, two parallel uploads.
 

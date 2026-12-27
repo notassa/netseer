@@ -15,6 +15,7 @@ Kept in step with `docs/README.md`, which has the details.
 
 1. Drag and drop a capture onto the Network upload form.
 2. Popup when a capture is over the size limit: "PCAP file exceeds the max allowed size (x GB)."
+3. Limit a session to 64 GB of pcap in total, and check there is disk space for the merged copy.
 
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
