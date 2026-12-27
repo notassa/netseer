@@ -189,6 +189,29 @@ def test_stop_all_closes_open_sessions(conn, sys_net, tmp_path, monkeypatch):  #
     assert calls == [("stop", "mirror0")]
 
 
+def test_create_app_leaves_open_session_until_startup(tmp_path, monkeypatch):
+    db_path = tmp_path / "live.db"
+    data_dir = tmp_path / "data"
+    db.init_db(db_path)
+    conn = db.connect(db_path)
+    sid = conn.execute("INSERT INTO analyses(name, mode, status, created_at, mirror_if, lan_if) "
+                       "VALUES ('Live', 'live', 'ready', 'x', 'mirror0', 'eno1')").lastrowid
+    conn.close()
+
+    monkeypatch.setattr(live, "start_monitor", lambda db_path, data_dir: None)
+    from netseer.src.api.main import create_app
+    app = create_app(db_path=db_path, data_dir=data_dir)
+    conn = db.connect(db_path)
+    assert conn.execute("SELECT status FROM analyses WHERE id = ?", (sid,)).fetchone()[0] == "ready"
+    conn.close()
+
+    from fastapi.testclient import TestClient
+    with TestClient(app) as client:
+        conn = db.connect(db_path)
+        assert conn.execute("SELECT status FROM analyses WHERE id = ?", (sid,)).fetchone()[0] == "stopped"
+        conn.close()
+
+
 def test_stop_all_records_error_and_keeps_going(conn, sys_net, tmp_path, monkeypatch):  # noqa: F811
     sid = live.create_session(conn, "mirror0", "eno1", sys_net)
     conn.execute("UPDATE analyses SET status = 'running', started_at = 'x' WHERE id = ?", (sid,))
@@ -680,6 +703,8 @@ def test_monitor_thread_survives_failed_advance_and_audit(conn, tmp_path, monkey
     calls = {"n": 0}
 
     def failing_advance(conn, data_dir):
+        if data_dir != tmp_path:
+            return  # a monitor thread left over from another test's app
         calls["n"] += 1
         if calls["n"] == 3:
             raise SystemExit

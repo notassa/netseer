@@ -31,6 +31,7 @@ from netseer.src.engine.oui import sll_macs, vendor_for
 PCAP_MAGICS = {bytes.fromhex(m) for m in ("d4c3b2a1", "a1b2c3d4", "4d3cb2a1", "a1b23c4d", "0a0d0d0a")}
 ACTIVE_STATUSES = ("uploading", "queued", "running_suricata", "processing")
 CHUNK = 1 << 20
+DELETE_BATCH = 5000
 
 _run_lock = threading.Lock()     # one Suricata run at a time: rule loading alone needs ~1 GB RAM
 _progress_lock = threading.Lock()
@@ -465,12 +466,26 @@ def mark_interrupted(conn: sqlite3.Connection) -> None:
 
 
 def delete_analysis(conn: sqlite3.Connection, data_dir: Path, analysis_id: int, force: bool = False) -> None:
-    """Delete an analysis, its rows (cascade) and its stored captures and Suricata output."""
+    """Delete an analysis, its rows (cascade) and its stored captures and Suricata output.
+
+    The two largest result tables are deleted in autocommit batches so a delete does not hold the write
+    lock for one long transaction; an interruption marks the row failed and the next Delete retries.
+    """
     row = conn.execute("SELECT status FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
     if row is None:
         raise IngestError("No such analysis.")
     if row["status"] in ACTIVE_STATUSES and not force:
         raise IngestError("This analysis is still running. Wait for it to finish before deleting it.")
+    conn.execute("UPDATE analyses SET status = 'failed', error = 'Deleting was interrupted; press Delete again.' "
+                 "WHERE id = ?", (analysis_id,))
+    for table in ("alerts", "alert_groups"):
+        while True:
+            cur = conn.execute(f"DELETE FROM {table} WHERE id IN "
+                               f"(SELECT id FROM {table} WHERE analysis_id = ? LIMIT ?)",
+                               (analysis_id, DELETE_BATCH))
+            if cur.rowcount < DELETE_BATCH:
+                break
+            time.sleep(0.15)  # SQLite's busy handler polls at most every 100 ms, so waiting writers need a gap that long
     conn.execute("DELETE FROM analyses WHERE id = ?", (analysis_id,))
     conn.execute("DELETE FROM settings WHERE key IN (?, ?)", (f"lan_cidrs:{analysis_id}", f"reprocess_devices:{analysis_id}"))
     shutil.rmtree(pcap_dir(data_dir, analysis_id), ignore_errors=True)

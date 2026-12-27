@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -151,6 +152,32 @@ def test_session_expires_when_time_runs_out(admin_client):
     conn.execute("UPDATE sessions SET expires_at = ?", (old,))
     assert admin_client.get("/settings").headers["location"] == "/login"
     assert conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 0
+
+
+def test_page_loads_fast_when_another_connection_holds_the_write_lock(admin_client):
+    lock = db.connect(admin_client.app.state.db_path)
+    lock.execute("BEGIN IMMEDIATE")
+    try:
+        started = time.monotonic()
+        r = admin_client.get("/network")
+        assert r.status_code == 200 and time.monotonic() - started < 5
+    finally:
+        lock.execute("ROLLBACK")
+        lock.close()
+
+
+def test_expired_session_is_rejected_even_when_locked(admin_client):
+    conn = conn_of(admin_client)
+    old = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(timespec="seconds")
+    conn.execute("UPDATE sessions SET expires_at = ?", (old,))
+    lock = db.connect(admin_client.app.state.db_path)
+    lock.execute("BEGIN IMMEDIATE")
+    try:
+        r = admin_client.get("/settings")
+        assert r.status_code == 303 and r.headers["location"] == "/login"
+    finally:
+        lock.execute("ROLLBACK")
+        lock.close()
 
 
 def test_theme_persists_per_account(admin_client):

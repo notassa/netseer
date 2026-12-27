@@ -175,6 +175,45 @@ def test_running_analysis_cannot_be_deleted(conn, tmp_path):
         ingest.delete_analysis(conn, tmp_path / "data", aid)
 
 
+def _add_alerts(conn, analysis_id, n, ts):
+    for i in range(n):
+        conn.execute("INSERT INTO alerts(analysis_id, ts, raw_json) VALUES (?, ?, '{}')", (analysis_id, f"{ts}{i}"))
+
+
+def test_delete_analysis_batches_results_and_spares_others(conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(ingest, "DELETE_BATCH", 2)
+    aid = conn.execute("INSERT INTO analyses(name, mode, status, created_at) VALUES ('A', 'offline', 'done', 'x')").lastrowid
+    bid = conn.execute("INSERT INTO analyses(name, mode, status, created_at) VALUES ('B', 'offline', 'done', 'x')").lastrowid
+    _add_alerts(conn, aid, 5, "a")
+    conn.execute("INSERT INTO alert_groups(analysis_id, count, alert_ids_json) VALUES (?, 5, '[]')", (aid,))
+    _add_alerts(conn, bid, 2, "b")
+
+    ingest.delete_analysis(conn, tmp_path / "data", aid)
+
+    assert conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (aid,)).fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM alert_groups WHERE analysis_id = ?", (aid,)).fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM analyses WHERE id = ?", (aid,)).fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (bid,)).fetchone()[0] == 2
+
+
+def test_interrupted_delete_marks_failed_then_retry_succeeds(conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(ingest, "DELETE_BATCH", 2)
+    aid = conn.execute("INSERT INTO analyses(name, mode, status, created_at) VALUES ('A', 'offline', 'done', 'x')").lastrowid
+    _add_alerts(conn, aid, 5, "a")
+    conn.execute("INSERT INTO alert_groups(analysis_id, count, alert_ids_json) VALUES (?, 5, '[]')", (aid,))
+
+    monkeypatch.setattr(ingest.time, "sleep", lambda _seconds: (_ for _ in ()).throw(RuntimeError("boom")))
+    with pytest.raises(RuntimeError, match="boom"):
+        ingest.delete_analysis(conn, tmp_path / "data", aid)
+    assert conn.execute("SELECT status FROM analyses WHERE id = ?", (aid,)).fetchone()[0] == "failed"
+    assert conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (aid,)).fetchone()[0] == 3
+
+    monkeypatch.undo()
+    ingest.delete_analysis(conn, tmp_path / "data", aid)
+    assert conn.execute("SELECT COUNT(*) FROM analyses WHERE id = ?", (aid,)).fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (aid,)).fetchone()[0] == 0
+
+
 def upload(client, files: list[tuple[str, bytes]], chunk: int | None = None, analyse: bool = True,
            analysis_id: int | None = None):
     """Upload files one at a time into one session, like network.html (announce → PUT → start); return its id.

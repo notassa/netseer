@@ -182,13 +182,28 @@ def load_session(conn: sqlite3.Connection, token: str, ip: str | None = None) ->
     length = _session_length() if auto else NO_AUTO_LOGOUT_CAP
     expires = (session["expires_at"] if auto else None) or (created + length).isoformat()
     if datetime.now(timezone.utc) > datetime.fromisoformat(expires):
-        conn.execute("DELETE FROM sessions WHERE token = ?", (key,))
-        audit(conn, session["user_id"], "session_expired", f"session time ({length}) ran out", ip, client_mac(ip))
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError as exc:
+            if (exc.sqlite_errorcode & 0xFF) == sqlite3.SQLITE_BUSY:
+                return None  # an expired token must never be accepted; the next request retries the cleanup
+            raise
+        try:
+            conn.execute("DELETE FROM sessions WHERE token = ?", (key,))
+            audit(conn, session["user_id"], "session_expired", f"session time ({length}) ran out", ip, client_mac(ip))
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
         return None
     user = conn.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
     if user is None:
         return None
-    conn.execute("UPDATE sessions SET last_seen = ? WHERE token = ?", (utcnow(), key))
+    try:
+        conn.execute("UPDATE sessions SET last_seen = ? WHERE token = ?", (utcnow(), key))
+    except sqlite3.OperationalError as exc:
+        if (exc.sqlite_errorcode & 0xFF) != sqlite3.SQLITE_BUSY:
+            raise  # last_seen is informational; only a busy database is ignored
     return (session if auto else dict(session) | {"expires_at": None}), user   # no expiry → no countdown shown
 
 

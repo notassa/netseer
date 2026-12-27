@@ -30,6 +30,17 @@ def _stop_open_live_sessions(db_path: Path, data_dir: Path) -> None:
         conn.close()
 
 
+def _close_interrupted_work(db_path: Path, data_dir: Path) -> None:
+    """On start-up, fail jobs a restart cut off and close any live session a crash left open."""
+    conn = db.connect(db_path)
+    try:
+        ingest.mark_interrupted(conn)
+        # a live session left open by a crash is closed, never resumed silently
+        live.stop_all(conn, data_dir)
+    finally:
+        conn.close()
+
+
 def create_app(db_path: str | Path | None = None, data_dir: str | Path | None = None) -> FastAPI:
     """Build the app. `db_path` and `data_dir` (holding pcaps/ and eves/) default to src/database/."""
     app = FastAPI(title="NetSeer", docs_url=None, redoc_url=None, openapi_url=None)
@@ -37,14 +48,9 @@ def create_app(db_path: str | Path | None = None, data_dir: str | Path | None = 
     app.state.data_dir = Path(data_dir or os.environ.get("NETSEER_DATA") or DATABASE_DIR)
     app.state.admin_exists = False
     db.init_db(app.state.db_path)
-    conn = db.connect(app.state.db_path)
-    try:
-        ingest.mark_interrupted(conn)
-        # a live session left open by a crash is closed, never resumed silently
-        live.stop_all(conn, app.state.data_dir)
-    finally:
-        conn.close()
 
+    # Fail jobs a restart cut off and close any live session a crash left open, before the monitor starts.
+    app.router.on_startup.append(lambda: _close_interrupted_work(app.state.db_path, app.state.data_dir))
     # Real-time sessions advance in one monitor thread; started with the server, not by test clients.
     app.router.on_startup.append(lambda: live.start_monitor(app.state.db_path, app.state.data_dir))
     app.router.on_shutdown.append(lambda: _stop_open_live_sessions(app.state.db_path, app.state.data_dir))
@@ -69,6 +75,7 @@ def create_app(db_path: str | Path | None = None, data_dir: str | Path | None = 
             request.state.user = request.state.session = None
             token = request.cookies.get(SESSION_COOKIE)
             if token:
+                conn.execute("PRAGMA busy_timeout=0")  # async middleware: waiting for the write lock would freeze every request
                 loaded = auth_core.load_session(conn, token, client_ip(request))
                 if loaded:
                     request.state.session, request.state.user = loaded
