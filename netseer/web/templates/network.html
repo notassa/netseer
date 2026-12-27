@@ -67,12 +67,13 @@
     {% else %}
     <div class="table-wrap table-preview" role="region" aria-label="Analyses" tabindex="0">
     <table class="data sortable" id="analyses">
-      <thead><tr><th data-key="name">Name</th><th data-key="mode">Mode</th><th data-key="status">Status</th><th data-key="alerts">Alerts</th><th data-key="created">Created (UTC)</th></tr></thead>
+      <thead><tr><th data-key="id">ID</th><th data-key="name">Name</th><th data-key="mode">Mode</th><th data-key="status">Status</th><th data-key="alerts">Alerts</th><th data-key="size">Size</th><th data-key="process">Process time</th><th data-key="created">Created (UTC)</th></tr></thead>
       <tbody id="analyses-rows" data-live>
       {% for a in rows %}
       {% set notes = info.get(a.id, []) %}
       {% set warns = notes | selectattr("level", "equalto", "warning") | list %}
       <tr class="clickable" data-id="{{ a.id }}" data-status="{{ a.status }}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Open details for {{ a.name }}">
+        <td>{{ a.id }}</td>
         <td data-sort="{{ a.name }}">
           {{ a.name }}
           {% if selected and selected.id == a.id %}<span class="badge info" style="margin-top:.3rem">selected</span>{% endif %}
@@ -90,6 +91,8 @@
           {% endif %}
         </td>
         <td class="js-alerts">{{ a.n_alerts }}</td>
+        <td data-sort="{{ a.total_size or '' }}">{% if a.n_files %}{{ (a.total_size / 1048576) | round(1) }} MB <span class="muted">({{ a.n_files }} file{{ 's' if a.n_files != 1 }})</span>{% else %}–{% endif %}</td>
+        <td data-sort="{{ a.process_secs if a.process_secs is not none }}">{% if a.process_secs is not none %}{{ "%d:%02d:%02d" | format(a.process_secs // 3600, a.process_secs // 60 % 60, a.process_secs % 60) }}{% else %}–{% endif %}</td>
         <td>{{ a.created_at[:16] | replace('T', ' ') }}</td>
       </tr>
       {% endfor %}

@@ -131,3 +131,25 @@ def test_oversized_upload_popup(analysed):
     assert "PCAP file exceeds the max allowed size (" in page
     assert '$("too-big-dialog").showModal()' in page
     assert "alert(`${f.name}" not in page
+
+
+def test_analyses_table_id_size_and_process_time(analysed):
+    client, conn = analysed
+    add = ("INSERT INTO analyses (id, name, mode, status, created_at, started_at, stopped_at) "
+           "VALUES (?, 'x', ?, ?, '2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00+00:00', ?)")
+    end = "2026-01-01T01:02:03+00:00"
+    conn.execute(add, (901, "offline", "done", end))
+    conn.execute(add, (902, "live", "stopped", end))
+    conn.execute(add, (903, "offline", "running_suricata", None))
+    conn.execute(add, (904, "offline", "failed", end))
+    conn.executemany("INSERT INTO analysis_files (analysis_id, filename, sha256, size) VALUES (901, ?, '', 1048576)",
+                     [("a.pcap",), ("b.pcap",)])
+    page = client.get("/network").text
+
+    def cells(aid):
+        row = re.search(rf'<tr class="clickable" data-id="{aid}".*?</tr>', page, re.S).group()
+        return [" ".join(re.sub(r"<[^>]+>", " ", c).split()) for c in re.findall(r"<td.*?</td>", row, re.S)]
+
+    assert [cells(901)[i] for i in (0, 5, 6)] == ["901", "2.0 MB (2 files)", "1:02:03"]
+    for aid in (902, 903, 904):
+        assert cells(aid)[5:7] == ["–", "–"]

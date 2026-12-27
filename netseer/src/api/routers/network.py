@@ -33,7 +33,9 @@ def _analysis(conn: sqlite3.Connection, analysis_id: int) -> sqlite3.Row:
 def network_page(request: Request, user=Depends(require_user), conn: sqlite3.Connection = Depends(get_db)):
     """Mode choice, upload form and the analyses browser."""
     rows = conn.execute(
-        "SELECT a.*, COUNT(f.filename) AS n_files, COALESCE(SUM(f.size), 0) AS total_size "
+        "SELECT a.*, COUNT(f.filename) AS n_files, COALESCE(SUM(f.size), 0) AS total_size, "
+        "CASE WHEN a.mode = 'offline' AND a.status IN ('done', 'awaiting_attribution') "
+        "THEN strftime('%s', a.stopped_at) - strftime('%s', a.started_at) END AS process_secs "
         "FROM analyses a LEFT JOIN analysis_files f ON f.analysis_id = a.id GROUP BY a.id ORDER BY a.id DESC"
     ).fetchall()
     files: dict[int, list] = {}

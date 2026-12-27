@@ -3,6 +3,7 @@
 Newest first. The five newest stay in `dump.md`; move the oldest one here when a new one is added.
 
 ## Parked until the report is submitted
+- [2026-12-27] idea: pop-up asking not to refresh while a session is deleted → new, built for session and file deletes, 519 tests passed, browser check passed; not tried on the running app → this commit
 - [2026-12-27] idea: reload only the charts and tables, not the whole page → already done on Home (`9b93d52`); now also on Case Detail and AI, and a failed update is retried instead of reloading; 513 tests passed, browser check passed; not tried on a running capture → this commit
 - [2026-12-27] next: tactic progression on multi-tactic cases (L1 ticket 3) → built, 509 tests passed, browser check passed; not tried on a running capture → this commit
 - [2026-12-27] queue item: check the D1 and V1 quotes → both papers read, quotes word for word, sections correct; no code change → this commit

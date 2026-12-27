@@ -141,7 +141,7 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
 .table-preview { overflow-y: auto; max-height: clamp(200px, 38dvh, 320px); }
 .table-preview thead th { position: sticky; top: 0; z-index: 1; }
-#analyses td:first-child { min-width: 8rem; overflow-wrap: anywhere; }
+#analyses td:nth-child(2) { min-width: 8rem; overflow-wrap: anywhere; }
 
 .badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); }
 .badge.ok { color: var(--ok); border-color: var(--ok); }
