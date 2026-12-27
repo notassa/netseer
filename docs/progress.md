@@ -4,6 +4,7 @@ Last updated: 2026-12-27
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-27] Set a finding's band from its own alerts instead of its highest linked case (CONCEPTS A4); not built, documentation only
 - [2026-12-27] Reject H1 (several malware signatures on one host) as a duplicate of L1; findings show and sort by signature count instead; not built, documentation only
 - [2026-12-27] Record the approved findings layer in CONCEPTS A4 and A10: L1 with a 5 h window, a paged Findings table on the Cases page, and the tactic progression display; not built, documentation only
 - [2026-12-27] Open the Traffic Volume and Alerts time charts at the newest data (right) for every analysis, and rename "Download eve.json" to "Export eve.json"; 481 tests
