@@ -138,6 +138,13 @@ The owner started the plan with its recommended choices unchanged. Details and t
 - ACP stays deterministic, with no machine learning.
 - **Approved (owner, 2026-12-26):** Elastic entity risk scoring replaces the A5 model, and same-address cases replace R1–R4, including the 5 h window, which comes from an example value in Microsoft's API reference. Splunk was not chosen: it needs an impact and confidence per detection, and its tactic threshold differs between versions. Accepted trade-offs: no Critical cases, and a scan of many hosts gives one case per host. Audit: `~/netseer-data/evidence/acp-accuracy/proposal-sourced-rules.md`.
 
+### Findings layer, L1 (owner, 2026-12-27)
+- **L1 is approved with a 5 h window** (CONCEPTS A4). It links cases that share an internal host, role and Suricata category; it never merges them. This partly revises the trade-off above: a scan of many hosts still gives one case per host, but a finding can relate them. It needs two new tables, `findings` and `finding_cases`.
+- **Why not 5 minutes, as TalTech uses:** Medium/High rows left to review at 5 min / 1 h / 5 h were 877 / 216 / 72 on the design day (692 without L1) and 408 / 118 / 32 on the held-out day (639 without). Fewer rows does not show that the links are correct.
+- **Findings get their own table on the Cases page**, 10 rows per page with Previous / Next. No new page.
+- **H2 (multi-tactic) stays a flag on cases** and shows the tactics in the order they were first seen. Tactic order does not become a rule: R4 was removed because its order had no source.
+- **H1 (several malware signatures on one host) is not decided.** Its numbers come from an Elastic rule built on ATT&CK tactics, so using them on Suricata categories is an adaptation.
+
 ### Checksum alerts (owner, 2026-12-26)
 - **"Invalid checksum" alerts are left out of ACP** but stay stored and visible (CONCEPTS A4). Under the approved scoring they could only make a case Low; the reasons are wrong case titles and extra cases. AIT results are reported with and without them. CTU-SME-11 has none.
 

@@ -3,7 +3,7 @@
 `dump.md` → this file → only the sections the task needs → `report/` only for report or evidence work.
 Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
-## Now (2026-12-26)
+## Now (2026-12-27)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
 - **Last recorded full test run:** 481 passed (2026-12-27, `docs/history/build-record.md`).
 
@@ -25,6 +25,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 2. **Device attribution** of `RUSSEL merged` (analysis 18).
 
 **Dataset:** `RUSSEL merged` (analysis 18, full capture) is the B0 baseline since 2026-12-25. K1, G1, the E1 pilot and A2 were repeated on it 2026-12-26.
+**Approved, not built (2026-12-27):** the findings layer (L1), its table on the Cases page and the tactic progression display: CONCEPTS A4 and A10.
 **Known weakness:** 2 of 8 repeated local model replies hit the 900-token limit and cited evidence that does not exist. The verifier flagged both.
 
 ## Up next
