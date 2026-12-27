@@ -4,6 +4,7 @@ Last updated: 2026-12-27
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-27] Park the abuse.ch and ET Open switches idea in docs/history/dump-reviewed.md until after the report; documentation only
 - [2026-12-27] Clear the ten finished items from "Up next" in dump.md and docs/README.md, keeping their open points; documentation only
 - [2026-12-26] Let the admin download an analysis's stored eve.json from its pop-up on the Network page
 - [2026-12-26] Keep the y-axis in view on the time charts, open running live sessions at the newest data and follow it, and default live charts to 1-minute points

@@ -18,7 +18,6 @@ Nothing is queued, so `next` has no item to run.
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Inbox
-- idea: abuse.ch & ET Open off/on option (Settings page). [Reviewed 2026-12-26: deferred by the owner until after the report; don't start it before then]
 
 ## Reviewed
 
