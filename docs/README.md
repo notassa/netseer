@@ -31,11 +31,16 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-1. **Top targeted ports chart on the Alerts page** (approved 2026-12-27). In session 23, TCP 6881 and UDP 111 carry about 79% of the 428,188 alerts.
+1. **Reject junk hostnames and shorten long map labels** (approved 2026-12-27). In session 23, 175.45.176.2 is named with binary junk that matches a malformed DHCP request (client MAC all zeros); `ip_names` would bring it back after a re-analysis.
+   - Build: one name check in `netseer/src/engine/logger.py` for every name source (DHCP, mDNS, DNS, HTTP host, TLS SNI): reject names that are unprintable, contain a `\x` escape or exceed 253 characters. Ignore DHCP events with an all-zero client MAC. Shorten long node labels with "…" in the map style of `netseer/web/templates/devices.html`; the full name stays in the device details.
+   - Data (approved with the fix): clear that one name from `ip_names` and from session 23's `devices` row in the real database. Back up first; check that no other row changes.
+   - Docs: Device context in CONCEPTS A3. Out of scope: scoring, schema.
+   - Finish check: tests for each name source, the all-zero MAC and a normal name kept; full suite passes; browser check of the session 23 map on a database copy.
+2. **Top targeted ports chart on the Alerts page** (approved 2026-12-27). In session 23, TCP 6881 and UDP 111 carry about 79% of the 428,188 alerts.
    - Build: horizontal bars of alert counts by protocol + destination port, top 10, labels like `TCP 6881`, in the Alert overview. Query the `alerts` table in `netseer/src/api/routers/alerts.py` (beside `top_devices`); reuse the "Detected Alert Classes" bar style (`netseer/web/templates/alerts.html:186`). Skip alerts without a port.
    - Docs: Alerts row of CONCEPTS A10, brief §9. Out of scope: scoring, schema, ingest.
    - Finish check: a test for order, limit and alerts without a port; full suite passes; browser check of session 23 on a database copy.
-2. **Destination port pie on the Network page** (approved 2026-12-27, with the new `kind = 'port'` rows in `proto_stats`). In session 23, 62.2% of bytes have an unknown app protocol, and TCP 6881 is 60.9% of those bytes.
+3. **Destination port pie on the Network page** (approved 2026-12-27, with the new `kind = 'port'` rows in `proto_stats`). In session 23, 62.2% of bytes have an unknown app protocol, and TCP 6881 is 60.9% of those bytes.
    - Build: a third pie in the Protocols card, top 7 + Other, labels like `TCP 6881`. Count ports in `_proto` (`netseer/src/engine/logger.py`) for the whole network only (`ip = ''`); reuse `netseer/web/static/js/protopies.js`. The server makes the top 7 + Other in the selected data unit: session 23 has 94,485 distinct ports.
    - Docs: Network row of CONCEPTS A10, brief §9, the `kind` comment in `schema.sql`. Out of scope: device pop-ups, new tables or columns. Older sessions show the pie only after a re-analysis, which replaces their device types.
    - Finish check: tests for counting, top 7 + Other and sessions without port rows; full suite passes; browser check on a database copy, with ingest time and database size compared before and after.

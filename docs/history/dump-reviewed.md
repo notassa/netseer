@@ -3,6 +3,7 @@
 Newest first. The five newest stay in `dump.md`; move the oldest one here when a new one is added.
 
 ## Parked until the report is submitted
+- [2026-12-27] next: loading popup on every page → built, 527 tests passed, browser check passed; not tried on the running app → this commit
 - [2026-12-27] next: ID, Size and Process time in the Analyses table → built, 527 tests passed, browser check passed; not tried on the running app → this commit
 - [2026-12-27] next: delete the merged pcap when a run fails or NetSeer restarts → built, 526 tests passed; not tried on the running app → this commit
 - [2026-12-27] next: 52 GB total pcap per session → built, with the disk check now counting the merged copy; 523 tests passed; not tried on the running app → this commit

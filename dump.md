@@ -13,17 +13,19 @@ Agent rules: `AGENTS.override.md`, "dump.md: idea inbox". Reviewed keeps the fiv
 ## Up next
 Kept in step with `docs/README.md`, which has the details.
 
-1. **Top targeted ports chart on the Alerts page** (approved 2026-12-27). Top 10 destination ports by alerts, as bars.
-2. **Destination port pie on the Network page** (approved 2026-12-27). Third pie, top 7 + Other. Older sessions need a re-analysis to show it.
+1. **Reject junk hostnames and shorten long map labels** (approved 2026-12-27). Also clears the bad name of 175.45.176.2 from the real database.
+2. **Top targeted ports chart on the Alerts page** (approved 2026-12-27). Top 10 destination ports by alerts, as bars.
+3. **Destination port pie on the Network page** (approved 2026-12-27). Third pie, top 7 + Other. Older sessions need a re-analysis to show it.
 
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Inbox
+- idea: What visualizations or items Netseer didn't use that's important? Research other tools features.
 
 ## Reviewed
 
+- [2026-12-27] idea: hostname of 175.45.176.2 too long on the Network map → new, a junk DHCP name, not only a long one; approved and queued as item 1, not built yet → this commit
 - [2026-12-27] next: cap the services list on the Devices page → built (50 per device, identified first, then a count), 530 tests passed, browser check passed; not tried on the running app → this commit
 - [2026-12-27] next: process time counter in the pop-up while an analysis runs → built for offline runs, 528 tests passed, browser check passed; not tried on the running app → this commit
 - [2026-12-27] idea: fixed-size note box that scrolls in the Analyses pop-up → new, approved, built with 4 rows; browser check passed; not tried on the running app → this commit
 - [2026-12-27] next: Analyses table shows only ID, Name, Mode, Created (UTC) → built, the rest is in the pop-up, 528 tests passed, browser check passed; not tried on the running app → this commit
-- [2026-12-27] next: loading popup on every page → built, 527 tests passed, browser check passed; not tried on the running app → this commit
