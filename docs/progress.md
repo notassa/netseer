@@ -4,6 +4,7 @@ Last updated: 2026-12-27
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-27] Show a "File too large" pop-up when a capture is over the upload size limit; 521 tests
 - [2026-12-27] Drag and drop one capture onto the Network upload form; several files or a folder are refused; 520 tests
 - [2026-12-27] Show a "Deleting session" / "Deleting file" pop-up while a delete runs on the Network page; 519 tests
 - [2026-12-27] Fix "database is locked" errors while a big session is deleted: delete in batches, never wait for the lock in the session check; close open live sessions at server start, not on import; 518 tests

@@ -201,6 +201,13 @@
     <p id="deleting-text" style="margin:0;overflow-wrap:anywhere"></p>
   </div>
 </dialog>
+<dialog id="too-big-dialog" class="loading-dialog" aria-labelledby="too-big-title" aria-describedby="too-big-text">
+  <form method="dialog" class="modal">
+    <h2 id="too-big-title">File too large</h2>
+    <p id="too-big-text"></p>
+    <button class="btn small primary" type="submit" autofocus>OK</button>
+  </form>
+</dialog>
 <div class="modal-backdrop" id="busy-modal" role="dialog" aria-modal="true" aria-labelledby="busy-modal-text">
   <div class="modal">
     <p id="busy-modal-text" style="margin:0 0 1rem"></p>
@@ -421,7 +428,11 @@ document.querySelectorAll(".js-stop").forEach(btn => btn.addEventListener("click
     }
     const f = $("upload-file").files[0];
     if (!f) { $("upload-file").reportValidity(); return; }
-    if (f.size > maxBytes) { alert(`${f.name} is larger than {{ max_upload_mb }} MB.`); return; }
+    if (f.size > maxBytes) {
+      $("too-big-text").textContent = `PCAP file exceeds the max allowed size (${Number((maxBytes / 1024 / MB).toPrecision(3))} GB).`;
+      $("too-big-dialog").showModal();
+      return;
+    }
     const analyse = $("upload-analyse").checked;
     $("upload-btn").disabled = true;
     $("upload-status").hidden = false;

@@ -121,3 +121,13 @@ def test_upload_form_accepts_a_dropped_file(analysed):
     form = page.split('id="upload-form"', 1)[1].split("</form>", 1)[0]
     assert 'id="upload-drop-error" role="alert" hidden' in form
     assert 'form.addEventListener("drop"' in page
+
+
+def test_oversized_upload_popup(analysed):
+    client, _ = analysed
+    page = client.get("/network").text
+    dialog = re.search(r'<dialog id="too-big-dialog".*?</dialog>', page, re.S).group()
+    assert 'aria-labelledby="too-big-title"' in dialog and 'method="dialog"' in dialog
+    assert "PCAP file exceeds the max allowed size (" in page
+    assert '$("too-big-dialog").showModal()' in page
+    assert "alert(`${f.name}" not in page

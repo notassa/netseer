@@ -13,11 +13,10 @@ Agent rules: `AGENTS.override.md`, "dump.md: idea inbox". Reviewed keeps the fiv
 ## Up next
 Kept in step with `docs/README.md`, which has the details.
 
-1. Popup when a capture is over the size limit: "PCAP file exceeds the max allowed size (x GB)."
-2. Limit a session to 52 GB of pcap in total, and check there is disk space for the merged copy.
-3. Delete the temporary merged pcap when an analysis fails or NetSeer restarts.
-4. Show ID, size and process time in the Network page's Analyses table.
-5. Show the loading popup on every page, not only Alerts.
+1. Limit a session to 52 GB of pcap in total, and check there is disk space for the merged copy.
+2. Delete the temporary merged pcap when an analysis fails or NetSeer restarts.
+3. Show ID, size and process time in the Network page's Analyses table.
+4. Show the loading popup on every page, not only Alerts.
 
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
@@ -25,8 +24,8 @@ Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Reviewed
 
+- [2026-12-27] next: popup for a capture over the size limit → built, 521 tests passed, browser check passed; not tried on the running app → this commit
 - [2026-12-27] next: drag and drop on the Network upload form → built, 520 tests passed, browser check passed; not tried on the running app → this commit
 - [2026-12-27] idea: pop-up asking not to refresh while a session is deleted → new, built for session and file deletes, 519 tests passed, browser check passed; not tried on the running app → this commit
 - [2026-12-27] audit the ASGI error while deleting sessions → new bug: a big delete held the database lock and page loads failed after 30 s; fixed with batched deletes and no waiting in the session check, 518 tests passed; not tried on the running app → this commit
 - [2026-12-27] idea: upload several pcaps with a queue → feasible, not queued; of the five follow-ups the owner approved drag and drop and the size popup ("Up next" 1 and 2) and scrapped analyse only on click, the 100 GB cap and two parallel uploads → this commit
-- [2026-12-27] idea: reload only the charts and tables, not the whole page → already done on Home (`9b93d52`); now also on Case Detail and AI, and a failed update is retried instead of reloading; 513 tests passed, browser check passed; not tried on a running capture → this commit
