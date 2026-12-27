@@ -4,7 +4,7 @@
 {% macro unk(v) %}{% if v is none or v == "" %}<span class="unknown">unknown</span>{% else %}{{ v }}{% endif %}{% endmacro %}
 {% block content %}
 <p><a href="/cases">← All cases</a></p>
-<h1>{{ band_chip(inc.band) }} {{ inc.title }}</h1>
+<h1 id="case-title" data-live>{{ band_chip(inc.band) }} {{ inc.title }}</h1>
 
 <nav class="section-links" aria-label="Case sections">
   <a href="#timeline">Timeline</a>
@@ -14,6 +14,7 @@
 </nav>
 
 <div class="card">
+  <div id="case-summary" data-live>
   <div class="stats">
     <div class="stat"><div class="value">{{ inc.score | int if inc.score is not none else '—' }}</div><div class="label">Score (0–100)</div></div>
     <div class="stat"><div class="value">{{ severity or '—' }}</div><div class="label">Severity</div></div>
@@ -26,6 +27,7 @@
     {% if evidence.tactics %}<br>ATT&amp;CK tactics: {% for t in evidence.tactics %}<span class="badge">{{ t.name }}</span> {% endfor %}{% endif %}
     {% if evidence.techniques %}· techniques: {{ evidence.techniques | join(', ') }}{% endif %}
   </p>
+  </div>
   <p class="row-actions" style="margin-bottom:0">
     <a class="btn primary" href="/ai?case={{ inc.id }}">Explain with AI</a>
     <button type="button" class="btn" id="how-open" aria-haspopup="dialog">How this works</button>
@@ -41,12 +43,13 @@
   <div class="row-actions" style="margin-bottom:.6rem">
     <span class="muted">Step</span>
     {% for m in [1, 5, 10, 20, 40, 60] %}<button class="btn small" type="button" data-step="{{ m }}">{{ m }} min</button>{% endfor %}
-    {% if timeline | length > timeline_groups %}<button class="btn small" type="button" id="gantt-all">Show all {{ timeline | length }} groups</button>{% endif %}
+    <button class="btn small" type="button" id="gantt-all" hidden>Show all {{ timeline | length }} groups</button>
   </div>
   <div class="gantt" id="gantt"></div>
   <div class="field-hint">One bar per alert group, from its first to its last alert, rounded out to the step. Scroll sideways for long cases; hover a bar for exact times.</div>
 </div>
 
+<div id="case-tactics" data-live>
 {% if tactic_progression %}
 <h2 id="tactic-progression">ATT&amp;CK tactic progression (order observed)</h2>
 {% for flag in tactic_progression %}
@@ -75,9 +78,10 @@
 </p>
 <blockquote>Examine the timeline of the alerts to understand the sequence of events and determine if there is a pattern or progression in the tactics used.</blockquote>
 {% endif %}
+</div>
 
 <h2 id="why-this-score">Why this score</h2>
-<div class="card">
+<div class="card" id="case-why" data-live>
   {% if inc.score is not none and deciding %}
   <p>This case's band is {{ inc.band }}: its highest alert severity (score {{ inc.score | int }} of 100), from alert SID {{ deciding.sid }} "{{ deciding.signature }}", Suricata priority {{ deciding.priority }}.</p>
   <table class="kv">
@@ -92,6 +96,7 @@
   {% endif %}
 </div>
 
+<div id="case-pairs" data-live>
 <h2>{% if ssdp %}Source → Destination{% else %}Attack → Victim{% endif %}</h2>
 {% if ssdp %}<p class="muted">Suricata flagged SSDP discovery traffic. The signature match alone does not establish attack intent or service impact.</p>{% endif %}
 <p class="muted">Source and destination as Suricata saw them{% if n_pairs > attack_pairs | length %} (top {{ attack_pairs | length }} of {{ n_pairs }} pairs){% endif %}.</p>
@@ -107,10 +112,11 @@
   </tbody>
 </table>
 </div>
+</div>
 
 <h2 id="alert-groups">Alert groups</h2>
-<div class="card" style="margin-bottom:.6rem">
-  <details>
+<div class="card" id="case-links" data-live style="margin-bottom:.6rem">
+  <details data-pause-live>
     <summary><strong>How alert groups were linked</strong></summary>
     {% for link in evidence.links %}
     <p class="field-hint" style="margin:.4rem 0">
@@ -134,7 +140,7 @@
 <div class="table-wrap" tabindex="0" role="region" aria-label="Alert groups table">
 <table class="data">
   <thead><tr><th>Group ID</th><th>First seen (UTC)</th><th>Last seen</th><th>Source</th><th>Destination</th><th>Signature</th><th>Class</th><th>Priority</th><th>Alerts</th></tr></thead>
-  <tbody>
+  <tbody id="case-groups" data-live>
   {% for g in groups %}
   <tr id="group-{{ g.id }}">
     <td><code>{{ g.id }}</code></td>
@@ -152,11 +158,11 @@
 </table>
 </div>
 
-<h2 id="raw-alerts">Raw alerts <span class="muted" style="font-weight:normal">({% if inc.n_alerts > raw_limit %}first {{ raw_limit }} of {% endif %}{{ inc.n_alerts }})</span></h2>
+<h2 id="raw-alerts">Raw alerts <span class="muted" id="case-raw-count" data-live style="font-weight:normal">({% if inc.n_alerts > raw_limit %}first {{ raw_limit }} of {% endif %}{{ inc.n_alerts }})</span></h2>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Raw alerts table">
 <table class="data">
   <thead><tr><th>Time (UTC)</th><th>Source</th><th>Destination</th><th>Signature</th><th>Severity</th><th>Direction</th></tr></thead>
-  <tbody>
+  <tbody id="case-raw" data-live>
   {% for a in alerts %}
   <tr class="clickable" data-alert="{{ a.id }}" title="Show the raw eve.json record">
     <td>{{ a.ts[:19] | replace('T', ' ') }}</td>
@@ -179,7 +185,7 @@
       <h2 id="how-title">How this works</h2>
       <button class="btn" type="submit" autofocus>Close</button>
     </header>
-    <div class="how-body" tabindex="0" role="region" aria-label="Rules and sources">
+    <div class="how-body" id="how-body" data-live tabindex="0" role="region" aria-label="Rules and sources">
       {% for item in how_it_works %}
       <section class="how-rule" id="how-{{ item['rule'].id }}">
         <h3>{{ item['rule'].name }}</h3>
@@ -212,9 +218,9 @@
 {% endblock %}
 
 {% block scripts %}
+<script type="application/json" id="case-timeline-data">{{ timeline | tojson }}</script>
 <script>
 (function () {
-  const timeline = {{ timeline | tojson }};
   const BUSIEST = {{ timeline_groups }}, STEP_PX = 56, ROW = 24, HEAD = 34, LABEL = 300;
   const box = document.getElementById("gantt");
   const pad = n => String(n).padStart(2, "0");
@@ -222,10 +228,13 @@
   const full = d => d.toISOString().slice(0, 19).replace("T", " ");
   const svgEl = (tag, attrs) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
                                   for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
-  const groups = timeline.map(g => ({ ...g, t0: Date.parse(g.start), t1: Date.parse(g.end) }));
-  const span = groups.length ? (Math.max(...groups.map(g => g.t1)) - Math.min(...groups.map(g => g.t0))) / 60000 : 0;
-  let step = [1, 5, 10, 20, 40, 60].find(m => span / m <= 120) || 60;
+  const dataEl = document.getElementById("case-timeline-data");
+  const spanOf = gs => gs.length ? (Math.max(...gs.map(g => g.t1)) - Math.min(...gs.map(g => g.t0))) / 60000 : 0;
+  let lastText = dataEl.textContent;
+  let groups = JSON.parse(dataEl.textContent).map(g => ({ ...g, t0: Date.parse(g.start), t1: Date.parse(g.end) }));
+  let step = [1, 5, 10, 20, 40, 60].find(m => spanOf(groups) / m <= 120) || 60;
   let showAll = groups.length <= BUSIEST;
+  let userToggled = false;
 
   function draw() {
     const keep = new Set(showAll ? groups : [...groups].sort((a, b) => b.count - a.count).slice(0, BUSIEST));
@@ -281,19 +290,32 @@
     const all = document.getElementById("gantt-all");
     if (all) all.textContent = showAll ? `Show the ${BUSIEST} busiest groups` : `Show all ${groups.length} groups`;
   }
-  if (groups.length) {
-    document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => { step = +b.dataset.step; draw(); }));
-    const all = document.getElementById("gantt-all");
-    if (all) all.addEventListener("click", () => { showAll = !showAll; draw(); });
-    draw();
-  }
+  if (groups.length) draw();
+  const all = document.getElementById("gantt-all");
+  const syncAll = () => { if (all) all.hidden = groups.length <= BUSIEST; };
+  document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => { step = +b.dataset.step; draw(); }));
+  if (all) all.addEventListener("click", () => { userToggled = true; showAll = !showAll; draw(); });
+  if (groups.length) syncAll();
+
+  document.addEventListener("live:updated", e => {
+    const fresh = e.detail.doc.getElementById("case-timeline-data");
+    if (!fresh || fresh.textContent === lastText) return;
+    lastText = fresh.textContent;
+    groups = JSON.parse(fresh.textContent).map(g => ({ ...g, t0: Date.parse(g.start), t1: Date.parse(g.end) }));
+    // A fresh load would show only the busiest, so match it unless the user chose otherwise.
+    if (!userToggled && showAll && groups.length > BUSIEST) showAll = false;
+    syncAll();
+    if (groups.length) draw();
+  });
 
   const drawer = document.getElementById("raw-drawer"), body = document.getElementById("raw-body");
-  document.querySelectorAll("tr[data-alert]").forEach(row => row.addEventListener("click", async () => {
+  document.addEventListener("click", async e => {
+    const row = e.target.closest("tr[data-alert]");
+    if (!row) return;
     body.textContent = "Loading…"; drawer.classList.add("open");
     try { body.textContent = JSON.stringify(await getJSON(`/api/alerts/${row.dataset.alert}`), null, 2); }
     catch (e) { body.textContent = `Could not load the record: ${e.message}`; }
-  }));
+  });
   document.getElementById("raw-close").addEventListener("click", () => drawer.classList.remove("open"));
 })();
 </script>

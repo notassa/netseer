@@ -19,12 +19,14 @@
 </ul>
 {%- endmacro %}
 {% macro result_badge() -%}
+<div id="ai-result-badge" data-live>
 {% set v = result.verification %}
 {% if result.outdated %}<p class="flash info" style="margin-top:0">{% if summary_analysis %}Saved summary. Generate it again for the current analysis data and AI settings.{% else %}Saved explanation. The evidence has changed since it was written (re-scored, new device type or rebuilt knowledge base); ask again for a fresh one.{% endif %}</p>{% endif %}
 <p>
   {% if v.passed %}<span class="badge ok">Verified</span>{% else %}<span class="badge warn">{{ result.flags | length }} flagged</span>{% endif %}
   <span class="muted">{{ result.row.model }} · {{ '%.0f' | format(result.row.latency_s or 0) }} s · {{ result.row.created_at[:16] | replace('T', ' ') }} UTC{% if v.schema_retry %} · reply repaired once{% endif %}</span>
 </p>
+</div>
 {%- endmacro %}
 {% macro verifier_flags() -%}
 {% if result.flags %}
@@ -46,7 +48,7 @@
 <details id="prompt-section" style="margin-top:.75rem">
   <summary>Prompt</summary>
   <label for="prompt-text">Prompt sent to the AI for this button</label>
-  <textarea id="prompt-text" readonly rows="12" style="width:100%;box-sizing:border-box">{{ prompt_text }}</textarea>
+  <textarea id="prompt-text" data-live readonly rows="12" style="width:100%;box-sizing:border-box">{{ prompt_text }}</textarea>
   <div class="field-hint">Contains IP addresses and hostnames from this analysis. Pasting it into an outside AI service sends them off this network.</div>
   <p class="row-actions" style="align-items:center"><button class="btn small" type="button" id="prompt-copy">Copy prompt</button> <span class="muted" id="prompt-copy-status" role="status"></span></p>
 </details>
@@ -142,7 +144,10 @@
 {%- endmacro %}
 {% block content %}
 <h1>AI Explanation</h1>
+<div id="ai-view" hidden data-view="{{ (('a' ~ summary_analysis.id) if summary_analysis else (('c' ~ inc.id) if inc else 'none')) ~ ':' ~ intent ~ ':' ~ (result.row.id if result else state.state) ~ ':' ~ (1 if summary_available else 0) }}"></div>
+<div id="ai-history-link" data-live>
 {% if history %}<p class="muted"><a href="#saved-explanations">Jump to saved explanations</a></p>{% endif %}
+</div>
 {% if summary_analysis %}
 <div class="card">
   <div class="row-actions" style="align-items:center; margin-bottom:.6rem">
@@ -156,7 +161,7 @@
   {% if choices %}
   <form method="get" action="/ai" class="row-actions" style="align-items:center">
     <label for="ai-case" class="muted">Case</label>
-    <select id="ai-case" name="case" onchange="this.form.submit()" style="max-width:100%">
+    <select id="ai-case" data-live name="case" onchange="this.form.submit()" style="max-width:100%">
       <option value="" selected disabled>Choose a case</option>
       {% for c in choices %}<option value="{{ c.id }}">{{ c.band }} · {{ '%.1f' | format(c.score or 0) }} · {{ c.title }}</option>{% endfor %}
     </select>
@@ -211,13 +216,13 @@
   </div>
   <form method="get" action="/ai" class="row-actions" style="align-items:center">
     <label for="ai-case" class="muted">Case</label>
-    <select id="ai-case" name="case" onchange="this.form.submit()" style="max-width:100%">
+    <select id="ai-case" data-live name="case" onchange="this.form.submit()" style="max-width:100%">
       {% for c in choices %}<option value="{{ c.id }}" {{ 'selected' if c.id == inc.id }}>{{ c.band }} · {{ c.score | int if c.score is not none else '—' }} · {{ c.title }}</option>{% endfor %}
     </select>
     <input type="hidden" name="intent" value="{{ intent }}">
     <noscript><button class="btn small" type="submit">Open</button></noscript>
   </form>
-  <p style="margin:.6rem 0">{{ band_chip(inc.band) }} <a href="/cases/{{ inc.id }}">{{ inc.title }}</a></p>
+  <p id="ai-case-head" data-live style="margin:.6rem 0">{{ band_chip(inc.band) }} <a href="/cases/{{ inc.id }}">{{ inc.title }}</a></p>
   <div class="row-actions" aria-label="Prompt Maker">
     {% for key, (label, _) in intents.items() if key != 'summarise_analysis' %}
     <a class="btn small {{ 'primary' if key == intent }}" href="/ai?case={{ inc.id }}&intent={{ key }}">{{ label }}</a>
@@ -255,6 +260,7 @@
 {% endif %}
 {% endif %}
 
+<div id="ai-history" data-live>
 {% if history %}
 <div class="table-tools"><h2 id="saved-explanations">Saved explanations</h2>
 {% if user.role == "admin" and history_is_selected %}
@@ -305,4 +311,16 @@
 </div>
 {% endif %}
 {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Structural changes (subject, intent, result, state) cannot be swapped in place: reload.
+document.addEventListener("live:updated", e => {
+  const fresh = e.detail.doc.getElementById("ai-view");
+  const view = document.getElementById("ai-view");
+  if (fresh && view && fresh.getAttribute("data-view") !== view.getAttribute("data-view")) location.reload();
+});
+</script>
 {% endblock %}

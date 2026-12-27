@@ -1,7 +1,7 @@
 {% from "macros.html" import band_chip %}
 {% set ai = result.out if result and not result.outdated and result.out.raw is not defined else none %}
 {% set links_ok = selected and selected.id == summary_analysis.id %}
-<div class="card">
+<div class="card" id="overall-summary" data-live>
   <h2>Overview</h2>
   <p class="muted">{{ overall.period }}</p>
   <p>NetSeer recorded {{ '{:,}'.format(overall.events) }} event{{ '' if overall.events == 1 else 's' }} and {{ '{:,}'.format(overall.counts.alerts) }} alert{{ '' if overall.counts.alerts == 1 else 's' }} across {{ '{:,}'.format(overall.counts.devices) }} device{{ '' if overall.counts.devices == 1 else 's' }} and {{ overall.traffic }} of traffic. The alerts form {{ '{:,}'.format(overall.counts.cases) }} case{{ '' if overall.counts.cases == 1 else 's' }}{% if overall.bands %}: {% for band, count in overall.bands %}{{ '{:,}'.format(count) }} {{ band }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}.</p>

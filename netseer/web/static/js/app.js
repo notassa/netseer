@@ -149,7 +149,7 @@ function cancelPendingAlerts() {
   let paused = false;
   let running = false;
   const busy = () => document.querySelector(".modal-backdrop.open")
-    || document.querySelector(".drawer.open, details[data-pause-live][open]")
+    || document.querySelector(".drawer.open, dialog[open], details[data-pause-live][open]")
     || document.activeElement && document.activeElement.matches("input, select, textarea")
     || window.getSelection().toString() !== ""
     || document.querySelector("#ai-progress:not([hidden])")
@@ -161,38 +161,40 @@ function cancelPendingAlerts() {
     const superseded = () => navVersion !== alertsNavVersion;
     const reload = () => { if (!superseded() && !busy()) location.reload(); };
     running = true;
+    let doc;
     try {
       const r = await fetch(location.href, { headers: { Accept: "text/html" } });
+      if (r.status >= 500) return;             // one failed fetch must not reload: retry next interval
       if (!r.ok || r.redirected) return reload();
-      const doc = new DOMParser().parseFromString(await r.text(), "text/html");
-      if (superseded() || busy()) return;
-      if (!doc.getElementById("live-refresh")) return reload();
-      if (!document.querySelector("[data-live]:not(#live-flash)")) return reload();
-      // A keyed row keeps a stable identity across live swaps (aria-label or a data-* id).
-      const rowKey = tr => tr.getAttribute("aria-label") || tr.getAttribute("data-id")
-        || tr.getAttribute("data-alert") || tr.getAttribute("data-network")
-        || tr.getAttribute("data-device") || tr.getAttribute("data-external");
-      document.querySelectorAll("[data-live][id]").forEach(el => {
-        const fresh = doc.getElementById(el.id);
-        if (!fresh || fresh.innerHTML === el.innerHTML) return;
-        const focused = document.activeElement;
-        const focusRow = focused && el.contains(focused) ? focused.closest("tr") : null;
-        const key = focusRow ? rowKey(focusRow) : null;
-        el.innerHTML = fresh.innerHTML;
-        const table = el.closest("table");
-        if (table) table.dispatchEvent(new Event("rows-swapped"));
-        if (key) {
-          const next = [...el.querySelectorAll("tr")].find(tr => rowKey(tr) === key);
-          if (next) next.focus({ preventScroll: true });
-        }
-      });
-      document.dispatchEvent(new CustomEvent("live:updated", { detail: { doc } }));
+      doc = new DOMParser().parseFromString(await r.text(), "text/html");
     } catch (e) {
-      reload();
+      return;                                  // fetch or text read failed: retry next interval
     } finally {
       running = false;
       deadline = Date.now() + interval;
     }
+    if (superseded() || busy()) return;
+    if (!doc.getElementById("live-refresh")) return reload();
+    if (!document.querySelector("[data-live]:not(#live-flash)")) return reload();
+    // A keyed row keeps a stable identity across live swaps (aria-label or a data-* id).
+    const rowKey = tr => tr.getAttribute("aria-label") || tr.getAttribute("data-id")
+      || tr.getAttribute("data-alert") || tr.getAttribute("data-network")
+      || tr.getAttribute("data-device") || tr.getAttribute("data-external");
+    document.querySelectorAll("[data-live][id]").forEach(el => {
+      const fresh = doc.getElementById(el.id);
+      if (!fresh || fresh.innerHTML === el.innerHTML) return;
+      const focused = document.activeElement;
+      const focusRow = focused && el.contains(focused) ? focused.closest("tr") : null;
+      const key = focusRow ? rowKey(focusRow) : null;
+      el.innerHTML = fresh.innerHTML;
+      const table = el.closest("table");
+      if (table) table.dispatchEvent(new Event("rows-swapped"));
+      if (key) {
+        const next = [...el.querySelectorAll("tr")].find(tr => rowKey(tr) === key);
+        if (next) next.focus({ preventScroll: true });
+      }
+    });
+    document.dispatchEvent(new CustomEvent("live:updated", { detail: { doc } }));
   };
   const tick = () => {
     if (busy()) {

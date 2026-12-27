@@ -67,6 +67,34 @@ def test_alerts_overview_open_ahead_of_alert_table(analysed):
     assert 'href="#alerts-table-heading"' in page
 
 
+def test_case_detail_live_regions(analysed):
+    client, conn = analysed
+    client.get("/cases")               # run the ACP so a case exists
+    cid = conn.execute("SELECT id FROM cases WHERE analysis_id = 1 LIMIT 1").fetchone()["id"]
+    page = client.get(f"/cases/{cid}").text
+    for id_ in ("case-title", "case-summary", "case-tactics", "case-why", "case-pairs",
+                "case-links", "case-groups", "case-raw", "case-raw-count", "how-body"):
+        assert f'id="{id_}" data-live' in page
+    assert 'id="case-timeline-data"' in page
+
+
+def test_ai_live_regions(analysed):
+    client, _ = analysed
+    client.get("/cases")
+    page = client.get("/ai").text
+    for id_ in ("ai-case", "ai-case-head", "prompt-text", "ai-history", "ai-history-link", "first-check"):
+        assert f'id="{id_}" data-live' in page
+    assert 'id="ai-view"' in page
+
+
+def test_ai_summary_live_region(analysed):
+    client, _ = analysed
+    client.get("/cases")
+    page = client.get("/ai?intent=summarise_analysis").text
+    assert 'id="overall-summary" data-live' in page
+    assert 'id="ai-view"' in page
+
+
 def test_loading_alerts_dialog_on_originating_page(analysed):
     client, _ = analysed
     dialog = client.get("/devices").text.split('id="loading-alerts-dialog"', 1)[1]
