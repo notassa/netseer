@@ -113,3 +113,11 @@ def test_delete_wait_dialog_on_network_page(analysed):
     dialog = page.split('id="deleting-dialog"', 1)[1].split("</dialog>", 1)[0]
     assert "<button" not in dialog
     assert 'class="js-delete" data-title="Deleting session"' in page
+
+
+def test_upload_form_accepts_a_dropped_file(analysed):
+    client, _ = analysed
+    page = client.get("/network").text
+    form = page.split('id="upload-form"', 1)[1].split("</form>", 1)[0]
+    assert 'id="upload-drop-error" role="alert" hidden' in form
+    assert 'form.addEventListener("drop"' in page

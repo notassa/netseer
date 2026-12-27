@@ -30,7 +30,8 @@
       </div>
       <label for="upload-file">Capture file</label>
       <input type="file" id="upload-file" accept=".pcap,.pcapng,.cap" required>
-      <div class="field-hint">Up to {{ max_upload_mb }} MB. Keep this page open while the file uploads.</div>
+      <div class="flash error" id="upload-drop-error" role="alert" hidden></div>
+      <div class="field-hint">Choose a file or drop one here. Up to {{ max_upload_mb }} MB. Keep this page open while the file uploads.</div>
       <label style="font-weight:normal"><input type="checkbox" id="upload-analyse" checked> Analyse after upload (untick to add more files first)</label>
       <p><button class="btn primary" type="submit" id="upload-btn">Upload</button></p>
     </form>
@@ -368,6 +369,24 @@ document.querySelectorAll(".js-stop").forEach(btn => btn.addEventListener("click
     $("upload-name").classList.remove("field-error");
     $("upload-name").removeAttribute("aria-invalid");
   });
+  // A dropped capture is only selected, like in the file picker; Upload still starts it.
+  form.addEventListener("dragover", e => {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    form.classList.add("drop-target");
+  });
+  form.addEventListener("dragleave", e => { if (!form.contains(e.relatedTarget)) form.classList.remove("drop-target"); });
+  form.addEventListener("drop", e => {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    form.classList.remove("drop-target");
+    const { files, items } = e.dataTransfer;
+    const ok = files.length === 1 && !items[0]?.webkitGetAsEntry?.()?.isDirectory;
+    $("upload-drop-error").textContent = ok ? "" : "Drop one capture file at a time. Nothing was uploaded.";
+    $("upload-drop-error").hidden = ok;
+    if (ok) $("upload-file").files = files;
+  });
+  $("upload-file").addEventListener("change", () => { $("upload-drop-error").hidden = true; });
   const call = async (method, url, body) => {
     const r = await fetch(url, { method, body: body && JSON.stringify(body),
       headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken() } });
