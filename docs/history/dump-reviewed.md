@@ -3,6 +3,7 @@
 Newest first. The five newest stay in `dump.md`; move the oldest one here when a new one is added.
 
 ## Parked until the report is submitted
+- [2026-12-27] next: review ThreatFox in `docs/CONCEPTS.md` → confirmed and fixed: suricata-update has no ThreatFox source, the text now says Feodo Tracker; same error fixed in the `docs/PROTOTYPE-BRIEF.md` setup command → this commit
 - [2026-12-27] abuse.ch and ET Open on/off switches (Settings page) → parked by the owner, not approved to build.
   - Owner decides first: one abuse.ch switch or one per list; whether ET Open can be turned off (all ET alerts would be missed); whether to record the active sources per analysis (may need a schema change).
   - Proposed: switches affect new analyses and live sessions only; old results stay unless reanalyzed.

@@ -9,7 +9,7 @@ from collections import Counter, defaultdict
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from netseer.ai import guidance
-from netseer.src.api.deps import distinct_values, get_db, layout_context, render, require_user, templates
+from netseer.src.api.deps import distinct_values, get_db, layout_context, page_qs, render, require_user, templates
 from netseer.src.engine import scorer
 from netseer.src.engine.acp import ensure_acp
 from netseer.src.engine.constants import BANDS, DEVICE_TYPE_LABEL, MITRE_TACTICS
@@ -23,6 +23,7 @@ BAND_RANK = "CASE band " + " ".join(f"WHEN '{b}' THEN {i}" for i, b in enumerate
 RULES = ("pair", "multi-tactic")
 TIMELINE_GROUPS = 30            # busiest groups drawn on the timeline until "Show all groups"
 RAW_ALERTS = 200
+FINDINGS_PAGE = 10             # findings rows per page on the Cases page
 
 
 def _ts(value: str | None) -> str:
@@ -44,6 +45,16 @@ def _fmt_number(value: object) -> str:
 
 
 templates.env.filters["fmt_number"] = _fmt_number
+
+
+def _findings_page(value: str | None, pages: int) -> int:
+    """Page from ?findings_page=: 1 for junk, zero and negatives, clamped to `pages` past the end."""
+    if value is None or not value.isascii() or not value.isdigit():
+        return 1
+    if len(value.lstrip("0")) > len(str(pages)):
+        return pages                      # int() refuses very long digit strings
+    n = int(value)
+    return 1 if n < 1 else min(n, pages)
 
 
 def _rule_sources(rule) -> list:
@@ -144,8 +155,29 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     n_alerts = conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (selected["id"],)).fetchone()[0]
     n_groups = conn.execute("SELECT COUNT(*) FROM alert_groups WHERE analysis_id = ?", (selected["id"],)).fetchone()[0]
     left_out = checksum_left_out(conn, selected["id"])
+    # Findings (linker) paged on their own; the case filters (q, band, rule) never apply to them.
+    total_findings = conn.execute("SELECT COUNT(*) FROM findings WHERE analysis_id = ?", (selected["id"],)).fetchone()[0]
+    finding_pages = max(1, -(-total_findings // FINDINGS_PAGE))
+    findings_page = _findings_page(params.get("findings_page"), finding_pages)
+    findings = [dict(f) for f in conn.execute(
+        f"SELECT * FROM findings WHERE analysis_id = ? ORDER BY {BAND_RANK}, n_signatures DESC, first_seen DESC, id "
+        f"LIMIT ? OFFSET ?", (selected["id"], FINDINGS_PAGE, (findings_page - 1) * FINDINGS_PAGE))]
+    linked: dict[int, list[dict]] = defaultdict(list)
+    if findings:
+        placeholders = ",".join("?" * len(findings))
+        for r in conn.execute(
+                f"SELECT fc.finding_id, c.id, c.title, c.band, c.score FROM finding_cases fc "
+                f"JOIN cases c ON c.id = fc.case_id WHERE fc.finding_id IN ({placeholders}) "
+                f"ORDER BY {BAND_RANK}, c.score DESC, c.id", [f["id"] for f in findings]):
+            linked[r["finding_id"]].append(dict(r))
+    for f in findings:
+        f["cases"] = linked.get(f["id"], [])
+    shared_host = RULE_DEFS["shared-host"]
     return render(request, "cases.html", {
         **ctx, "rows": rows, "total": total, "n_alerts": n_alerts, "n_groups": n_groups, "params": params,
+        "findings": findings, "total_findings": total_findings, "findings_page": findings_page,
+        "finding_pages": finding_pages, "findings_qs": page_qs(params, "findings_page"),
+        "shared_host": shared_host, "shared_host_sources": _rule_sources(shared_host),
         "bands": BANDS, "rules": [{"id": r, "name": RULE_DEFS[r].name} for r in RULES],
         "rule_names": {r: RULE_DEFS[r].name for r in RULES},
         "left_out": left_out, "case_window_h": CASE_WINDOW_H,

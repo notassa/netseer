@@ -8,6 +8,67 @@
 {% else %}
 <p class="muted" id="cases-intro" data-live>Cases: alerts between the same source and destination within {{ case_window_h }} hours, ranked by their highest alert severity.
   {{ n_alerts }} alerts → {{ n_groups }} alert groups → {{ total }} cases. Fewer rows means less to read, not fewer threats.{% if left_out %} {{ '{:,}'.format(left_out) }} "invalid checksum" alerts left out of cases.{% endif %}</p>
+<div id="findings" data-live>
+{% if findings %}
+<h2>Findings <span class="muted" style="font-weight:normal">({{ total_findings }})</span></h2>
+<p class="muted">Related alerts on one of your devices, linked across cases. A finding does not mean one attack or one attacker.</p>
+<div class="table-wrap">
+<table class="data">
+  <thead><tr><th>Band</th><th>Host</th><th>Host role</th><th>Category</th><th>Signatures</th><th>Peers</th><th>Cases</th><th>Span (UTC)</th></tr></thead>
+  <tbody>
+  {% for f in findings %}
+  <tr>
+    <td>{{ band_chip(f.band) }}</td>
+    <td>{{ f.host }}</td>
+    <td>{{ 'Targeted' if f.role == 'target' else 'Source' }}</td>
+    <td>{{ f.category }}</td>
+    <td>{{ f.n_signatures }}</td>
+    <td>{{ f.n_peers }}</td>
+    <td>{{ f.cases | length }}</td>
+    <td>{{ f.first_seen[:19] | replace('T', ' ') }}<br><span class="muted">to {{ f.last_seen[:19] | replace('T', ' ') }}</span></td>
+  </tr>
+  <tr class="child-row"><td colspan="8">
+    <details data-pause-live>
+      <summary aria-label="Why {{ f.host }} {{ f.category }}">Why, and {{ f.cases | length }} linked case{{ 's' if f.cases | length != 1 }}</summary>
+      <p>{% if f.role == 'target' %}{{ f.n_peers }} addresses triggered '{{ f.category }}' alerts against {{ f.host }} between {{ f.first_seen[:19] | replace('T', ' ') }} and {{ f.last_seen[:19] | replace('T', ' ') }} UTC.{% else %}{{ f.host }} triggered '{{ f.category }}' alerts involving {{ f.n_peers }} other addresses between {{ f.first_seen[:19] | replace('T', ' ') }} and {{ f.last_seen[:19] | replace('T', ' ') }} UTC.{% endif %}</p>
+      <div style="max-height:16rem;overflow:auto" tabindex="0" role="region" aria-label="Linked cases">
+        <ul class="list-plain">
+          {% for c in f.cases %}<li>{{ band_chip(c.band) }} <a href="/cases/{{ c.id }}">{{ c.title }}</a></li>{% endfor %}
+        </ul>
+      </div>
+      <p>Related alerts on this host. This does not mean one attack or one attacker.</p>
+    </details>
+  </td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if finding_pages > 1 %}
+<div class="pager">
+  {% if findings_page > 1 %}<a class="btn small" href="?{{ findings_qs }}&findings_page={{ findings_page - 1 }}#findings">Previous</a>{% endif %}
+  <span class="muted">Page {{ findings_page }} of {{ finding_pages }}</span>
+  {% if findings_page < finding_pages %}<a class="btn small" href="?{{ findings_qs }}&findings_page={{ findings_page + 1 }}#findings">Next</a>{% endif %}
+</div>
+{% endif %}
+<details data-pause-live class="findings-how">
+  <summary>How findings work</summary>
+  <section class="how-rule">
+    <h3>{{ shared_host.name }}</h3>
+    <p>{{ shared_host.how }}</p>
+    <p class="how-note"><strong>Note:</strong> {{ shared_host.note }}</p>
+    <p class="muted">Sources:</p>
+    <ul class="how-sources">
+      {% for src in shared_host_sources %}
+      <li class="how-source">
+        <a href="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.title }}</a>
+        <blockquote>{{ src.quote }}</blockquote>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+</details>
+{% endif %}
+</div>
 <h2>Cases <span class="muted" style="font-weight:normal" id="cases-count" data-live>({{ rows | length }} matching)</span></h2>
 <form method="get" action="/cases" class="filters">
   <div><label for="f-q">Search</label>{{ search_input("f-q", "q", params.q, options, "title or IP") }}</div>

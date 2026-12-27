@@ -179,14 +179,15 @@ table.data tr.clickable:hover td { background: var(--surface-2); }
 #how-dialog .modal > header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .9rem 1.25rem; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 #how-dialog .modal > header h2 { margin: 0; }
 #how-dialog .how-body { overflow-y: auto; padding: 1rem 1.25rem 1.25rem; min-height: 0; }
-#how-dialog .how-rule { border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1rem; }
-#how-dialog .how-rule:last-child { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
-#how-dialog .how-rule h3 { margin: 0 0 .4rem; }
-#how-dialog .how-rule p, #how-dialog .how-rule li, #how-dialog .how-rule a { overflow-wrap: anywhere; }
+#how-dialog .how-rule, .findings-how .how-rule { border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1rem; }
+#how-dialog .how-rule:last-child, .findings-how .how-rule:last-child { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
+#how-dialog .how-rule h3, .findings-how .how-rule h3 { margin: 0 0 .4rem; }
+#how-dialog .how-rule p, #how-dialog .how-rule li, #how-dialog .how-rule a,
+.findings-how .how-rule p, .findings-how .how-rule li, .findings-how .how-rule a { overflow-wrap: anywhere; }
 #how-dialog .how-values, #how-dialog .how-numbers { margin: .25rem 0 0; padding-left: 1.25rem; }
-#how-dialog .how-sources { list-style: none; margin: .25rem 0 0; padding-left: 0; }
-#how-dialog .how-source { margin-bottom: .6rem; }
-#how-dialog blockquote { margin: .35rem 0 0; padding: .4rem .75rem; color: var(--muted); border-left: 3px solid var(--border); background: var(--surface-2); border-radius: 0 6px 6px 0; }
+#how-dialog .how-sources, .findings-how .how-sources { list-style: none; margin: .25rem 0 0; padding-left: 0; }
+#how-dialog .how-source, .findings-how .how-source { margin-bottom: .6rem; }
+#how-dialog blockquote, .findings-how blockquote { margin: .35rem 0 0; padding: .4rem .75rem; color: var(--muted); border-left: 3px solid var(--border); background: var(--surface-2); border-radius: 0 6px 6px 0; }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(640px, 94vw); background: var(--surface); border-left: 1px solid var(--border); transform: translateX(100%); transition: transform .2s; z-index: 40; display: flex; flex-direction: column; }
 .drawer.open { transform: none; }
 .drawer header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }

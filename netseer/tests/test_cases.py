@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -254,3 +255,99 @@ def test_migrate_renames_incident_tables(tmp_path):
         assert any(r["table"] == "cases" and r["from"] == "case_id" for r in fk)
     finally:
         conn.close()
+
+
+def _finding(conn, *, host, band="High", role="target", category="attempted-recon",
+             n_signatures=1, n_peers=2, first_seen="2026-10-21T09:00:00",
+             last_seen="2026-10-21T10:00:00", case_ids=()):
+    """Insert one finding (and its case links) into analysis 1 after the ACP has run."""
+    fid = conn.execute(
+        "INSERT INTO findings(analysis_id, rule, role, host, category, anchor_alert_id, first_seen, last_seen, "
+        "band, n_alerts, n_signatures, n_peers) VALUES (1, 'shared-host', ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)",
+        (role, host, category, first_seen, last_seen, band, n_signatures, n_signatures, n_peers)).lastrowid
+    for cid in case_ids:
+        conn.execute("INSERT INTO finding_cases(finding_id, case_id) VALUES (?, ?)", (fid, cid))
+    return fid
+
+
+def test_findings_wrapper_empty_with_no_findings(scored):
+    client, conn = scored
+    page = client.get("/cases")                  # runs the ACP; the worked example yields no findings
+    assert page.status_code == 200
+    assert 'id="findings" data-live' in page.text
+    assert '<h2>Findings ' not in page.text
+
+
+def test_findings_pager_ten_and_eleven(scored):
+    client, conn = scored
+    client.get("/cases")                         # run ACP first so the inserted rows survive
+    for i in range(10):
+        _finding(conn, host=f"10.0.0.{i + 1}")
+    page = client.get("/cases")
+    assert page.status_code == 200
+    assert "Previous" not in page.text and "Next" not in page.text and "Page 1 of" not in page.text
+    _finding(conn, host="10.0.0.11")
+    page1 = client.get("/cases")
+    assert "Page 1 of 2" in page1.text and "Next" in page1.text and "Previous" not in page1.text
+    page2 = client.get("/cases", params={"findings_page": "2"})
+    assert "Page 2 of 2" in page2.text and "Previous" in page2.text and "Next" not in page2.text
+    assert page2.text.count('aria-label="Why ') == 1
+
+
+def test_findings_order(scored):
+    client, conn = scored
+    client.get("/cases")
+    _finding(conn, host="10.0.0.1", band="Medium", n_signatures=9, first_seen="2026-10-21T11:00:00")
+    _finding(conn, host="10.0.0.2", band="High", n_signatures=3, first_seen="2026-10-21T09:00:00")
+    _finding(conn, host="10.0.0.3", band="High", n_signatures=7, first_seen="2026-10-21T10:00:00")
+    _finding(conn, host="10.0.0.4", band="High", n_signatures=3, first_seen="2026-10-21T12:00:00")
+    page = client.get("/cases").text
+    hosts = [m.split()[0] for m in re.findall(r'aria-label="Why ([^"]+)"', page)]
+    assert hosts == ["10.0.0.3", "10.0.0.4", "10.0.0.2", "10.0.0.1"]
+
+
+def test_findings_pager_keeps_filters(scored):
+    client, conn = scored
+    client.get("/cases")
+    for i in range(11):
+        _finding(conn, host=f"10.0.0.{i + 1}")
+    page = client.get("/cases", params={"q": "foo", "band": "High"}).text
+    assert "findings_page=2#findings" in page
+    assert "q=foo" in page and "band=High" in page
+
+
+def test_findings_page_parameter_is_safe(scored):
+    client, conn = scored
+    client.get("/cases")
+    for i in range(11):
+        _finding(conn, host=f"10.0.0.{i + 1}")
+    for value, expected in (("abc", 1), ("0", 1), ("-1", 1), ("999", 2), ("²", 1), ("9" * 5000, 2)):
+        page = client.get("/cases", params={"findings_page": value})
+        assert page.status_code == 200
+        assert f"Page {expected} of 2" in page.text
+
+
+def test_findings_escape_category(scored):
+    client, conn = scored
+    client.get("/cases")
+    _finding(conn, host="10.0.0.9", category="<script>alert(1)</script>")
+    page = client.get("/cases").text
+    assert "<script>alert(1)</script>" not in page
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+
+
+def test_findings_linked_case_and_how_sources(scored):
+    client, conn = scored
+    client.get("/cases")
+    cid = conn.execute("SELECT id FROM cases WHERE analysis_id = 1 LIMIT 1").fetchone()["id"]
+    _finding(conn, host="10.0.0.9", case_ids=(cid,))
+    page = client.get("/cases").text
+    region = page.split('aria-label="Linked cases"', 1)[1].split("</div>", 1)[0]
+    assert f'href="/cases/{cid}"' in region
+    assert "Microsoft Sentinel, Scheduled analytics rules" in page
+
+
+def test_findings_column_heads_have_help():
+    from netseer.src.api.deps import COLUMN_HELP
+    for head in ("Band", "Host", "Host role", "Category", "Signatures", "Peers", "Cases", "Span (UTC)"):
+        assert head in COLUMN_HELP

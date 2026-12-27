@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-27)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 496 passed (2026-12-27, `docs/history/build-record.md`).
+- **Last recorded full test run:** 504 passed (2026-12-27, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -25,13 +25,16 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 2. **Device attribution** of `RUSSEL merged` (analysis 18).
 
 **Dataset:** `RUSSEL merged` (analysis 18, full capture) is the B0 baseline since 2026-12-25. K1, G1, the E1 pilot and A2 were repeated on it 2026-12-26.
-**Findings layer (L1):** engine built 2026-12-27 (`linker.py`, tables `findings` and `finding_cases`, model A5-2.1). **Approved, not built:** its table on the Cases page and the tactic progression display (CONCEPTS A4, A10).
+**Findings layer (L1):** engine and the Findings table on the Cases page built 2026-12-27 (model A5-2.1). **Approved, not built:** the tactic progression display (CONCEPTS A10).
 **Known weakness:** 2 of 8 repeated local model replies hit the 900-token limit and cited evidence that does not exist. The verifier flagged both.
 
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-Nothing is queued: `next` has no item to run until the owner adds one. Items 1–10 were finished 2026-12-26 and cleared 2026-12-27; results are in `report/REVISION-NOTES.md`, evidence paths in `docs/history/build-record.md`.
+1. **Tactic progression** on multi-tactic cases: ticket 3 of `docs/NetSeer L1 findings build plan.md`, CONCEPTS A10. Finish check: that ticket's tests, then the plan's "Final check" for the case page.
+2. **D1 and V1 quotes** in `netseer/src/engine/rules.py`: compare with Debar & Wespi 2001 §5.3 and Valeur et al. 2004 §4.9. Needs the papers from the owner; no open copy was found 2026-12-27.
+
+Earlier items 1–10 were finished 2026-12-26 and cleared 2026-12-27; results are in `report/REVISION-NOTES.md`, evidence paths in `docs/history/build-record.md`.
 
 **Still open from the finished items** (not queued):
 - The report text still describes the old ACP model (A5-1.2), not A5-2.0.
