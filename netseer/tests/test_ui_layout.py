@@ -1,6 +1,7 @@
 """UI layout changes: log out in the topbar, severity chips, and the alert-class bar chart markup."""
 
 import re
+from pathlib import Path
 
 from netseer.tests.test_devices import analysed  # noqa: F401
 
@@ -95,14 +96,17 @@ def test_ai_summary_live_region(analysed):
     assert 'id="ai-view"' in page
 
 
-def test_loading_alerts_dialog_on_originating_page(analysed):
+def test_loading_page_dialog_on_every_page(analysed):
     client, _ = analysed
-    dialog = client.get("/devices").text.split('id="loading-alerts-dialog"', 1)[1]
-    assert 'aria-labelledby="loading-alerts-title"' in dialog
-    assert 'id="loading-alerts-title">Loading alerts' in dialog
-    assert 'id="loading-alerts-status"' in dialog
-    assert 'method="dialog"' in dialog
-    assert 'autofocus>Cancel<' in dialog
+    for path in ("/", "/devices", "/cases", "/settings"):
+        dialog = client.get(path).text.split('id="loading-page-dialog"', 1)[1]
+        assert 'aria-labelledby="loading-page-title"' in dialog
+        assert 'id="loading-page-title">Loading page' in dialog
+        assert 'id="loading-page-status"' in dialog
+        assert 'method="dialog"' in dialog
+        assert 'autofocus>Cancel<' in dialog
+    ai_html = Path(__file__).resolve().parents[2].joinpath("netseer/web/templates/ai.html").read_text()
+    assert 'onchange="this.form.submit()"' not in ai_html
 
 
 def test_delete_wait_dialog_on_network_page(analysed):

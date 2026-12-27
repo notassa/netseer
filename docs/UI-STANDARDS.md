@@ -21,7 +21,7 @@ At 140 px wide, the eight Analyses columns would require horizontal scrolling. A
 | --- | --- |
 | Home | Keep analysis counts and PDF export first. Put Traffic Volume above the highest-risk devices and top cases. |
 | Network | Keep Traffic Source and Analyses side by side when both are usable. Let the source form fit its content and bound only the Analyses table. Stack on narrow screens. Put Protocols and Traffic Volume above Traffic Source and Analyses. |
-| Alerts | Open Alert overview by default above the filters and paginated table. Provide a jump link to the alert table. Show a cancellable dialog for slow in-app Alerts navigation. |
+| Alerts | Open Alert overview by default above the filters and paginated table. Provide a jump link to the alert table. Every page shows a cancellable dialog for slow in-app navigation. |
 | Cases and case detail | Keep case filters and results near the top. In a case, show the band and summary first, then Timeline above the factor and evidence tables. Provide section links to Timeline, Why this band, Alert groups and Raw alerts. Keep detailed evidence available. |
 | Devices | Place the compact, expandable map above the internal inventory. Keep Networks and External sources available with nearby section links. Keep server-side paging for External sources. |
 | AI | Keep the selected case, summary and generation actions first. Let the result grow with its content. Put prompt and evidence details behind their existing disclosures, with saved explanations easy to jump to. |

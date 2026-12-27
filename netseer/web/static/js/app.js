@@ -21,59 +21,64 @@ async function getJSON(url) {
   return r.json();
 }
 
-// Pending /alerts navigation: after 400 ms show a "Loading alerts" dialog so a slow same-origin
-// GET to /alerts can be cancelled with window.stop(). Native navigation is never prevented.
-const ALERTS_NAV_DELAY = 400;
-let alertsNavTimer = 0;
-let alertsNavPending = false;
-let alertsNavVersion = 0;
-let alertsNavRestore = null;
+// Pending page navigation: after 400 ms show a "Loading page" dialog so a slow same-origin
+// GET can be cancelled with window.stop(). Native navigation is never prevented.
+const PAGE_NAV_DELAY = 400;
+let pageNavTimer = 0;
+let pageNavPending = false;
+let pageNavVersion = 0;
+let pageNavRestore = null;
 
-function armPendingAlerts(initiator) {
-  const dialog = document.getElementById("loading-alerts-dialog");
+function armPendingPage(initiator) {
+  const dialog = document.getElementById("loading-page-dialog");
   if (!dialog) return;
-  alertsNavRestore = initiator || document.activeElement;
-  alertsNavPending = true;
-  alertsNavVersion++;
-  clearTimeout(alertsNavTimer);
-  alertsNavTimer = setTimeout(() => {
-    if (alertsNavPending && !dialog.open) dialog.showModal();
-  }, ALERTS_NAV_DELAY);
+  // Upload running (network.html): the user may choose to stay, and Cancel's window.stop() would abort it.
+  if (window.onbeforeunload) return;
+  pageNavRestore = initiator || document.activeElement;
+  pageNavPending = true;
+  pageNavVersion++;
+  clearTimeout(pageNavTimer);
+  pageNavTimer = setTimeout(() => {
+    if (pageNavPending && !dialog.open) dialog.showModal();
+  }, PAGE_NAV_DELAY);
 }
 
-function cancelPendingAlerts() {
-  if (!alertsNavPending) return;
-  alertsNavPending = false;
+function cancelPendingPage() {
+  if (!pageNavPending) return;
+  pageNavPending = false;
   window.stop();
-  const restore = alertsNavRestore;
-  alertsNavRestore = null;
-  clearTimeout(alertsNavTimer);
-  const dialog = document.getElementById("loading-alerts-dialog");
+  const restore = pageNavRestore;
+  pageNavRestore = null;
+  clearTimeout(pageNavTimer);
+  const dialog = document.getElementById("loading-page-dialog");
   if (dialog && dialog.open) dialog.close();
   if (restore && restore.isConnected) restore.focus({ preventScroll: true });
 }
 
 (function () {
-  const dialog = document.getElementById("loading-alerts-dialog");
+  const dialog = document.getElementById("loading-page-dialog");
   if (!dialog) return;
   // Escape and the Cancel button both close the dialog; the close event aborts the navigation.
-  dialog.addEventListener("close", cancelPendingAlerts);
+  dialog.addEventListener("close", cancelPendingPage);
   // Back/Forward cache: never restore a stale open dialog or a live timer.
   window.addEventListener("pagehide", () => {
-    alertsNavPending = false;
-    alertsNavRestore = null;
-    clearTimeout(alertsNavTimer);
+    pageNavPending = false;
+    pageNavRestore = null;
+    clearTimeout(pageNavTimer);
     if (dialog.open) dialog.close();
   });
 
-  const isAlerts = href => {
+  const isPage = href => {
     try {
       const u = new URL(href, location.href);
-      return u.origin === location.origin && u.pathname === "/alerts";
+      if (u.origin !== location.origin) return false;
+      if (/\.(json|pdf)$/.test(u.pathname)) return false; // download ("Export eve.json", PDF report): page never unloads
+      if (u.hash && u.pathname === location.pathname && u.search === location.search) return false; // same-page jump
+      return true;
     } catch (e) { return false; }
   };
 
-  // Normal left-clicks on same-origin /alerts links (not fragment jumps, new-tab, downloads).
+  // Normal left-clicks on same-origin page links (not fragment jumps, new-tab, downloads).
   document.addEventListener("click", e => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = e.target.closest("a[href]");
@@ -82,17 +87,17 @@ function cancelPendingAlerts() {
     if (raw.startsWith("#")) return;              // same-page fragment jump
     if (a.target && a.target !== "_self") return; // targeted link (new tab/window)
     if (a.hasAttribute("download")) return;       // download
-    if (isAlerts(a.href)) armPendingAlerts(a);
+    if (isPage(a.href)) armPendingPage(a);
   });
 
-  // GET form submissions to /alerts (the filter form); POSTs such as analysis select are untouched.
+  // GET form submissions (the filter forms); POSTs such as analysis select are untouched.
   document.addEventListener("submit", e => {
     const form = e.target.closest("form");
     if (!form || e.defaultPrevented) return;
     if ((form.method || "get").toLowerCase() !== "get") return;
     if (form.target && form.target !== "_self") return;
     const u = new URL(form.action || location.href, location.href);
-    if (isAlerts(u.href)) armPendingAlerts(document.activeElement);
+    if (isPage(u.href)) armPendingPage(document.activeElement);
   });
 })();
 
@@ -154,11 +159,11 @@ function cancelPendingAlerts() {
     || window.getSelection().toString() !== ""
     || document.querySelector("#ai-progress:not([hidden])")
     || document.visibilityState === "hidden"
-    || alertsNavPending;
+    || pageNavPending;
   const update = async () => {
-    const navVersion = alertsNavVersion;
-    // An Alerts navigation supersedes this refresh even when the user cancels it.
-    const superseded = () => navVersion !== alertsNavVersion;
+    const navVersion = pageNavVersion;
+    // A page navigation supersedes this refresh even when the user cancels it.
+    const superseded = () => navVersion !== pageNavVersion;
     const reload = () => { if (!superseded() && !busy()) location.reload(); };
     running = true;
     let doc;
@@ -254,7 +259,7 @@ function cancelPendingAlerts() {
           u.searchParams.set("sort", nextKey);
           u.searchParams.set("dir", nextDir);
           u.searchParams.delete("page");
-          if (table.id === "alerts-table") armPendingAlerts(th);
+          armPendingPage(th);
           location.href = u.href;
           return;
         }
@@ -275,7 +280,7 @@ function cancelPendingAlerts() {
         const u = new URL(location.href);
         u.searchParams.delete("sort");
         u.searchParams.delete("dir");
-        if (table.id === "alerts-table" && u.href !== location.href) armPendingAlerts(btn);
+        if (u.href !== location.href) armPendingPage(btn);
         location.href = u.href;
         return;
       }
@@ -292,7 +297,7 @@ function cancelPendingAlerts() {
 // Delegated on document so rows replaced by a live update keep working.
 document.addEventListener("click", e => {
   const row = e.target.closest("tr[data-href]");
-  if (row && !e.target.closest("a, button, input, select")) location.href = row.dataset.href;
+  if (row && !e.target.closest("a, button, input, select")) { armPendingPage(row); location.href = row.dataset.href; }
 });
 
 // Long tables show their first 20 rows with "Show all" / "Hide". Server-paged tables (data-server-sort)
