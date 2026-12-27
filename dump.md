@@ -12,16 +12,6 @@ Agent rules: `AGENTS.override.md`, "dump.md: idea inbox". Reviewed keeps the fiv
 
 ## Up next
 Kept in step with `docs/README.md`, which has the details.
-1. ACP sources: done, rules approved 2026-12-26
-2. ACP build: done 2026-12-26, with the "How this works" popup
-3. ACP held-out check: done 2026-12-26, mixed result, no rule changed
-4. K1: done 2026-12-26, evidence retrieval passed on the merged capture
-5. G1 and the E1 trial run: done 2026-12-26, checks passed, the AI added nothing to the first check
-6. K2: done 2026-12-26, AI explanations of offline cases now include related network records
-7. LLM reply length: done 2026-12-26, fix applied after your OK
-8. Output scoring: done 2026-12-26, 28 of 50 injected errors detected
-9. Scoring cases and the lecturer's forms: done 2026-12-26, 30 cases, 60 explanations
-10. A2: done 2026-12-26, links correct on the merged capture; the newer case rules give very different cases
 
 Nothing is queued, so `next` has no item to run.
 

@@ -28,20 +28,15 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 **Known weakness:** 2 of 8 repeated local model replies hit the 900-token limit and cited evidence that does not exist. The verifier flagged both.
 
 ## Up next
-`- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Items 4, 5 and 10 repeat checks recorded in `report/REVISION-NOTES.md` (same section names); their scripts and first-rotation outputs are in `~/netseer-data/evidence/report-first/`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
+`- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-1. **ACP rules: sources and proposal.** Done 2026-12-26.
-2. **ACP rules: build and popup.** Done 2026-12-26 (model A5-2.0). Results: `report/REVISION-NOTES.md`, "ACP sourced rules, before and after"; files in `~/netseer-data/evidence/acp-accuracy/item2-after/`. The report text still describes the old model.
-3. **ACP rules: held-out check.** Done 2026-12-26, no rule changed. High got worse (12 of 14 malicious to 2 of 7), Medium and Low got better. Results: `report/REVISION-NOTES.md`, "ACP sourced rules, held-out day".
-4. **K1 on the merged capture.** Done 2026-12-26: passed on 3 cases. Results: `report/REVISION-NOTES.md`, "K1 repeated on the merged capture"; files in `~/netseer-data/evidence/k1-merged/reanalyzed/`. Open gap: NetSeer's own port scan alert has no Suricata record, so it gets no related records.
-5. **G1, then the E1 trial run.** Done 2026-12-26: contract passed on 3 cases; pilot repeated on 4 cases, and the model added nothing to the displayed first check. Results: `report/REVISION-NOTES.md`, "G1 and the E1 pilot repeated on the merged capture".
-6. **K2 operational retrieval in the app.** Done 2026-12-26: offline explanations list related flow, DNS and HTTP records as `E#` facts, pages stay responsive, K01, K03, A06 and G01 pass. Results: `report/REVISION-NOTES.md`, "K2 network records in the app".
-7. **LLM reply length.** Done 2026-12-26: cause shown, fix approved by the owner and applied. The running app needs a restart to use it. Advice quality is still weak. Results: `report/REVISION-NOTES.md`, "LLM reply length"; files in `~/netseer-data/evidence/llm-length/`.
-8. **Output scoring: keyword score and mutation test.** Done 2026-12-26: `netseer/eval/ai_eval.py`; 28 of 50 altered copies detected on 5 saved explanations. No person has checked those explanations as correct yet, so this is a trial run. Results: `report/REVISION-NOTES.md`, "Output scoring trial"; files in `~/netseer-data/evidence/output-scoring/`.
-9. **Scoring cases and the lecturer's forms.** Done 2026-12-26: 30 cases of analysis 19 (10 High, 10 Medium, 10 Low), 60 of 60 explanations usable, forms in `forme/`. The lecturer writes the reference answers in `forme/Answer sheet.md` before reading `forme/Rating form.md`; not done yet. Results: `report/REVISION-NOTES.md`, "Scoring cases"; files in `~/netseer-data/evidence/scoring-cases/`.
-10. **A2 on `RUSSEL merged`.** Done 2026-12-26: the A2 revision matches P1 exactly (795 cases, 33 rule runs, 19 linked cases); current code gives 51 cases by design. Results: `report/REVISION-NOTES.md`, "A2 repeated on the merged capture"; files in `~/netseer-data/evidence/a2-merged/`.
+Nothing is queued: `next` has no item to run until the owner adds one. Items 1–10 were finished 2026-12-26 and cleared 2026-12-27; results are in `report/REVISION-NOTES.md`, evidence paths in `docs/history/build-record.md`.
 
-Nothing is queued: `next` has no item to run until the owner adds one.
+**Still open from the finished items** (not queued):
+- The report text still describes the old ACP model (A5-1.2), not A5-2.0.
+- The lecturer has to fill in `forme/Answer sheet.md` before reading `forme/Rating form.md`.
+- NetSeer's own port scan alert has no Suricata record, so it gets no related records (K1).
+- The local model's advice quality is still weak.
 
 **Blocked:** E1 held-out scoring, until an independent reviewer completes the episode labels.
 
