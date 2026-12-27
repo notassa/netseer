@@ -21,9 +21,19 @@ router = APIRouter()
 
 MAX_NAME_LEN = 120
 
+# Process time for an offline analysis: finished run, or a live counter while it runs.
+PROCESS_SECS = (
+    "CASE "
+    "WHEN a.mode = 'offline' AND a.status IN ('done', 'awaiting_attribution') "
+    "THEN strftime('%s', a.stopped_at) - strftime('%s', a.started_at) "
+    "WHEN a.mode = 'offline' AND a.status IN ('running_suricata', 'processing') "
+    "THEN strftime('%s', 'now') - strftime('%s', a.started_at) "
+    "END AS process_secs"
+)
+
 
 def _analysis(conn: sqlite3.Connection, analysis_id: int) -> sqlite3.Row:
-    row = conn.execute("SELECT * FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
+    row = conn.execute(f"SELECT a.*, {PROCESS_SECS} FROM analyses a WHERE a.id = ?", (analysis_id,)).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="No such analysis.")
     return row
@@ -34,8 +44,7 @@ def network_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
     """Mode choice, upload form and the analyses browser."""
     rows = conn.execute(
         "SELECT a.*, COUNT(f.filename) AS n_files, COALESCE(SUM(f.size), 0) AS total_size, "
-        "CASE WHEN a.mode = 'offline' AND a.status IN ('done', 'awaiting_attribution') "
-        "THEN strftime('%s', a.stopped_at) - strftime('%s', a.started_at) END AS process_secs "
+        f"{PROCESS_SECS} "
         "FROM analyses a LEFT JOIN analysis_files f ON f.analysis_id = a.id GROUP BY a.id ORDER BY a.id DESC"
     ).fetchall()
     files: dict[int, list] = {}
@@ -312,5 +321,6 @@ def control_live(request: Request, analysis_id: int, action: str, background: Ba
 def analysis_status(analysis_id: int, user=Depends(require_user), conn: sqlite3.Connection = Depends(get_db)):
     """Job progress for the Network page poller."""
     row = _analysis(conn, analysis_id)
-    return {k: row[k] for k in ("id", "name", "status", "n_events", "n_alerts", "error", "started_at", "stopped_at")} \
+    return {k: row[k] for k in ("id", "name", "status", "n_events", "n_alerts", "error", "started_at", "stopped_at",
+                                "process_secs")} \
         | {"progress": ingest.get_progress(analysis_id), "message": live.message(row) if row["mode"] == "live" else None}

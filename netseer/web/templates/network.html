@@ -115,7 +115,7 @@
       </td></tr>
       <tr><th>Created (UTC)</th><td>{{ a.created_at[:16] | replace('T', ' ') }}</td></tr>
       <tr><th>Files</th><td>{{ a.n_files }} file{{ 's' if a.n_files != 1 }}{% if a.total_size %} <span class="muted">({{ (a.total_size / 1048576) | round(1) }} MB)</span>{% endif %}</td></tr>
-      <tr><th>Process time</th><td>{% if a.process_secs is not none %}{{ "%d:%02d:%02d" | format(a.process_secs // 3600, a.process_secs // 60 % 60, a.process_secs % 60) }}{% else %}–{% endif %}</td></tr>
+      <tr><th>Process time</th><td class="js-process-time"{% if a.status in ("running_suricata", "processing") and a.process_secs is not none %} data-secs="{{ a.process_secs }}"{% endif %}>{% if a.process_secs is not none %}{{ "%d:%02d:%02d" | format(a.process_secs // 3600, a.process_secs // 60 % 60, a.process_secs % 60) }}{% else %}–{% endif %}</td></tr>
       <tr><th>Events</th><td class="js-events">{{ a.n_events }}</td></tr>
       <tr><th>Alerts</th><td class="js-alerts">{{ a.n_alerts }}</td></tr>
       {% if a.error %}<tr><th>Error</th><td><div class="muted">{{ a.error }}</div></td></tr>{% endif %}
@@ -246,7 +246,15 @@
   const active = {{ active_statuses | list | tojson }};
   const selectedId = {{ (selected.id if selected else none) | tojson }};
   const rows = () => [...document.querySelectorAll("#analyses tr[data-id]")].filter(r => active.includes(r.dataset.status));
+  const fmt = secs => `${Math.floor(secs / 3600)}:${String(Math.floor(secs / 60) % 60).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`;
   if (!rows().length) return;
+  setInterval(() => {
+    document.querySelectorAll(".js-process-time[data-secs]").forEach(el => {
+      const secs = Number(el.dataset.secs) + 1;
+      el.dataset.secs = secs;
+      el.textContent = fmt(secs);
+    });
+  }, 1000);
   const timer = setInterval(async () => {
     if (document.getElementById("deleting-dialog").open) return;
     for (const row of rows()) {
@@ -260,6 +268,11 @@
           if (ms) ms.textContent = s.status.replaceAll("_", " ");
           modal.querySelectorAll(".js-events").forEach(el => { el.textContent = s.n_events; });
           modal.querySelectorAll(".js-alerts").forEach(el => { el.textContent = s.n_alerts; });
+          const pt = modal.querySelector(".js-process-time");
+          if (pt && s.process_secs != null) {
+            pt.dataset.secs = s.process_secs;
+            pt.textContent = fmt(s.process_secs);
+          }
           const p = s.progress, bar = modal.querySelector(".js-bar");
           if (p && bar) {
             const stage = modal.querySelector(".js-stage");

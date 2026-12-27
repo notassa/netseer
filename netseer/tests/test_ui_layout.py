@@ -146,6 +146,8 @@ def test_analyses_table_id_size_and_process_time(analysed):
     conn.execute(add, (902, "live", "stopped", end))
     conn.execute(add, (903, "offline", "running_suricata", None))
     conn.execute(add, (904, "offline", "failed", end))
+    conn.execute("INSERT INTO analyses (id, name, mode, status, created_at, started_at, stopped_at) "
+                 "VALUES (905, 'x', 'offline', 'queued', '2026-01-01T00:00:00+00:00', NULL, NULL)")
     conn.executemany("INSERT INTO analysis_files (analysis_id, filename, sha256, size) VALUES (901, ?, '', 1048576)",
                      [("a.pcap",), ("b.pcap",)])
     page = client.get("/network").text
@@ -168,7 +170,7 @@ def test_analyses_table_id_size_and_process_time(analysed):
         return page[start:nxt]
 
     def process_time(aid):
-        m = re.search(r"<th>Process time</th><td>(.*?)</td>", modal(aid), re.S)
+        m = re.search(r"<th>Process time</th><td(?:\s[^>]*)?>(.*?)</td>", modal(aid), re.S)
         return m.group(1)
 
     m901 = modal(901)
@@ -176,12 +178,22 @@ def test_analyses_table_id_size_and_process_time(analysed):
     assert "2 files" in m901
     assert "2.0 MB" in m901
     assert process_time(901) == "1:02:03"
-    for aid in (902, 903, 904):
+    for aid in (902, 904, 905):
         assert process_time(aid) == "–"
 
     m903 = modal(903)
+    assert re.match(r"^\d+:\d\d:\d\d$", process_time(903))
+    assert re.search(r'<td class="js-process-time"[^>]*data-secs=', m903)
     assert "js-bar" in m903
     assert "js-stage" in m903
+    td905 = re.search(r"<th>Process time</th>(<td(?:\s[^>]*)?>.*?</td>)", modal(905), re.S).group(1)
+    assert "data-secs" not in td905
+
+    assert client.get("/api/analyses/901/status").json()["process_secs"] == 3723
+    assert client.get("/api/analyses/902/status").json()["process_secs"] is None
+    s903 = client.get("/api/analyses/903/status").json()["process_secs"]
+    assert isinstance(s903, int) and s903 > 0
+    assert client.get("/api/analyses/905/status").json()["process_secs"] is None
 
     table = re.search(r'<table class="data sortable" id="analyses">.*?</table>', page, re.S).group()
     assert "js-bar" not in table
