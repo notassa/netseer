@@ -623,13 +623,13 @@
   }
   document.addEventListener("click", e => {
     const row = e.target.closest("tr[data-device]");
-    if (!row || e.target.closest("form, select, button, a, input")) return;
+    if (!row || e.target.closest("form, select, button, a, input, summary")) return;
     open(row);
   });
   document.addEventListener("keydown", e => {
     if (e.key !== "Enter" && e.key !== " ") return;
     const row = e.target.closest("tr[data-device]");
-    if (!row || e.target.closest("form, select, button, a, input")) return;
+    if (!row || e.target.closest("form, select, button, a, input, summary")) return;
     e.preventDefault();
     open(row);
   });
