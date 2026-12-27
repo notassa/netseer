@@ -8,9 +8,10 @@ Newest first. The five newest stay in `dump.md`; move the oldest one here when a
   - Proposed: switches affect new analyses and live sessions only; old results stay unless reanalyzed.
   - Measured 2026-12-27: active rules ET 51,926, URLhaus 45,082, SSLBL 10,946, Feodo about 13; stored alerts ET 132,337, abuse.ch 0, over 17 analyses.
   - Build idea, untested: write a filtered copy of `suricata.rules` and point Suricata at it. Live capture not checked.
-  - Doc error found: `docs/CONCEPTS.md` A3 "Rulesets" lists ThreatFox, which has no suricata-update source; the installed sets are SSLBL, URLhaus and Feodo Tracker. Needs the owner's OK to edit.
+  - Doc error found: `docs/CONCEPTS.md` A3 "Rulesets" lists ThreatFox, which has no suricata-update source; the installed sets are SSLBL, URLhaus and Feodo Tracker. Fixed 2026-12-27.
 
 ## Reviewed
+- [2026-12-26] next (scoring cases) → done: 30 random cases, an explanation with and without RAG for each, blinded rating form and UAT/SUS form, 448 tests passed; reference answers still to be written → this commit
 - [2026-12-26] next (output scoring) → done: script gives each saved explanation a keyword score and injects 7 error types, 439 tests passed; 28 of 50 altered copies detected, wrong citations of real evidence and reversed meaning never detected → this commit
 - [2026-12-26] next (LLM reply length) → cause shown, fix approved and applied, 434 tests passed: 2 of 4 baseline first replies hit the 900-token cap, 0 of 6 with field limits; advice quality is still weak → this commit
 - [2026-12-26] next (K2) → done: offline explanations include up to 5 related network records, wrong-device citations are flagged, 431 tests passed; the local model cited no record in the one measured run → this commit

@@ -19,7 +19,7 @@ Out of scope: ML detection, IPS/blocking, multi-site, more than two accounts.
 sudo add-apt-repository -y ppa:oisf/suricata-stable && sudo apt update
 sudo apt install -y suricata jq python3-venv ieee-data tcpdump wireshark-common ethtool iproute2
 sudo suricata-update                      # ET Open -> /var/lib/suricata/rules/suricata.rules
-sudo suricata-update list-sources         # then enable the abuse.ch sources (sslbl, urlhaus, threatfox) and run suricata-update again
+sudo suricata-update list-sources         # then enable the abuse.ch sources (sslbl-blacklist, sslbl-c2, urlhaus, feodotracker) and run suricata-update again
 curl -fsSL https://ollama.com/install.sh | sh && ollama pull llama3.2:3b
 python3 -m venv .venv && . .venv/bin/activate
 pip install fastapi "uvicorn[standard]" jinja2 python-multipart argon2-cffi httpx pydantic cryptography mitreattack-python pytest
