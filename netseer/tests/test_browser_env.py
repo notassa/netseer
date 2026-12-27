@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3
+import subprocess
 
 from netseer.src.api import auth
 from netseer.src.database import db
-from netseer.eval.browser_env import prepare_copy
+from netseer.eval.browser_env import block_sudo, prepare_copy
 
 ADMIN_PW = "correct horse battery staple"
 
@@ -67,3 +69,10 @@ def test_source_is_unchanged(tmp_path):
         assert conn.execute("SELECT status FROM analyses WHERE mode = 'live'").fetchone()["status"] == "running"
     finally:
         conn.close()
+
+
+def test_sudo_is_blocked(tmp_path):
+    env = os.environ | {"PATH": block_sudo(tmp_path / "bin")}
+    r = subprocess.run(["/bin/sh", "-c", "sudo -n true"], env=env, capture_output=True, text=True)
+    assert r.returncode == 1
+    assert "blocked in browser checks" in r.stderr

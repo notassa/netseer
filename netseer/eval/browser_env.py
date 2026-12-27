@@ -66,6 +66,18 @@ def prepare_copy(source: Path, target: Path) -> tuple[str, str]:
     return E2E_USERNAME, password
 
 
+def block_sudo(folder: Path) -> str:
+    """Put a `sudo` that always fails in `folder`; return a PATH that finds it first.
+
+    The server on the copy could otherwise start or stop the real capture and scan units.
+    """
+    folder.mkdir()
+    fake = folder / "sudo"
+    fake.write_text("#!/bin/sh\necho 'sudo is blocked in browser checks' >&2\nexit 1\n")
+    fake.chmod(0o755)
+    return f"{folder}{os.pathsep}{os.environ.get('PATH', os.defpath)}"
+
+
 def _check_port_free(port: int) -> None:
     """Raise SystemExit when something already listens on 127.0.0.1:`port`."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -111,6 +123,7 @@ def run(command: list[str], port: int, source: Path) -> int:
         username, password = prepare_copy(source, target)
 
         env = os.environ.copy()
+        env["PATH"] = block_sudo(tmp_path / "bin")
         env["NETSEER_DB"] = str(target)
         env["NETSEER_DATA"] = str(data_dir)
         env["NETSEER_E2E_URL"] = f"http://127.0.0.1:{port}"
