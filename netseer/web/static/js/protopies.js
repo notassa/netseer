@@ -1,8 +1,9 @@
-// Protocol / App protocol pie charts (Devices pop-up + Network "Protocols" card), one shared implementation.
+// Protocol / App protocol / Destination port pie charts (Devices pop-up + Network "Protocols" card), one shared implementation.
 "use strict";
 
 /**
- * Render two pie charts (transport protocol and app protocol) into `container`.
+ * Render pie charts (transport protocol, app protocol, and destination port when the server
+ * returns port rows) into `container`.
  * `analysisId` scopes the query; `ip` is '' for the whole network; `dataUnit` is "packet", "bit" or "byte".
  * Returns { destroy() } to tear the charts down.
  */
@@ -37,6 +38,11 @@ window.protoPies = function (container, analysisId, ip, dataUnit) {
       .concat({ name: "Other", value: other.value, flows: other.flows, color: COLOURS[7] });
   }
 
+  // The server already ranks and folds the port rows (top 7 then "Other"); keep that order.
+  function portSlices(list) {
+    return list.map((r, i) => ({ name: r.name, value: value(r), flows: r.flows, color: COLOURS[i] }));
+  }
+
   function makeChart(canvas, data) {
     const total = data.reduce((s, r) => s + r.value, 0);
     return new Chart(canvas, {
@@ -57,11 +63,13 @@ window.protoPies = function (container, analysisId, ip, dataUnit) {
     });
   }
 
-  function render(proto, app) {
+  function render(proto, app, port) {
     const grid = document.createElement("div");
     grid.className = "grid";
     container.replaceChildren(grid);   // attach first so Chart.js can size the canvases
-    for (const [title, list] of [["Protocol", proto], ["App protocol", app]]) {
+    const pies = [["Protocol", proto, slices], ["App protocol", app, slices]];
+    if (port && port.length) pies.push(["Destination port", port, portSlices]);
+    for (const [title, list, toSlices] of pies) {
       const part = document.createElement("div");
       const h = document.createElement("h3");
       h.textContent = title;
@@ -71,7 +79,7 @@ window.protoPies = function (container, analysisId, ip, dataUnit) {
       box.appendChild(canvas);
       part.append(h, box);
       grid.appendChild(part);
-      charts.push(makeChart(canvas, slices(list)));
+      charts.push(makeChart(canvas, toSlices(list)));
     }
   }
 
@@ -84,7 +92,13 @@ window.protoPies = function (container, analysisId, ip, dataUnit) {
       container.replaceChildren(p);
       return;
     }
-    render(res.proto, res.app);
+    render(res.proto, res.app, res.port);
+    if (ip === "" && !res.port.length) {
+      const p = document.createElement("p");
+      p.className = "muted";
+      p.textContent = "Re-analyse this session to see the destination port pie.";
+      container.appendChild(p);
+    }
   }).catch(e => {
     if (destroyed) return;
     const p = document.createElement("p");

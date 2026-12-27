@@ -655,6 +655,10 @@ def test_proto_stats(tmp_path):
          "app_proto": "failed", "dest_port": 80,
          "flow": {"start": "2026-10-21T10:00:00.0+0000", "pkts_toserver": 3, "pkts_toclient": 2,
                   "bytes_toserver": 300, "bytes_toclient": 200}},
+        # INT->EXT ICMP: no dest_port, so no kind='port' row
+        {"event_type": "flow", "src_ip": "192.168.1.20", "dest_ip": "9.9.9.9", "proto": "ICMP",
+         "flow": {"start": "2026-10-21T10:00:00.0+0000", "pkts_toserver": 1, "pkts_toclient": 0,
+                  "bytes_toserver": 100, "bytes_toclient": 0}},
     ]
     eve.write_text("\n".join(map(json.dumps, events)))
     logger.process_eve_file(conn, 1, eve, setting_defaults()["lan_cidrs"], OUI, CLASSIFICATION)
@@ -663,7 +667,12 @@ def test_proto_stats(tmp_path):
             rows[("", "proto", "UDP")]["bytes"]) == (1, 2, 160)
     assert (rows[("", "proto", "TCP")]["flows"], rows[("", "proto", "TCP")]["packets"],
             rows[("", "proto", "TCP")]["bytes"]) == (1, 5, 500)
-    assert rows[("", "app", "dns")]["flows"] == 1 and rows[("", "app", "unknown")]["flows"] == 1
+    assert rows[("", "app", "dns")]["flows"] == 1 and rows[("", "app", "unknown")]["flows"] == 2
+    assert (rows[("", "port", "UDP 53")]["flows"], rows[("", "port", "UDP 53")]["packets"],
+            rows[("", "port", "UDP 53")]["bytes"]) == (1, 2, 160)
+    assert (rows[("", "port", "TCP 80")]["flows"], rows[("", "port", "TCP 80")]["packets"],
+            rows[("", "port", "TCP 80")]["bytes"]) == (1, 5, 500)
+    assert {k for k in rows if k[1] == "port"} == {("", "port", "UDP 53"), ("", "port", "TCP 80")}
     assert rows[("192.168.1.20", "proto", "UDP")]["flows"] == 1
     assert rows[("192.168.1.20", "proto", "TCP")]["flows"] == 1
     assert rows[("192.168.1.30", "proto", "TCP")]["flows"] == 1

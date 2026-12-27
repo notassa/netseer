@@ -225,7 +225,7 @@ CREATE TABLE IF NOT EXISTS traffic_stats (
 CREATE TABLE IF NOT EXISTS proto_stats (
     analysis_id  INTEGER NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,
     ip           TEXT NOT NULL,      -- internal device IP, or '' = whole network
-    kind         TEXT NOT NULL,      -- 'proto' (transport: TCP, UDP, ICMP, ...) or 'app' (Suricata app_proto)
+    kind         TEXT NOT NULL,      -- 'proto' (transport: TCP, UDP, ICMP, ...), 'app' (Suricata app_proto) or 'port' (proto + destination port, e.g. 'TCP 6881', whole network only)
     name         TEXT NOT NULL,      -- 'unknown' when app_proto is missing or "failed"
     flows        INTEGER NOT NULL DEFAULT 0,
     packets      INTEGER NOT NULL DEFAULT 0,

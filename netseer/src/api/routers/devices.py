@@ -170,7 +170,7 @@ def _externals(request: Request, conn: sqlite3.Connection, analysis_id: int) -> 
 
 @router.get("/api/analyses/{analysis_id}/protocols")
 def protocols(analysis_id: int, ip: str = "", user=Depends(require_user), conn: sqlite3.Connection = Depends(get_db)):
-    """Per-protocol and per-app traffic for one device (whole network when `ip` is empty), for the pie charts."""
+    """Per-protocol, per-app and per-destination-port traffic for one device (whole network when `ip` is empty), for the pie charts."""
     if conn.execute("SELECT 1 FROM analyses WHERE id = ?", (analysis_id,)).fetchone() is None:
         raise HTTPException(status_code=404, detail="No such analysis.")
 
@@ -180,7 +180,26 @@ def protocols(analysis_id: int, ip: str = "", user=Depends(require_user), conn: 
                                       "WHERE analysis_id = ? AND ip = ? AND kind = ? ORDER BY bytes DESC, name",
                                       (analysis_id, ip, kind))]
 
-    return {"proto": rows("proto"), "app": rows("app")}
+    metric = "packets" if get_setting(conn, "data_unit") == "packet" else "bytes"
+
+    def ports() -> list[dict]:
+        # Whole network only; a session can hold ~100k distinct ports, so rank and fold in SQL.
+        if ip:
+            return []
+        top = [{"name": r["name"], "flows": r["flows"], "packets": r["packets"], "bytes": r["bytes"]}
+               for r in conn.execute(f"SELECT name, flows, packets, bytes FROM proto_stats "
+                                     f"WHERE analysis_id = ? AND ip = '' AND kind = 'port' "
+                                     f"ORDER BY {metric} DESC, name LIMIT 8", (analysis_id,))]
+        if len(top) <= 7:
+            return top
+        rest = conn.execute("SELECT COALESCE(SUM(flows), 0) AS flows, COALESCE(SUM(packets), 0) AS packets, "
+                            "COALESCE(SUM(bytes), 0) AS bytes FROM proto_stats "
+                            f"WHERE analysis_id = ? AND ip = '' AND kind = 'port' AND name NOT IN "
+                            f"({', '.join('?' * 7)})", (analysis_id, *[r["name"] for r in top[:7]])).fetchone()
+        return top[:7] + [{"name": "Other", "flows": rest["flows"], "packets": rest["packets"],
+                           "bytes": rest["bytes"]}]
+
+    return {"proto": rows("proto"), "app": rows("app"), "port": ports()}
 
 
 @router.get("/api/analyses/{analysis_id}/map")

@@ -393,8 +393,53 @@ def test_protocols_api(analysed):
         .fetchone()[0]
     assert sum(r["bytes"] for r in data["proto"]) == total
     assert client.get("/api/analyses/1/protocols?ip=192.168.100.24").json()["proto"]
-    assert client.get("/api/analyses/1/protocols?ip=203.0.113.99").json() == {"proto": [], "app": []}
+    assert client.get("/api/analyses/1/protocols?ip=203.0.113.99").json() == {"proto": [], "app": [], "port": []}
     assert client.get("/api/analyses/999/protocols").status_code == 404
+
+
+def test_protocols_port_api(analysed):
+    client, conn = analysed
+    conn.execute("DELETE FROM proto_stats WHERE analysis_id = 1 AND kind = 'port'")
+    for i in range(9):
+        conn.execute("INSERT INTO proto_stats(analysis_id, ip, kind, name, flows, packets, bytes) "
+                     "VALUES (1, '', 'port', ?, ?, ?, ?)",
+                     (f"P{i}", i + 1, (i + 1) * 10, (i + 1) * 100))
+    conn.commit()
+    data = client.get("/api/analyses/1/protocols").json()["port"]
+    assert [r["name"] for r in data] == ["P8", "P7", "P6", "P5", "P4", "P3", "P2", "Other"]
+    assert (data[-1]["flows"], data[-1]["packets"], data[-1]["bytes"]) == (3, 30, 300)
+    assert client.get("/api/analyses/1/protocols?ip=192.168.100.24").json()["port"] == []
+
+
+def test_protocols_port_api_packet_rank(analysed):
+    client, conn = analysed
+    conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('data_unit', ?)", (json.dumps("packet"),))
+    conn.execute("DELETE FROM proto_stats WHERE analysis_id = 1 AND kind = 'port'")
+    # P0 has the most bytes but the fewest packets: packet ranking folds it into "Other".
+    conn.executemany("INSERT INTO proto_stats(analysis_id, ip, kind, name, flows, packets, bytes) "
+                     "VALUES (1, '', 'port', ?, 1, ?, ?)",
+                     [("P0", 10, 9999)] + [(f"P{i}", (i + 1) * 10, i + 1) for i in range(1, 9)])
+    conn.commit()
+    data = client.get("/api/analyses/1/protocols").json()["port"]
+    assert [r["name"] for r in data] == ["P8", "P7", "P6", "P5", "P4", "P3", "P2", "Other"]
+    assert (data[-1]["flows"], data[-1]["packets"], data[-1]["bytes"]) == (2, 30, 10001)
+
+
+def test_protocols_port_api_exactly_seven(analysed):
+    client, conn = analysed
+    conn.execute("DELETE FROM proto_stats WHERE analysis_id = 1 AND kind = 'port'")
+    conn.executemany("INSERT INTO proto_stats(analysis_id, ip, kind, name, flows, packets, bytes) "
+                     "VALUES (1, '', 'port', ?, 1, ?, ?)", [(f"P{i}", i, i) for i in range(7)])
+    conn.commit()
+    data = client.get("/api/analyses/1/protocols").json()["port"]
+    assert len(data) == 7 and all(r["name"] != "Other" for r in data)
+
+
+def test_protocols_port_api_none(analysed):
+    client, conn = analysed
+    conn.execute("DELETE FROM proto_stats WHERE analysis_id = 1 AND kind = 'port'")
+    conn.commit()
+    assert client.get("/api/analyses/1/protocols").json()["port"] == []
 
 
 def test_randomised_mac_noted_in_type(analysed):

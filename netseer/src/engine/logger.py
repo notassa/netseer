@@ -499,7 +499,7 @@ class EveLogger:
                 self._mac_ip[mac] = ip
 
     def _proto(self, event: dict[str, Any], packets: int, nbytes: int) -> None:
-        """Accumulate per-protocol and per-app counts (whole network + per internal device)."""
+        """Accumulate transport, app and destination-port counts (whole network + per internal device)."""
         proto = (event.get("proto") or "unknown").upper()
         app = event.get("app_proto")
         app = "unknown" if not app or app == "failed" else app
@@ -507,6 +507,8 @@ class EveLogger:
         keys: list[tuple[str, str, str]] = []
         if _on_lan(src, self.nets) or _on_lan(dest, self.nets):
             keys += [("", "proto", proto), ("", "app", app)]
+            if event.get("dest_port") is not None:
+                keys.append(("", "port", f"{proto} {event['dest_port']}"))
         for ip in {ip for ip in (src, dest) if is_internal(ip, self.nets)}:
             keys += [(ip, "proto", proto), (ip, "app", app)]
         for key in keys:
