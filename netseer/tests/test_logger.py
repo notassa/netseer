@@ -536,6 +536,108 @@ def test_dhcp_hostname_beats_mdns(tmp_path):
     assert device["hostname"] == "dhcp-wins"
 
 
+def test_junk_names_are_rejected_at_every_source(tmp_path):
+    path = tmp_path / "junk-names.db"
+    db.init_db(path)
+    conn = db.connect(path)
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 't', 'offline', 'processing', 'x')")
+    eve = tmp_path / "eve.json"
+
+    def flow(src, dest="8.8.8.8", mac=None):
+        ev = {"event_type": "flow", "src_ip": src, "dest_ip": dest, "proto": "UDP", "dest_port": 53,
+              "flow": {"start": "2026-10-21T10:00:00.0+0000", "pkts_toserver": 1, "pkts_toclient": 1,
+                       "bytes_toserver": 70, "bytes_toclient": 90}}
+        if mac:
+            ev["ether"] = {"src_macs": [mac]}
+        return ev
+
+    events = [
+        # DHCP hostname with a control character: rejected, the IP lease still records the MAC.
+        {"event_type": "dhcp", "src_ip": "0.0.0.0", "dest_ip": "255.255.255.255", "proto": "UDP",
+         "dhcp": {"client_mac": "aa:bb:cc:dd:ee:10", "hostname": "bad\x07name", "assigned_ip": "192.168.1.10"}},
+        flow("192.168.1.10", mac="aa:bb:cc:dd:ee:10"),
+        # DHCP with the all-zero MAC: malformed, names nothing even though the hostname is normal.
+        {"event_type": "dhcp", "src_ip": "0.0.0.0", "dest_ip": "255.255.255.255", "proto": "UDP",
+         "dhcp": {"client_mac": "00:00:00:00:00:00", "hostname": "zero-mac-ok", "assigned_ip": "192.168.1.11"}},
+        flow("192.168.1.11"),
+        # mDNS A record whose name carries a literal \xc4 escape: rejected.
+        {"event_type": "mdns", "src_ip": "192.168.1.20", "src_port": 5353, "dest_ip": "224.0.0.251", "proto": "UDP",
+         "mdns": {"type": "response",
+                  "additionals": [{"rrname": "printer\\xc4.local", "a": "192.168.1.20"}]}},
+        # mDNS SRV name over 253 characters: rejected.
+        {"event_type": "mdns", "src_ip": "192.168.1.30", "src_port": 5353, "dest_ip": "224.0.0.251", "proto": "UDP",
+         "mdns": {"type": "response",
+                  "answers": [{"rrname": "_svc._tcp.local", "ptr": "x._svc._tcp.local"}],
+                  "additionals": [{"rrname": "x._svc._tcp.local",
+                                   "srv": {"priority": 0, "weight": 0, "port": 9000, "name": "a" * 254}}]}},
+        # DNS answer rrname with a control character: rejected, so the external is never named by it.
+        {"event_type": "dns", "src_ip": "192.168.1.50", "dest_ip": "8.8.8.8", "proto": "UDP", "dest_port": 53,
+         "dns": {"answers": [{"rrtype": "A", "rrname": "evil\x01.example", "rdata": "203.0.113.10"}]}},
+        flow("192.168.1.50", dest="203.0.113.10"),
+        # HTTP host with a literal \xc4 escape: rejected.
+        {"event_type": "http", "src_ip": "192.168.1.60", "dest_ip": "203.0.113.20", "proto": "TCP", "dest_port": 80,
+         "http": {"hostname": "site\\xc4.example"}},
+        # TLS SNI over 253 characters: rejected.
+        {"event_type": "tls", "src_ip": "192.168.1.70", "dest_ip": "203.0.113.30", "proto": "TCP", "dest_port": 443,
+         "tls": {"sni": "x" * 254}},
+    ]
+    eve.write_text("\n".join(map(json.dumps, events)))
+    logger.process_eve_file(conn, 1, eve, setting_defaults()["lan_cidrs"], OUI, CLASSIFICATION)
+    devices = {r["ip"]: r for r in conn.execute("SELECT ip, hostname FROM devices")}
+    for ip in ("192.168.1.10", "192.168.1.11", "192.168.1.20", "192.168.1.30"):
+        assert devices[ip]["hostname"] is None
+    externals = {r["ip"]: r for r in conn.execute("SELECT ip, hostname FROM external_hosts")}
+    for ip in ("203.0.113.10", "203.0.113.20", "203.0.113.30"):
+        assert externals[ip]["hostname"] is None
+
+
+def test_valid_names_are_kept_from_every_source(tmp_path):
+    path = tmp_path / "valid-names.db"
+    db.init_db(path)
+    conn = db.connect(path)
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 't', 'offline', 'processing', 'x')")
+    eve = tmp_path / "eve.json"
+
+    def flow(src, dest="8.8.8.8", mac=None):
+        ev = {"event_type": "flow", "src_ip": src, "dest_ip": dest, "proto": "UDP", "dest_port": 53,
+              "flow": {"start": "2026-10-21T10:00:00.0+0000", "pkts_toserver": 1, "pkts_toclient": 1,
+                       "bytes_toserver": 70, "bytes_toclient": 90}}
+        if mac:
+            ev["ether"] = {"src_macs": [mac]}
+        return ev
+
+    events = [
+        {"event_type": "dhcp", "src_ip": "0.0.0.0", "dest_ip": "255.255.255.255", "proto": "UDP",
+         "dhcp": {"client_mac": "aa:bb:cc:dd:ee:12", "hostname": "dhcp-ok", "assigned_ip": "192.168.1.12"}},
+        flow("192.168.1.12", mac="aa:bb:cc:dd:ee:12"),
+        {"event_type": "mdns", "src_ip": "192.168.1.21", "src_port": 5353, "dest_ip": "224.0.0.251", "proto": "UDP",
+         "mdns": {"type": "response",
+                  "additionals": [{"rrname": "DESKTOP-OK.local", "a": "192.168.1.21"}]}},
+        {"event_type": "mdns", "src_ip": "192.168.1.31", "src_port": 5353, "dest_ip": "224.0.0.251", "proto": "UDP",
+         "mdns": {"type": "response",
+                  "answers": [{"rrname": "_svc._tcp.local", "ptr": "printer-ok._svc._tcp.local"}],
+                  "additionals": [{"rrname": "printer-ok._svc._tcp.local",
+                                   "srv": {"priority": 0, "weight": 0, "port": 9000, "name": "printer-ok.local"}}]}},
+        {"event_type": "dns", "src_ip": "192.168.1.50", "dest_ip": "8.8.8.8", "proto": "UDP", "dest_port": 53,
+         "dns": {"answers": [{"rrtype": "A", "rrname": "good.example", "rdata": "203.0.113.11"}]}},
+        flow("192.168.1.50", dest="203.0.113.11"),
+        {"event_type": "http", "src_ip": "192.168.1.60", "dest_ip": "203.0.113.21", "proto": "TCP", "dest_port": 80,
+         "http": {"hostname": "site.example"}},
+        {"event_type": "tls", "src_ip": "192.168.1.70", "dest_ip": "203.0.113.31", "proto": "TCP", "dest_port": 443,
+         "tls": {"sni": "tls.example"}},
+    ]
+    eve.write_text("\n".join(map(json.dumps, events)))
+    logger.process_eve_file(conn, 1, eve, setting_defaults()["lan_cidrs"], OUI, CLASSIFICATION)
+    devices = {r["ip"]: r for r in conn.execute("SELECT ip, hostname FROM devices")}
+    assert devices["192.168.1.12"]["hostname"] == "dhcp-ok"
+    assert devices["192.168.1.21"]["hostname"] == "DESKTOP-OK.local"
+    assert devices["192.168.1.31"]["hostname"] == "printer-ok.local"
+    externals = {r["ip"]: r for r in conn.execute("SELECT ip, hostname FROM external_hosts")}
+    assert externals["203.0.113.11"]["hostname"] == "good.example"
+    assert externals["203.0.113.21"]["hostname"] == "site.example"
+    assert externals["203.0.113.31"]["hostname"] == "tls.example"
+
+
 def test_proto_stats(tmp_path):
     path = tmp_path / "proto.db"
     db.init_db(path)

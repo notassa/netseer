@@ -13,7 +13,6 @@ Agent rules: `AGENTS.override.md`, "dump.md: idea inbox". Reviewed keeps the fiv
 ## Up next
 Kept in step with `docs/README.md`, which has the details.
 
-1. **Reject junk hostnames and shorten long map labels** (approved 2026-12-27). Also clears the bad name of 175.45.176.2 from the real database.
 2. **Top targeted ports chart on the Alerts page** (approved 2026-12-27). Top 10 destination ports by alerts, as bars.
 3. **Destination port pie on the Network page** (approved 2026-12-27). Third pie, top 7 + Other. Older sessions need a re-analysis to show it.
 4. **Alert direction on the Network map** (approved 2026-12-27). Arrows on the red links, and which hosts sent, received or did both.
@@ -22,6 +21,7 @@ Kept in step with `docs/README.md`, which has the details.
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Inbox
+- next: 1 to 5 items
 
 ## Reviewed
 

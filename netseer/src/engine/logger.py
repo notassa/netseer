@@ -138,8 +138,16 @@ def _joined(meta: dict[str, Any], key: str) -> str | None:
 _MDNS_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
 
 
+def _valid_name(name: str | None) -> str | None:
+    """The name unchanged, or None when empty, unprintable, byte-escaped, or overlong."""
+    if not name or not name.isprintable() or "\\x" in name or len(name) > 253:
+        return None
+    return name
+
+
 def _mdns_name(name: str | None) -> str | None:
     """An mDNS name with its trailing dot stripped, or None for privacy/random names."""
+    name = _valid_name(name)
     if not name:
         return None
     name = name.rstrip(".")
@@ -403,8 +411,9 @@ class EveLogger:
         src, dest = event.get("src_ip"), event.get("dest_ip")
         if etype == "dns":
             for answer in (event.get("dns") or {}).get("answers") or []:
-                if answer.get("rrtype") in ("A", "AAAA") and answer.get("rdata") and answer.get("rrname"):
-                    self._dns_names[answer["rdata"]] = answer["rrname"]
+                rrname = _valid_name(answer.get("rrname"))
+                if answer.get("rrtype") in ("A", "AAAA") and answer.get("rdata") and rrname:
+                    self._dns_names[answer["rdata"]] = rrname
         for ip, other, is_src in ((src, dest, True), (dest, src, False)):
             if not is_external(ip, self.nets):
                 continue
@@ -426,7 +435,7 @@ class EveLogger:
                 if not is_src and event.get("dest_port") is not None and len(ext.ports) < EXTERNAL_LIST_CAP:
                     ext.ports.add(int(event["dest_port"]))
             elif not is_src:
-                name = (event.get("http") or {}).get("hostname") or (event.get("tls") or {}).get("sni")
+                name = _valid_name((event.get("http") or {}).get("hostname")) or _valid_name((event.get("tls") or {}).get("sni"))
                 if name:
                     ext.names[name] += 1
                     self._web_named.add(ip)
@@ -477,10 +486,11 @@ class EveLogger:
 
     def _dhcp(self, dhcp: dict[str, Any]) -> None:
         mac = (dhcp.get("client_mac") or "").lower()
-        if not mac:
+        if not mac or mac == "00:00:00:00:00:00":
             return
-        if dhcp.get("hostname"):
-            self._mac_hostname[mac] = dhcp["hostname"]
+        hostname = _valid_name(dhcp.get("hostname"))
+        if hostname:
+            self._mac_hostname[mac] = hostname
         for key in ("assigned_ip", "client_ip"):
             ip = dhcp.get(key)
             if ip and ip not in NULL_IPS:

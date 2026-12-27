@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-27)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 530 passed (2026-12-27, `docs/history/build-record.md`).
+- **Last recorded full test run:** 532 passed (2026-12-27, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -31,11 +31,6 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-1. **Reject junk hostnames and shorten long map labels** (approved 2026-12-27). In session 23, 175.45.176.2 is named with binary junk that matches a malformed DHCP request (client MAC all zeros); `ip_names` would bring it back after a re-analysis.
-   - Build: one name check in `netseer/src/engine/logger.py` for every name source (DHCP, mDNS, DNS, HTTP host, TLS SNI): reject names that are unprintable, contain a `\x` escape or exceed 253 characters. Ignore DHCP events with an all-zero client MAC. Shorten long node labels with "…" in the map style of `netseer/web/templates/devices.html`; the full name stays in the device details.
-   - Data (approved with the fix): clear that one name from `ip_names` and from session 23's `devices` row in the real database. Back up first; check that no other row changes.
-   - Docs: Device context in CONCEPTS A3. Out of scope: scoring, schema.
-   - Finish check: tests for each name source, the all-zero MAC and a normal name kept; full suite passes; browser check of the session 23 map on a database copy.
 2. **Top targeted ports chart on the Alerts page** (approved 2026-12-27). In session 23, TCP 6881 and UDP 111 carry about 79% of the 428,188 alerts.
    - Build: horizontal bars of alert counts by protocol + destination port, top 10, labels like `TCP 6881`, in the Alert overview. Query the `alerts` table in `netseer/src/api/routers/alerts.py` (beside `top_devices`); reuse the "Detected Alert Classes" bar style (`netseer/web/templates/alerts.html:186`). Skip alerts without a port.
    - Docs: Alerts row of CONCEPTS A10, brief §9. Out of scope: scoring, schema, ingest.

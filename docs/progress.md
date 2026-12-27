@@ -4,6 +4,7 @@ Last updated: 2026-12-27
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-27] Junk hostnames are rejected at every name source and long names are shortened on the Network map; the bad name of 175.45.176.2 is cleared from the real database; 532 tests
 - [2026-12-27] Clicking "+N more" services in a Devices row only unfolds the list, it no longer opens the pop-up; 530 tests
 - [2026-12-27] Devices page lists at most 50 services per device, identified ones first, then a count of the rest; 530 tests
 - [2026-12-27] Process time in the analysis pop-up counts up while an offline analysis runs; 528 tests
