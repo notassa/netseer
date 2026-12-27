@@ -143,7 +143,7 @@ The owner started the plan with its recommended choices unchanged. Details and t
 - **Why not 5 minutes, as TalTech uses:** Medium/High rows left to review at 5 min / 1 h / 5 h were 877 / 216 / 72 on the design day (692 without L1) and 408 / 118 / 32 on the held-out day (639 without). Fewer rows does not show that the links are correct.
 - **Findings get their own table on the Cases page**, 10 rows per page with Previous / Next. No new page.
 - **H2 (multi-tactic) stays a flag on cases** and shows the tactics in the order they were first seen. Tactic order does not become a rule: R4 was removed because its order had no source.
-- **H1 (several malware signatures on one host) is not decided.** Its numbers come from an Elastic rule built on ATT&CK tactics, so using them on Suricata categories is an adaptation.
+- **H1 (several malware signatures on one host) is rejected.** Its numbers come from an Elastic rule built on ATT&CK tactics, so using them on Suricata categories is an adaptation. It also largely duplicates L1: on the design day L1 fired in the same second and linked 10 of H1's 12 cases; on UNSW, 46 of 50; H1 never fired on the held-out day or in 8 live sessions, none of which has a malware-category alert. Instead, the Findings table shows and sorts by the number of different signatures.
 
 ### Checksum alerts (owner, 2026-12-26)
 - **"Invalid checksum" alerts are left out of ACP** but stay stored and visible (CONCEPTS A4). Under the approved scoring they could only make a case Low; the reasons are wrong case titles and extra cases. AIT results are reported with and without them. CTU-SME-11 has none.
