@@ -34,7 +34,7 @@ def _close_interrupted_work(db_path: Path, data_dir: Path) -> None:
     """On start-up, fail jobs a restart cut off and close any live session a crash left open."""
     conn = db.connect(db_path)
     try:
-        ingest.mark_interrupted(conn)
+        ingest.mark_interrupted(conn, data_dir)
         # a live session left open by a crash is closed, never resumed silently
         live.stop_all(conn, data_dir)
     finally:

@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-27)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 523 passed (2026-12-27, `docs/history/build-record.md`).
+- **Last recorded full test run:** 526 passed (2026-12-27, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -31,9 +31,8 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-1. **Delete `merged.pcap` when a run fails or is interrupted.** Today only success, stop and session delete remove it. Edit `run_offline` (failure path) and `mark_interrupted` in `netseer/src/engine/ingest.py`; original captures stay. Finish check: tests that a failed run and a restart both remove the merged copy and keep the originals, then the full suite.
-2. **ID, Size and Process time columns in the Network page's Analyses table.** Size includes the file count. Process time = `stopped_at` - `started_at` (queue wait excluded) for finished offline analyses; "–" for live sessions and unfinished runs. No schema change. Edit `netseer/web/templates/network.html`, `netseer/src/api/routers/network.py` if needed, and the Network page text in CONCEPTS and the brief. Finish check: page test for an offline, a live and an unfinished row, then a browser check.
-3. **Loading popup on every page.** Extend the Alerts dialog (`netseer/web/static/js/app.js`, `layout.html`) to all same-origin page links and GET filter forms, titled "Loading page"; still after 400 ms and cancellable. Skip downloads (including Export eve.json, which has no `download` attribute), new tabs, same-page jumps and POST forms. Update `test_ui_layout.py` and the Alerts text in CONCEPTS and the brief. Finish check: browser check of a slow page, Cancel, Back, and that an export leaves no popup open.
+1. **ID, Size and Process time columns in the Network page's Analyses table.** Size includes the file count. Process time = `stopped_at` - `started_at` (queue wait excluded) for finished offline analyses; "–" for live sessions and unfinished runs. No schema change. Edit `netseer/web/templates/network.html`, `netseer/src/api/routers/network.py` if needed, and the Network page text in CONCEPTS and the brief. Finish check: page test for an offline, a live and an unfinished row, then a browser check.
+2. **Loading popup on every page.** Extend the Alerts dialog (`netseer/web/static/js/app.js`, `layout.html`) to all same-origin page links and GET filter forms, titled "Loading page"; still after 400 ms and cancellable. Skip downloads (including Export eve.json, which has no `download` attribute), new tabs, same-page jumps and POST forms. Update `test_ui_layout.py` and the Alerts text in CONCEPTS and the brief. Finish check: browser check of a slow page, Cancel, Back, and that an export leaves no popup open.
 
 Scrapped by the owner 2026-12-27, don't build: analyse only on click, a 100 GB cap, two parallel uploads.
 

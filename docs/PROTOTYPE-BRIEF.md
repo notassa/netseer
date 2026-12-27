@@ -127,7 +127,7 @@ Index every `analysis_id` column. All pages read through `analysis_id`. Interpre
    - Accept ≥1 files and validate each: pcap magic `d4c3b2a1`/`a1b2c3d4`/`4d3cb2a1`/`a1b23c4d` or pcapng `0a0d0d0a`, size ≤ the per-file cap (2048 MB).
    - Upload flow (streams to disk, no multipart): `POST /api/uploads` (one file: name + size, optional existing session `analysis_id`; disk guard) → `PUT /api/analyses/<id>/files/0` raw body → `POST /api/analyses/<id>/start` (`analyse` true → merge all session files and run; false → `pending`).
    - Save to `src/database/pcaps/<id>/` and record SHA-256 in `analysis_files`.
-   - If there are several files, run `mergecap -F pcap -w merged.pcap <files...>` (chronological merge; classic pcap because libpcap rejects a pcapng whose interfaces differ in snaplen or link type); one analysis per upload.
+   - If there are several files, run `mergecap -F pcap -w merged.pcap <files...>` (chronological merge; classic pcap because libpcap rejects a pcapng whose interfaces differ in snaplen or link type); one analysis per upload. `merged.pcap` is deleted when the run ends, fails or is stopped, and at the next start after a restart; the original captures stay.
    - Run `suricata -c config/suricata/netseer.yaml -r <pcap> -l src/database/eves/<id>/ -k none`.
    - Status: `uploading → (pending →) queued → running_suricata → processing → awaiting_attribution → done | failed`.
    - Auto name: `Offline — <first file> (+N) — <YYYY-MM-DD HH:MM>`.

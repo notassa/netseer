@@ -422,6 +422,8 @@ def run_offline(db_path: Path, data_dir: Path, analysis_id: int) -> None:
     except Exception as exc:  # noqa: BLE001 - any failure is recorded on the analysis and shown in the UI
         if conn.in_transaction:     # else the failure record joins the open transaction and close() discards it
             conn.execute("ROLLBACK")
+        # before the status change: once it says failed, a rerun may be writing a new merged copy
+        (pcap_dir(data_dir, analysis_id) / "merged.pcap").unlink(missing_ok=True)
         _set_status(conn, analysis_id, "failed", error=str(exc)[:500], stopped_at=db.utcnow())
         db.audit(conn, None, "analysis_failed", f"analysis {analysis_id}: {exc}{_suricata_log_tail(data_dir, analysis_id)}"[:1000])
     finally:
@@ -457,11 +459,12 @@ def _suricata_log_tail(data_dir: Path, analysis_id: int) -> str:
     return " | suricata.log: " + " | ".join(lines[-3:]) if lines else ""
 
 
-def mark_interrupted(conn: sqlite3.Connection) -> None:
-    """At start-up, fail offline jobs that were cut off by a restart, and live reprocesses interrupted too."""
+def mark_interrupted(conn: sqlite3.Connection, data_dir: Path) -> None:
+    """At start-up, fail offline jobs cut off by a restart (removing their merged copy) and live reprocesses."""
     rows = conn.execute(f"SELECT id FROM analyses WHERE mode = 'offline' AND status IN "
                         f"({','.join('?' * len(ACTIVE_STATUSES))})", ACTIVE_STATUSES).fetchall()
     for row in rows:
+        (pcap_dir(data_dir, row["id"]) / "merged.pcap").unlink(missing_ok=True)
         conn.execute("UPDATE analyses SET status = 'failed', error = 'Interrupted by a NetSeer restart; upload again.' "
                      "WHERE id = ?", (row["id"],))
         db.audit(conn, None, "analysis_interrupted", f"analysis {row['id']}: NetSeer restarted during the job")

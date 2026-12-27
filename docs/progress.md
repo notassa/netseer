@@ -4,6 +4,7 @@ Last updated: 2026-12-27
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-27] Delete the merged pcap when a run fails or NetSeer restarts; the original captures stay; 526 tests
 - [2026-12-27] Limit a session to 52 GB of pcap in total and count the merged copy in the free disk check; 523 tests
 - [2026-12-27] Show a "File too large" pop-up when a capture is over the upload size limit; 521 tests
 - [2026-12-27] Drag and drop one capture onto the Network upload form; several files or a folder are refused; 520 tests

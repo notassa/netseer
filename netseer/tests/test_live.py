@@ -577,12 +577,12 @@ def test_stop_route_refuses_live_reprocess(admin_client):  # noqa: F811
     assert eve.exists()
 
 
-def test_restart_fails_interrupted_reprocess(conn):  # noqa: F811
+def test_restart_fails_interrupted_reprocess(conn, tmp_path):  # noqa: F811
     conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) "
                  "VALUES (2, 'Live', 'live', 'processing', 'x')")
     conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) "
                  "VALUES (3, 'Live', 'live', 'running', 'x')")
-    ingest.mark_interrupted(conn)
+    ingest.mark_interrupted(conn, tmp_path)
     row = conn.execute("SELECT status, error FROM analyses WHERE id = 2").fetchone()
     assert (row["status"], row["error"]) == ("failed", "Interrupted by a NetSeer restart; press Reprocess again.")
     assert conn.execute("SELECT status FROM analyses WHERE id = 3").fetchone()[0] == "running"

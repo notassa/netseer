@@ -332,9 +332,43 @@ def test_start_refuses_before_the_file_arrives(client, tmp_path):
 
 def test_restart_fails_uploading_and_running_jobs(conn, tmp_path):
     aid = ingest.begin_upload(conn, tmp_path / "data", "a.pcap", 10, 1 << 30)
-    ingest.mark_interrupted(conn)
+    ingest.mark_interrupted(conn, tmp_path / "data")
     assert conn.execute("SELECT status FROM analyses WHERE id = ?", (aid,)).fetchone()[0] == "failed"
     assert conn.execute("SELECT action FROM audit_log").fetchone()[0] == "analysis_interrupted"
+
+
+def _two_file_session(conn, data_dir, status):
+    """An offline session with two stored captures and its merged copy; returns (id, capture folder)."""
+    aid = conn.execute("INSERT INTO analyses(name, mode, status, created_at) VALUES ('s', 'offline', ?, ?)",
+                       (status, db.utcnow())).lastrowid
+    folder = ingest.pcap_dir(data_dir, aid)
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ("a.pcap", "b.pcap"):
+        (folder / name).write_bytes(b"x")
+        conn.execute("INSERT INTO analysis_files(analysis_id, filename, sha256, size) VALUES (?, ?, ?, 1)", (aid, name, name))
+    (folder / "merged.pcap").write_bytes(b"xx")
+    return aid, folder
+
+
+def test_restart_removes_the_merged_copy_and_keeps_the_captures(conn, tmp_path):
+    _, folder = _two_file_session(conn, tmp_path / "data", "running_suricata")
+    ingest.mark_interrupted(conn, tmp_path / "data")
+    assert sorted(p.name for p in folder.iterdir()) == ["a.pcap", "b.pcap"]
+
+
+@pytest.mark.parametrize("step", ["merge_captures", "_detect"])
+def test_failed_run_removes_the_merged_copy_and_keeps_the_captures(conn, tmp_path, monkeypatch, step):
+    aid, folder = _two_file_session(conn, tmp_path / "data", "queued")
+
+    def fail(*args):
+        raise ingest.IngestError("boom")
+    monkeypatch.setattr(ingest, "merge_captures", lambda files, out, analysis_id: out)
+    monkeypatch.setattr(ingest, step, fail)
+    db_path = conn.execute("PRAGMA database_list").fetchone()["file"]
+    ingest.run_offline(db_path, tmp_path / "data", aid)
+    row = conn.execute("SELECT status, error FROM analyses WHERE id = ?", (aid,)).fetchone()
+    assert (row["status"], row["error"]) == ("failed", "boom")
+    assert sorted(p.name for p in folder.iterdir()) == ["a.pcap", "b.pcap"]
 
 
 def test_begin_upload_session_name_is_trimmed(conn, tmp_path):
