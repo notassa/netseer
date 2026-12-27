@@ -18,6 +18,7 @@ __pycache__/
 .pytest_cache/
 
 # Runtime data
+netseer.log*
 *.db
 *.db-wal
 *.db-shm

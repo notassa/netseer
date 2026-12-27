@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +15,11 @@ _IMPORT_DIR = tempfile.mkdtemp(prefix="netseer-test-")
 os.environ["NETSEER_DB"] = os.path.join(_IMPORT_DIR, "import.db")
 os.environ["NETSEER_DATA"] = os.path.join(_IMPORT_DIR, "data")
 
+from netseer.eval.browser_env import block_sudo  # noqa: E402
 from netseer.src.api.main import create_app  # noqa: E402
+
+# No test may start or stop the real capture and scan units.
+os.environ["PATH"] = block_sudo(Path(_IMPORT_DIR) / "bin")
 
 
 @pytest.fixture()

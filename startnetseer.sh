@@ -38,4 +38,11 @@ echo "Done."
 
 #!/usr/bin/env bash
 # Start NetSeer from the repo venv with the 'suricata' group (needed to read the Suricata rules).
-cd ~/FYP2_netseer && exec sg suricata -c ".venv/bin/uvicorn netseer.src.api.main:app --host 0.0.0.0 --port 8000"
+cd ~/FYP2_netseer || exit 1
+
+# Keep the output in netseer.log too, with local times, so a traceback survives the terminal.
+# Over 20 MB at start: moved to netseer.log.1. INT is ignored so Ctrl+C still logs the shutdown.
+LOG=netseer.log
+find "$LOG" -size +20M -exec mv -f {} "$LOG.1" \; 2>/dev/null
+exec > >(trap '' INT; while IFS= read -r line; do printf '%(%F %T)T %s\n' -1 "$line"; done | tee -a "$LOG") 2>&1
+exec sg suricata -c ".venv/bin/uvicorn netseer.src.api.main:app --host 0.0.0.0 --port 8000"

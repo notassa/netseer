@@ -4,6 +4,7 @@ Last updated: 2026-12-27
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-27] Crash audit: tests can no longer start or stop the real scan and capture units; `startnetseer.sh` also writes `netseer.log`; 528 tests
 - [2026-12-27] Show the cancellable loading popup for slow navigation to every page, not only Alerts; 527 tests
 - [2026-12-27] Add ID, Size (with file count) and Process time columns to the Network page's Analyses table; 527 tests
 - [2026-12-27] Delete the merged pcap when a run fails or NetSeer restarts; the original captures stay; 526 tests

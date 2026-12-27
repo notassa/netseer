@@ -76,3 +76,9 @@ def test_sudo_is_blocked(tmp_path):
     r = subprocess.run(["/bin/sh", "-c", "sudo -n true"], env=env, capture_output=True, text=True)
     assert r.returncode == 1
     assert "blocked in browser checks" in r.stderr
+
+
+def test_sudo_is_blocked_for_the_whole_test_run():
+    """Tests must never reach the real capture and scan units."""
+    r = subprocess.run(["sudo", "-n", "true"], capture_output=True, text=True)
+    assert r.returncode == 1 and "blocked" in r.stderr
