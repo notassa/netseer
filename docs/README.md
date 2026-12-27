@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-27)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 544 passed (2026-12-27, `docs/history/build-record.md`).
+- **Last recorded full test run:** 548 passed (2026-12-27, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -31,7 +31,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-5. **Rarest signatures table on the Alerts page** (approved 2026-12-27). Build: the 10 signatures with the fewest alerts, with SID, count and last seen, in the Alert overview, each linking to the alert table filtered by SID; a note says rare does not mean dangerous. Query beside `top_devices` in `netseer/src/api/routers/alerts.py`. Docs: Alerts row of CONCEPTS A10, brief §9. Out of scope: schema, scoring. Finish check: a test for order, limit and an analysis without alerts; full suite; browser check on a copy of session 23.
+Empty: items 1–5 were finished 2026-12-27.
 
 Scrapped by the owner 2026-12-27, don't build: analyse only on click, a 100 GB cap, two parallel uploads.
 Earlier items 1–10 were finished 2026-12-26 and cleared 2026-12-27; results are in `report/REVISION-NOTES.md`, evidence paths in `docs/history/build-record.md`.

@@ -60,6 +60,26 @@
     {% else %}<p class="muted">No device is involved in an alert.</p>{% endif %}
     </div>
   </div>
+  <div class="card">
+    <h2 style="margin-top:0">Rarest signatures</h2>
+    <div id="alerts-rare" data-live>
+    {% if rarest %}
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Signature</th>
+        <th>SID</th>
+        <th>Alerts</th>
+        <th>Last seen (UTC)</th></tr></thead>
+      <tbody>{% for r in rarest %}
+        <tr><td>{{ r.signature }}</td>
+          <td><a href="/alerts?sid={{ r.sid }}">{{ r.sid }}</a></td>
+          <td>{{ r.n }}</td>
+          <td style="white-space:nowrap">{{ r.last_seen[:19] | replace('T', ' ') if r.last_seen else '' }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <div class="field-hint">The 10 signatures with the fewest alerts. Rare does not mean dangerous.</div>
+    {% else %}<p class="muted">No alerts in this analysis.</p>{% endif %}
+    </div>
+  </div>
 </div>
 </details>
 

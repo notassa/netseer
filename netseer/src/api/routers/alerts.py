@@ -198,6 +198,7 @@ def alerts_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         "alert_counts": alert_series(conn, selected["id"], minutes),
         "top_devices": top_devices(conn, selected["id"]),
         "top_ports": top_ports(conn, selected["id"]),
+        "rarest": rarest_signatures(conn, selected["id"]),
         "device_types": DEVICE_TYPE_LABEL,
         "mix": alert_mix(conn, selected["id"]),
         "options": {col: distinct_values(conn, f"SELECT {col} AS v FROM alerts WHERE analysis_id = ?", (selected["id"],))
@@ -306,6 +307,15 @@ def top_ports(conn: sqlite3.Connection, analysis_id: int, limit: int = 10) -> li
     ).fetchall()
     return [{"label": f"{r['proto'].upper() if r['proto'] else 'unknown'} {r['dest_port']}", "count": r["n"]}
             for r in rows]
+
+
+def rarest_signatures(conn: sqlite3.Connection, analysis_id: int, limit: int = 10) -> list[sqlite3.Row]:
+    """The SIDs with the fewest alerts, ties broken by SID."""
+    return conn.execute(
+        "SELECT sid, MAX(signature) AS signature, COUNT(*) AS n, MAX(ts) AS last_seen FROM alerts "
+        "WHERE analysis_id = ? AND sid IS NOT NULL GROUP BY sid ORDER BY n, sid LIMIT ?",
+        (analysis_id, limit),
+    ).fetchall()
 
 
 def default_bin_minutes(conn: sqlite3.Connection, analysis_id: int) -> int:

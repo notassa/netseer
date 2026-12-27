@@ -108,6 +108,7 @@ COLUMN_HELP = {
     "Sent": "Alerts where this device was the source",
     "Services": "Ports this device answered on (services it offers)",
     "Severity": "Suricata rule priority as severity: 1 High, 2 Medium, 3 Low, 4 Info",
+    "SID": "Suricata signature ID: the number of the rule that fired",
     "Signature": "Rule message and SID (signature ID)",
     "Source": "Source address and port of the traffic",
     "Span (UTC)": "From the first to the last alert of the case, in UTC",
