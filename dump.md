@@ -15,7 +15,10 @@ Kept in step with `docs/README.md`, which has the details.
 
 1. Drag and drop a capture onto the Network upload form.
 2. Popup when a capture is over the size limit: "PCAP file exceeds the max allowed size (x GB)."
-3. Limit a session to 64 GB of pcap in total, and check there is disk space for the merged copy.
+3. Limit a session to 52 GB of pcap in total, and check there is disk space for the merged copy.
+4. Delete the temporary merged pcap when an analysis fails or NetSeer restarts.
+5. Show ID, size and process time in the Network page's Analyses table.
+6. Show the loading popup on every page, not only Alerts.
 
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 

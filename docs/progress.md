@@ -4,6 +4,7 @@ Last updated: 2026-12-27
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-27] Lower the queued session limit to 52 GB and queue merged-copy cleanup, Analyses table columns and a loading popup on every page ("Up next" 3-6); no app code changed
 - [2026-12-27] Queue a 64 GB pcap limit per session ("Up next" 3); a real 31.7 GB run completed in 20.6 min, 64 GB is an estimate and needs about 128 GB of disk; no app code changed
 - [2026-12-27] Queue drag and drop and the size-limit popup for uploads as "Up next" items 1 and 2; no app code changed
 - [2026-12-27] Update Case Detail and AI in place during a live session, and retry a failed update instead of reloading; browser checks can no longer reach sudo; 513 tests
