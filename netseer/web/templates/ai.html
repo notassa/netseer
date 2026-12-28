@@ -185,7 +185,7 @@
 {% if result %}
 <div class="card">
   <div id="ai-outdated" data-case="{{ inc.id }}" data-intent="{{ intent }}" {{ 'hidden' if not result.outdated }}>
-    <p class="flash info" style="margin-top:0">Saved explanation. The evidence has changed since it was written (re-scored, new device type or rebuilt knowledge base); ask again for a fresh one.</p>
+    <p class="flash info" style="margin-top:0">Saved explanation. The evidence has changed since it was written (re-scored, new device type or rebuilt knowledge base), or the AI instructions have; ask again for a fresh one.</p>
     <p class="row-actions" style="align-items:center"><button class="btn small primary" type="button" id="ai-outdated-btn">Explain again</button></p>
   </div>
   <script>

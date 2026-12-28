@@ -624,6 +624,23 @@ RAG-R3 scored higher in 19 cases, lower in 5 and the same in 6.
 
 **Limits.** The score measures completeness, not correctness. One model and one question. The 0.8 target is the owner's project target, set after these replies existed and without a literature source. Keep these numbers from the lecturer until the blind rating is finished.
 
+### Case prompt states the key facts (2026-12-28)
+The keyword score rewards six facts, but the old prompt said "Do not copy facts". The new prompt requires the case's alert total and the largest alert group's source IP, destination IP, port and full rule name in `what_happened`. Scoring is unchanged.
+
+| Same evidence, case 3597, "Explain technically", `deepseek-flash` | Old prompt | New prompt |
+|---|---|---|
+| Runs | 10 | 10 |
+| Mean keyword score | 0.70 | 1.00 |
+| Range | 0.33–1.00 | 1.00–1.00 |
+| Verifier passed | 10 | 10 |
+
+Local `llama3.2:3b`, one run per prompt: case 3597 0.50 → 0.83, case 2538 0.50 → 0.83, case 2434 0.33 → 0.67. The rule name was missing in all three.
+
+- **Limits:** one case on DeepSeek; the prompt now asks for what the score counts, so the gain shows completeness, not accuracy or understanding.
+- **Do not mix:** the RAG-R0 and RAG-R3 scores used the old prompt.
+- **Single runs vary:** the old prompt gave 0.33 to 1.00 on identical input. Report means over several runs.
+- Evidence: `~/netseer-data/evidence/prompt-facts-2026-12-28/`.
+
 ### RAG evaluation sources (2026-12-28)
 
 Table 3.3 now names what RAG-R0 and RAG-R3 receive, the no-degradation rate and the status of the 0.80 target:

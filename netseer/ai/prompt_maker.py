@@ -48,8 +48,12 @@ Reply with JSON only, matching the schema."""
 SSDP_RULE = ("This case consists of SSDP discovery: suggest read-only checks such as confirming that the "
              "destination offers SSDP/UPnP.\n- ")
 SYSTEM_PROMPT = _SYSTEM_PROMPT.format(
-    scope_rule='{ssdp_rule}Keep every "reason", claim and text field to one short sentence. Do not copy facts '
-               'or list IDs in the text; put IDs only in "refs". Give at most 3 different actions.',
+    scope_rule='{ssdp_rule}Keep every "reason", claim and text field to one short sentence. Do not list IDs in the '
+               'text; put IDs only in "refs".\n'
+               '- In "what_happened", use one or two short sentences to state, exactly as given: the case\'s total '
+               'alerts, and the largest alert group\'s source IP, destination IP, port and full rule name. The total '
+               'covers the whole case, not only that rule. Do not copy other facts without need. '
+               'Give at most 3 different actions.',
     risk_rule='In "risk_explanation", restate NetSeer\'s band exactly as given ({band}); do not re-score it.',
     max_words=250,
 )

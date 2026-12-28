@@ -212,6 +212,7 @@ Index every `analysis_id` column. All pages read through `analysis_id`. Interpre
   - Attribute sensor labels to the sensor. For the single-group SSDP discovery case (A4), use the discovery observation, preserve uncertainty about intent and impact, and suggest read-only checks.
   - Put unknowns in `uncertainty`.
   - Restate (don't re-score) the band.
+  - In `what_happened`, state the case's total alerts and the largest alert group's source IP, destination IP, port and full rule name.
   - About 250 words or fewer.
 - **verifier.py:** checks 1–5 inline (CONCEPTS A8) → `verification_json = {passed, flags[]}`.
 - Cache interpretations by `prompt_maker.cache_key` (evidence package, system prompt, intent template, model, `verifier.VERIFIER_VERSION`; stored in the `evidence_hash` column). `explain.status` treats a cloud backend without a key as no cache hit. Generate in the background; `cli.py pregen <id> --top 5` pre-generates for demos.

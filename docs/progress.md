@@ -4,6 +4,7 @@ Last updated: 2026-12-28
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-28] Case prompt now requires the alert total and the largest group's IPs, port and rule in `what_happened`; mean keyword score 0.70 → 1.00 on one case (DeepSeek, 10 runs each); 651 tests
 - [2026-12-28] AI page: the case picker always shows the open case, also below the top 50; saved explanations show their ID (`#6`); 651 tests
 - [2026-12-28] Study of `policy-violation` severity fixes (tools, papers, four variants) saved in `report/REVISION-NOTES.md`; not built
 - [2026-12-28] Ground truth audit of UNSW-NB15 and CTU-SME-11 recorded; `policy-violation` severity noted as a limitation and future work; no scoring change
