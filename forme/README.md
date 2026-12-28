@@ -11,7 +11,7 @@ Agents work from `docs/`. This folder is yours.
 6. **Before the restart:** back up the database (it is about 3 GB). Device risk scores change with the new version (2026-12-28), so report screenshots that show device risk must be retaken. **Restart NetSeer** (`./startnetseer.sh`) to fix the `/network` error (old Python with new pages) and to use the new scoring rules and the network records in AI explanations. Saved explanations stay in the history, but each question must be asked again. Each old analysis rebuilds its cases the first time you open it; `RUSSEL merged` took about 16 seconds in a test. Some saved AI explanations may be lost. The restart also turns on the live monitoring fixes, but it ends an open live session, so stop your capture first.
 7. **After the report is submitted:** the abuse.ch / ET Open switches are parked. To start, write `- idea: unpark the rule source switches` in `dump.md`.
 
-Your data: dataset in `~/netseer-data/ait-webserver/`, report evidence in `~/netseer-data/evidence/`, database backup from before the merged import in `~/netseer-data/backup/`. All on this one disk, so keep a copy elsewhere.
+Your data: dataset in `~/netseer-data/ait-webserver/`, report evidence in `~/netseer-data/evidence/`, database backup from before the merged import in `~/netseer-data/backup/`, which links to the second drive (`/mnt/storage/netseer/backup/`). Each file is on one disk only, so keep a copy elsewhere.
 
 ## Files
 - `Expert worksheet.md` / `.docx`: give this to the expert.
