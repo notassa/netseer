@@ -31,7 +31,17 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-The queue is empty.
+Owner approved 2026-12-28, spec in `docs/CONCEPTS.md` (AI and Settings rows); not built yet, one commit each:
+1. AI page: **Regenerate** and the **Completeness** score.
+   - Regenerate shows when the evidence is unchanged; Explain again stays for changed evidence. `POST /api/cases/{id}/explain` needs a way to run although a saved answer matches, and `explain.status` must report the running job before the saved answer. Stopped or failed: the old answer stays.
+   - `outdated` in `netseer/src/api/routers/ai.py` compares interpretation ids, so an older answer with the same evidence would be called outdated; compare `evidence_hash` instead.
+   - Completeness: reuse `ai_eval.score_saved` and `TARGET`; administrator only, checked on the server. Unusable or unscorable replies must not break the page.
+   - Finish check: tests for all of the above, browser check on a database copy.
+2. Settings: rearrange within the four tabs; no setting added, removed or renamed.
+   - General: traffic unit into the configuration form, online MAC vendor lookup under a Devices heading, the "next analysis or a re-analyse" note under LAN CIDRs, Theme alone on the right.
+   - AI & keys: only the chosen backend's fields show; keys grouped as Cloud LLM and Threat intelligence. Hidden fields must still save, and the unsaved-changes warning must still work.
+   - Accounts: auto-logout in a Sessions card; hide Reset order with one account.
+   - Finish check: settings tests, browser check on a database copy.
 
 Maybe later: "new since last session" for devices and signatures, only between sessions of the same network.
 

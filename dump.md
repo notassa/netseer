@@ -13,7 +13,8 @@ Agent rules: `AGENTS.override.md`, "dump.md: idea inbox". Reviewed keeps the fiv
 ## Up next
 Kept in step with `docs/README.md`, which has the details.
 
-The queue is empty.
+1. AI page: Regenerate button, and the Completeness score (administrator only).
+2. Settings: rearrange General, AI & keys and Accounts.
 
 Maybe later: "new since last session" for devices and signatures.
 
