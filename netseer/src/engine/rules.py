@@ -200,7 +200,7 @@ RULES: dict[str, Rule] = {
     "device-risk": Rule(
         "device-risk",
         "Device risk",
-        "A device's risk combines its alerts' scores, highest first, each damped by rank, over the last 30 days. The result is shown in bands from Unknown to Critical.",
+        "Each Suricata rule counts once per device, at its highest score in the last 30 days. The scores are combined highest first, each damped by rank. The result is shown in levels from Info to Critical.",
         ("E1", "E2"),
         {
             "RANK_POWER": (RANK_POWER, ("E2",)),
@@ -208,6 +208,7 @@ RULES: dict[str, Rule] = {
             "LOOKBACK_DAYS": (LOOKBACK_DAYS, ("E1",)),
             "RISK_LEVELS": (RISK_LEVELS, ("E1",)),
         },
+        note="Counting each rule once is NetSeer's adaptation; Elastic counts every alert. Level names follow OCSF, cut-offs follow Elastic. The highest score is 73, so Critical is not reached.",
     ),
     "port-scan": Rule(
         "port-scan",

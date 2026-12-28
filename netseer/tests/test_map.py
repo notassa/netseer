@@ -30,7 +30,7 @@ def test_map_caps_outside_sources_and_links(conn):  # noqa: F811
     other = next(n["data"] for n in m["nodes"] if n["data"]["id"] == OTHER)
     assert other["label"] == "+5 other outside hosts" and other["alerts"] == 5
     server = next(n["data"] for n in m["nodes"] if n["data"]["id"] == "10.0.0.5")
-    assert server["kind"] == "device" and server["risk"] == 50 and server["band"] == "moderate"   # device level
+    assert server["kind"] == "device" and server["risk"] == 50 and server["band"] == "medium"   # device level
     assert server["network"] == "10.0.0.0/24"
     links = [e["data"] for e in m["edges"] if "link" in e.get("classes", "")]
     assert len(links) == MAX_EXTERNALS + 1                    # one per shown source + one merged "other" link

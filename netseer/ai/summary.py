@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from netseer.ai.kb.build_kb import PLAIN_CLASSTYPES
 from netseer.src.engine.constants import BANDS
 from netseer.src.engine.contextor import SSDP_DISCOVERY_TITLE
-from netseer.src.engine.scorer import device_bands, device_levels
+from netseer.src.engine.scorer import device_alert_counts, device_bands, device_levels, risk_note
 
 MAX_CASES = 10
 SSDP_CLASS = "SSDP discovery"      # its rule's classtype says denial of service, which discovery alone does not show
@@ -68,7 +68,9 @@ def at_risk_devices(conn: sqlite3.Connection, analysis_id: int) -> list[dict]:
     """Devices in a Medium, High or Critical case, worst first (risk DESC, then IP for a stable order)."""
     bands = device_bands(conn, analysis_id)
     levels = device_levels(conn, analysis_id)
-    return [dict(d) | {"label": levels.get(d["ip"], "Unknown"), "band": bands.get(d["ip"])}
+    counts = device_alert_counts(conn, analysis_id)
+    return [dict(d) | {"label": levels.get(d["ip"], "Unknown"), "band": bands.get(d["ip"]),
+                       "risk_note": risk_note(counts.get(d["ip"]))}
             for d in conn.execute("SELECT ip, hostname, type, risk FROM devices WHERE analysis_id = ? "
                                   "ORDER BY risk DESC, ip", (analysis_id,))
             if bands.get(d["ip"]) in ("Critical", "High", "Medium")]

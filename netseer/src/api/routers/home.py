@@ -121,7 +121,8 @@ def report_pdf(analysis_id: int, conn: sqlite3.Connection = Depends(get_db)) -> 
             ("Observed Traffic", format_total(nbytes, packets, "byte")[0]),
             ("Observed Packets", format_total(nbytes, packets, "packet")[0]),
         ]
-        devices = [(d["hostname"] or "—", d["ip"], DEVICE_TYPE_LABEL[d["type"]], d["label"], f"{100 * d['risk']:.0f}%")
+        devices = [(d["hostname"] or "—", d["ip"], DEVICE_TYPE_LABEL[d["type"]], d["label"],
+                    f"{100 * d['risk']:.0f}%" + (f" · {d['risk_note']}" if d["risk_note"] else ""))
                    for d in at_risk_devices(conn, analysis_id)[:5]]
         cases = [(str(r["id"]), r["title"], r["band"] or "—", "—" if r["score"] is None else f"{r['score']:.0f}", f"{r['n_alerts']:,}",
                   fmt_ts(r["last_seen"]) if r["last_seen"] else "")

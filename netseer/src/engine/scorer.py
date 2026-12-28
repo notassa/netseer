@@ -18,7 +18,7 @@ from netseer.src.engine.contextor import multi_tactic_flags
 from netseer.src.engine.rules import (CHECKSUM_SIDS, FLAG_SCORE, LOOKBACK_DAYS, MAX_ALERTS,
                                       PRIORITY_SEVERITY, RANK_POWER, RISK_LEVELS, SEVERITY_SCORE)
 
-MODEL_VERSION = "A5-2.1"        # CONCEPTS A5 risk model; bump when A5 rules change
+MODEL_VERSION = "A5-2.2"       # CONCEPTS A5 risk model; bump when A5 rules change
 # Sum of the rank weights over the alert cap, as Kibana's getRiemannZetaValue does (E2): all-100 scores give 100.
 _DENOM = sum(1 / k ** RANK_POWER for k in range(1, MAX_ALERTS + 1))
 
@@ -42,14 +42,14 @@ def device_risk(scores: Iterable[float]) -> float:
 
 
 def risk_level(percent: float) -> str:
-    """Device risk band: Unknown < 20, Low 20-40, Moderate 40-70, High 70-90, Critical > 90."""
-    low, moderate, high, critical = RISK_LEVELS
+    """Device risk level (OCSF names): Info < 20, Low 20-40, Medium 40-70, High 70-90, Critical > 90."""
+    low, medium, high, critical = RISK_LEVELS
     if percent < low:
-        return "Unknown"
-    if percent < moderate:
+        return "Info"
+    if percent < medium:
         return "Low"
     if percent < high:
-        return "Moderate"
+        return "Medium"
     if percent <= critical:
         return "High"
     return "Critical"
@@ -118,11 +118,16 @@ def analysis_end(conn: sqlite3.Connection, analysis_id: int) -> datetime:
     return datetime.fromisoformat(row["last"])
 
 
+def _lookback_start(conn: sqlite3.Connection, analysis_id: int) -> str:
+    """ISO timestamp where the device-risk look-back begins."""
+    return (analysis_end(conn, analysis_id) - timedelta(days=LOOKBACK_DAYS)).isoformat()
+
+
 def roll_up(conn: sqlite3.Connection, analysis_id: int) -> None:
-    """Store each device's risk (0-1): rank-damped over its scored alerts in the look-back, plus a flag score."""
+    """Store each device's risk (0-1): rank-damped over one score per Suricata rule (its highest) in the
+    look-back, plus a flag score."""
     devices = _devices(conn, analysis_id)
-    end = analysis_end(conn, analysis_id)
-    start = (end - timedelta(days=LOOKBACK_DAYS)).isoformat()
+    start = _lookback_start(conn, analysis_id)
     rows = conn.execute(
         "SELECT id, ts, src_ip, dest_ip, sid, priority, mitre_tactic FROM alerts "
         "WHERE analysis_id = ? AND ts >= ? ORDER BY ts, id",
@@ -130,23 +135,43 @@ def roll_up(conn: sqlite3.Connection, analysis_id: int) -> None:
     rows = [r for r in rows if r["sid"] not in CHECKSUM_SIDS]
     internal = lambda ip: ip in devices  # noqa: E731
 
-    scores: dict[str, list[int]] = defaultdict(list)
+    scores: dict[str, dict[int, int]] = defaultdict(dict)
     for a in rows:
         scored = alert_score(a["priority"])
         if scored is None:
             continue
         for ip in {a["src_ip"], a["dest_ip"]}:
             if ip in devices:
-                scores[ip].append(scored[1])
+                scores[ip][a["sid"]] = max(scored[1], scores[ip].get(a["sid"], 0))
     flagged = {f["host"] for f in multi_tactic_flags(rows, internal)}
 
     updates = []
     for ip, d in devices.items():
-        vals = scores[ip] + ([FLAG_SCORE] if ip in flagged else [])
+        vals = list(scores[ip].values()) + ([FLAG_SCORE] if ip in flagged else [])
         updates.append((device_risk(vals) / 100.0, d["id"]))
     conn.execute("BEGIN")
     conn.executemany("UPDATE devices SET risk = ? WHERE id = ?", updates)
     conn.execute("COMMIT")
+
+
+def device_alert_counts(conn: sqlite3.Connection, analysis_id: int) -> dict[str, tuple[int, int]]:
+    """ip -> (scored alerts, different rules) in the look-back, read from the alert groups."""
+    start = _lookback_start(conn, analysis_id)
+    half = ("SELECT {ip} AS ip, sid, count AS n FROM alert_groups WHERE analysis_id = ? "
+            "AND max_priority IN (1,2,3) AND last_seen >= ?{extra}")
+    sql = ("SELECT ip, SUM(n), COUNT(DISTINCT sid) FROM ("
+           + half.format(ip="src_ip", extra="") + " UNION ALL "
+           + half.format(ip="dest_ip", extra=" AND dest_ip IS NOT src_ip")
+           + ") WHERE ip IS NOT NULL GROUP BY ip")      # a group straddling the start is counted whole
+    return {ip: (n, m) for ip, n, m in conn.execute(sql, (analysis_id, start, analysis_id, start))}
+
+
+def risk_note(counts: tuple[int, int] | None) -> str:
+    """'5,420 alerts from 413 rules' (singular for 1); empty when there are no scored alerts."""
+    if not counts or not counts[0]:
+        return ""
+    n, m = counts
+    return f"{n:,} alert{'s' * (n != 1)} from {m:,} rule{'s' * (m != 1)}"
 
 
 def device_levels(conn: sqlite3.Connection, analysis_id: int) -> dict[str, str]:

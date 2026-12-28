@@ -20,7 +20,7 @@ from netseer.src.engine.constants import DEVICE_TYPE_LABEL
 from netseer.src.engine.netmap import build_map
 from netseer.src.engine.networks import ensure_networks
 from netseer.src.engine.oui import ROUTER_MAC_MIN_IPS, is_randomised
-from netseer.src.engine.scorer import device_bands, device_levels
+from netseer.src.engine.scorer import device_alert_counts, device_bands, device_levels, risk_note
 
 router = APIRouter()
 
@@ -64,6 +64,7 @@ def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
         ensure_acp(conn, selected)
         rows = conn.execute("SELECT * FROM devices WHERE analysis_id = ?", (selected["id"],)).fetchall()
         levels = device_levels(conn, selected["id"])
+        counts = device_alert_counts(conn, selected["id"])
         bands = device_bands(conn, selected["id"])
         unit = get_setting(conn, "data_unit")
         vol = {r["ip"]: (r["b"], r["p"]) for r in conn.execute(
@@ -75,6 +76,7 @@ def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
             d["services"] = order_services(json.loads(r["services_json"] or "[]"))
             d["profile"] = json.loads(r["profile_json"] or "{}")
             d["risk_label"] = levels.get(r["ip"], "Unknown")
+            d["risk_note"] = risk_note(counts.get(r["ip"]))
             d["worst_band"] = bands.get(r["ip"])
             if r["ip"] in vol:
                 b, p = vol[r["ip"]]

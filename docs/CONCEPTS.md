@@ -17,8 +17,9 @@ Source of requirements: `dump.md`. When this file and other docs disagree, this 
 | **Correlation window** | The longest quiet gap inside one case (default 30 min). It does not cap a case's length. |
 | **Multi-tactic host** | One internal host with medium or higher alerts from at least 2 rules and 3 ATT&CK tactics within 8 hours (A4). |
 | **Band** | Case ranking: Note / Low / Medium / High, from the highest alert severity in the case (A5.3). Devices use the levels in A5.4. |
-| **Score R** | 10 · (L/9) · (I/9), 0–10. Sorts cases inside a band and feeds the roll-up. |
-| **Device risk** | P(d), the rank-damped union of the decayed case probabilities involving a device, as a %. Coloured by the device's worst band. |
+| **Case score** | The score of the case's highest-severity alert (A5.3). |
+| **Device risk score** | 0–100: which devices to check first, based on the different Suricata rules that fired on them (A5.4). It is not the probability that a device is compromised, and it does not include how important the device is. |
+| **Device risk level** | The score as a label: Info / Low / Medium / High / Critical (A5.4). |
 
 ### A1. What NetSeer is and is not (fixed)
 - **Is:** Suricata eve.json → **ACP** (deterministic, 7 stages) → evidence package → **RAG** → LLM explanation → **verifier** → web dashboard on a LAN-only mini PC.
@@ -57,7 +58,7 @@ Enable the eve.json types `alert, anomaly, flow, dns, http, tls, dhcp, smb, ssh,
 - **Capture placement matters.** On a switch, a capture sees only the traffic that reaches its port. In "realnetwork" the vulnerability scan of 192.168.100.142 never reached the capture (zero packets to .142), so nothing can detect it; use the switch's mirror port (C4).
 
 ### A4. Aggregation & correlation: deterministic rules, each one recorded
-> **Status: approved and built 2026-12-26 (model A5-2.0).** Findings (L1) added 2026-12-27 as A5-2.1; case bands and scores did not change. The previous rules (A5-1.2): `git show 065aa4a:docs/CONCEPTS.md`. Sources with quotes: `~/netseer-data/evidence/acp-accuracy/proposal-sourced-rules.md`; [E1]–[M3] below are its source IDs.
+> **Status: approved and built 2026-12-26 (model A5-2.0).** Findings (L1) added 2026-12-27 as A5-2.1, device risk by rule 2026-12-28 as A5-2.2; case bands and scores did not change. The previous rules (A5-1.2): `git show 065aa4a:docs/CONCEPTS.md`. Sources with quotes: `~/netseer-data/evidence/acp-accuracy/proposal-sourced-rules.md`; [E1]–[M3] below are its source IDs.
 
 - **Case:** alerts with the same source and destination address, within **5 hours of the case's first alert**. A later alert starts a new case. The signature does not matter. [M2: group when all entities match, Microsoft's recommended setting. 5 h is Sentinel's documented default: "by default, alerts created up to 5 hours after the first alert" join the incident. M4]
 - **Alert group:** alerts in one case with the same `(src_ip, dest_ip, signature_id, proto, dest_port)`. There is no separate time gap. A group stores first_seen, last_seen, count, a representative alert and every raw alert ID. Report this as *volume reduction*, never as *false-positive removal*.
@@ -99,22 +100,29 @@ Threat intelligence, device type, direction, port, classtype and ET `signature_s
 #### A5.3 Case band and score
 - **Band** = the highest alert severity in the case; **score** = that alert's score. [M1]
 - A case with only unscored alerts has the band **Note** and no score.
-- **No case is Critical**, because Suricata's top priority maps to High. Only a device can reach Critical.
+- **No case is Critical**, because Suricata's top priority maps to High. A device cannot reach it either (A5.4).
 - Cases sort by score, then first_seen and id, so ties always come out in the same order.
 - **Breakdown** (`factors_json`): the deciding alert (ID, SID, priority), its severity and score, the rules that fired and the model version. The UI and the LLM both read it.
 
-#### A5.4 Device risk
-- `risk(d) = Σ_k (s_k / k^1.5) ÷ Σ_(k=1..10,000) (1 / k^1.5)`, over the scores of the device's alerts sorted highest first, at most 10,000 alerts. A multi-tactic flag counts as one more score of 73. [E1, E2]
+#### A5.4 Device risk score and level
+> **Status: rule counting and level names approved and built 2026-12-28 (model A5-2.2).** Before that, every alert counted and the levels were Unknown / Low / Moderate / High / Critical.
+
+- **Each rule counts once:** a device gets one score per Suricata rule (SID), the highest that rule produced in the look-back. Repeats of a rule do not raise the score. This is NetSeer's adaptation: Elastic counts every alert. U1 found that the number of different rules ranks alerts better than severity alone, but it scored alerts, not devices, over windows of up to one day. [U1]
+- `risk(d) = Σ_k (s_k / k^1.5) ÷ Σ_(k=1..10,000) (1 / k^1.5)`, over the device's rule scores sorted highest first, at most 10,000. A multi-tactic flag counts as one more score of 73. [E1, E2]
 - **Look-back:** the last 30 days, ending at the analysis end (offline) or now (live). There is no half-life. [E1]
-- **Level:** Unknown < 20 · Low 20–40 · Moderate 40–70 · High 70–90 · Critical > 90. It sets the device's label and colour. Elastic's ranges share their end points; NetSeer puts 20, 40 and 70 in the higher level and 90 in High. [E1]
-- One high alert alone gives about 28 (Low). A device can therefore be Low while one of its cases is High; show both.
+- **Level:** Info < 20 · Low 20–40 · Medium 40–70 · High 70–90 · Critical > 90. It sets the device's label and colour. The names are OCSF v1.2.0 `risk_level_id` captions; the cut-offs are Elastic's, which calls the first and third levels Unknown and Moderate. Info means little alert evidence, not safe. A device with no stored score shows **Unknown**. Elastic's ranges share their end points; NetSeer puts 20, 40 and 70 in the higher level and 90 in High. [E1]
+- **Critical is not reachable:** the highest input score is 73, so a device score cannot pass 73.
+- **Show the volume:** the number of alerts and of different rules appears beside the score. Sustained activity from one rule, such as a long brute-force attack, stays Low or Info.
+- One high-severity rule alone gives about 28 (Low). A device can therefore be Low while one of its cases is High; show both.
 - **Not modelled:** asset criticality. Elastic has weights (0.5, 1, 1.5, 2), but NetSeer's device types have no published mapping to them.
 
 #### A5.5 Alert mix (Munir Ch.5, descriptive only)
 On the Alerts page, show nᵢ / N by classtype and by severity (the Suricata priority shown as High, Medium, Low, Info) as a scrollable horizontal bar chart titled **"Detected Alert Classes"** (with the note that shares are not risk). It never feeds any score.
 
 #### A5.6 Worked example (use as a unit-test fixture)
-Alert scores 70, 45, 21, 21, 21 give a device risk of **36.44** (Low). The scores are Elastic's published example [E1], which prints 36.16: that value matches dividing by the infinite sum (about 2.612). NetSeer divides by the 10,000-term sum (2.592), as Elastic's current code does [E2], so a device whose alerts all score 100 gets exactly 100 (owner, 2026-12-26).
+Scores 70, 45, 21, 21, 21 from five different rules give a device risk score of **36.44** (Low). The scores are Elastic's published example [E1], which prints 36.16: that value matches dividing by the infinite sum (about 2.612). NetSeer divides by the 10,000-term sum (2.592), matching the 10,000-alert limit in Elastic's documentation [E1] (owner, 2026-12-26). Kibana's `main` branch, read 2026-12-28, now takes the 500 highest alerts by default and divides by that sum [E2].
+
+Repeats: 1,000 priority 1 alerts from one rule give **28.16** (Low), the same as one alert.
 
 ### A6. RAG: what is retrieved, and how
 The knowledge base lives in SQLite (`ai/kb/build_kb.py`), **built offline** once and rebuildable from Settings:

@@ -108,7 +108,9 @@ def _how_it_works(conn: sqlite3.Connection, row, evidence: dict, factors: dict, 
 
     case_ips = set(json.loads(row["src_ips_json"])) | set(json.loads(row["dest_ips_json"]))
     devices = conn.execute("SELECT ip, risk FROM devices WHERE analysis_id = ?", (row["analysis_id"],)).fetchall()
-    device_values = [f"{d['ip']}: {round(100 * d['risk'])}% ({scorer.risk_level(100 * d['risk'])})"
+    counts = scorer.device_alert_counts(conn, row["analysis_id"])
+    device_values = [f"{d['ip']}: {round(100 * d['risk'])}% ({scorer.risk_level(100 * d['risk'])}"
+                     f"{', ' + scorer.risk_note(counts.get(d['ip'])) if counts.get(d['ip']) else ''})"
                      for d in devices if d["ip"] in case_ips] or ["No known device in this case."]
     items.append({"rule": RULE_DEFS["device-risk"], "values": device_values,
                   "sources": _rule_sources(RULE_DEFS["device-risk"])})

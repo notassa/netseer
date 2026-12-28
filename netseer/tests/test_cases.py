@@ -73,6 +73,7 @@ def test_case_detail_and_missing_case(scored):
                  "This flag raises the device's risk. It does not change this case's band."):
         assert text in page.text
     assert '<div class="value">73</div>' in page.text and "73.0" not in page.text
+    assert re.search(r"\d+% \(\w+, [\d,]+ alerts? from \d+ rules?\)", page.text)
     assert client.get("/cases/9999").status_code == 404
 
 
@@ -236,7 +237,7 @@ def test_ensure_acp_rebuilds_old_factor_cases_once(scored, monkeypatch):
     ensure_acp(conn, analysis)
     ensure_acp(conn, analysis)
     assert calls == [1]
-    assert all(json.loads(r["factors_json"])["model_version"] == "A5-2.1"
+    assert all(json.loads(r["factors_json"])["model_version"] == "A5-2.2"
                for r in conn.execute("SELECT factors_json FROM cases WHERE analysis_id = 1"))
 
 

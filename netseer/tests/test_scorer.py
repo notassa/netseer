@@ -44,7 +44,7 @@ def test_device_risk_empty_is_zero():
 
 
 @pytest.mark.parametrize("percent, expected", [
-    (19.99, "Unknown"), (20, "Low"), (40, "Moderate"), (70, "High"), (90, "High"), (90.01, "Critical"),
+    (19.99, "Info"), (20, "Low"), (40, "Medium"), (70, "High"), (90, "High"), (90.01, "Critical"),
 ])
 def test_risk_level_edges(percent, expected):
     assert scorer.risk_level(percent) == expected
@@ -68,7 +68,7 @@ def test_case_band_is_the_highest_severity(conn):  # noqa: F811
     assert inc["band"] == "High" and inc["score"] == 73
     assert inc["likelihood"] is None and inc["impact"] is None
     f = json.loads(inc["factors_json"])
-    assert f["model_version"] == "A5-2.1"
+    assert f["model_version"] == "A5-2.2"
     assert f["severity"] == "High" and f["score"] == 73
     assert f["rules"] == ["pair"]
     assert f["deciding_alert"]["priority"] == 1
@@ -92,6 +92,52 @@ def test_roll_up_thirty_day_lookback_excludes_older_alerts(conn):  # noqa: F811
     run_acp(conn, 1)
     risk = conn.execute("SELECT risk FROM devices WHERE ip = ?", (SERVER,)).fetchone()[0]
     assert risk == pytest.approx(scorer.device_risk([73]) / 100)
+
+
+def _server_risk(conn) -> float:
+    return conn.execute("SELECT risk FROM devices WHERE ip = ?", (SERVER,)).fetchone()[0]
+
+
+def test_repeats_of_one_rule_count_once_but_all_alerts_are_counted(conn):  # noqa: F811
+    conn.execute("INSERT INTO devices(analysis_id, ip, type, criticality, attributed) VALUES (1, ?, 'server', 9, 1)",
+                 (SERVER,))
+    for i in range(50):
+        add_alert(conn, i, "203.0.113.9", SERVER, sid=1, priority=1, classtype="attempted-admin")
+    run_acp(conn, 1)
+    assert _server_risk(conn) == pytest.approx(scorer.device_risk([73]) / 100)
+    assert scorer.device_alert_counts(conn, 1)[SERVER] == (50, 1)
+
+
+def test_same_rule_uses_its_highest_score_once(conn):  # noqa: F811
+    conn.execute("INSERT INTO devices(analysis_id, ip, type, criticality, attributed) VALUES (1, ?, 'server', 9, 1)",
+                 (SERVER,))
+    add_alert(conn, 0, "203.0.113.9", SERVER, sid=1, priority=3, classtype="attempted-admin")
+    add_alert(conn, 1, "203.0.113.9", SERVER, sid=1, priority=1, classtype="attempted-admin")
+    run_acp(conn, 1)
+    assert _server_risk(conn) == pytest.approx(scorer.device_risk([73]) / 100)
+
+
+def test_two_rules_count_as_two(conn):  # noqa: F811
+    conn.execute("INSERT INTO devices(analysis_id, ip, type, criticality, attributed) VALUES (1, ?, 'server', 9, 1)",
+                 (SERVER,))
+    add_alert(conn, 0, "203.0.113.9", SERVER, sid=1, priority=1, classtype="attempted-admin")
+    add_alert(conn, 1, "203.0.113.9", SERVER, sid=2, priority=1, classtype="attempted-admin")
+    run_acp(conn, 1)
+    assert _server_risk(conn) == pytest.approx(scorer.device_risk([73, 73]) / 100)
+    assert scorer.device_alert_counts(conn, 1)[SERVER] == (2, 2)
+
+
+def test_alert_counts_leave_out_alerts_older_than_thirty_days(conn):  # noqa: F811
+    add_alert(conn, 0, "203.0.113.9", SERVER, sid=1, priority=1, classtype="attempted-admin")
+    add_alert(conn, -(31 * 24 * 60), "203.0.113.9", SERVER, sid=2, priority=1, classtype="attempted-admin")
+    run_acp(conn, 1)
+    assert scorer.device_alert_counts(conn, 1)[SERVER] == (1, 1)
+
+
+def test_risk_note_wording():
+    assert scorer.risk_note((5420, 413)) == "5,420 alerts from 413 rules"
+    assert scorer.risk_note((1, 1)) == "1 alert from 1 rule"
+    assert scorer.risk_note((0, 0)) == "" and scorer.risk_note(None) == ""
 
 
 def test_roll_up_flag_adds_one_score_of_73(conn):  # noqa: F811

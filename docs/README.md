@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-28)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 644 passed (2026-12-28, `docs/history/build-record.md`).
+- **Last recorded full test run:** 649 passed (2026-12-28, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -26,6 +26,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 **Dataset:** `RUSSEL merged` (analysis 18, full capture) is the B0 baseline since 2026-12-25. K1, G1, the E1 pilot and A2 were repeated on it 2026-12-26.
 **Findings layer (L1):** engine, the Findings table on the Cases page and the tactic progression on flagged cases built 2026-12-27 (model A5-2.1). All three tickets are done.
+**Device risk (A5-2.2, 2026-12-28):** each Suricata rule counts once per device; OCSF level names; alert and rule counts beside the score. Weakness: heavy activity from few rules scores low (CTU 22 Feb, `192.168.1.105`).
 **Known weakness:** 2 of 8 repeated local model replies hit the 900-token limit and cited evidence that does not exist. The verifier flagged both.
 
 ## Up next
@@ -41,7 +42,7 @@ Scrapped by the owner 2026-12-27, don't build: analyse only on click, a 100 GB c
 Earlier items 1–10 were finished 2026-12-26 and cleared 2026-12-27; results are in `report/REVISION-NOTES.md`, evidence paths in `docs/history/build-record.md`.
 
 **Still open from the finished items** (not queued):
-- The report text still describes the old ACP model (A5-1.2), not A5-2.0.
+- The report text still describes the old ACP model (A5-1.2), not A5-2.2.
 - The lecturer has to fill in `forme/Answer sheet.md` before reading `forme/Rating form.md`.
 - NetSeer's own port scan alert has no Suricata record, so it gets no related records (K1).
 - The local model's advice quality is still weak.

@@ -15,7 +15,7 @@
 {% else %}
 {% if pending %}
 <div class="flash info">
-  {{ pending | length }} device{{ 's' if pending | length != 1 }} not attributed yet. Telling NetSeer what each device is makes the risk scores fit your network.
+  {{ pending | length }} device{{ 's' if pending | length != 1 }} not attributed yet. Telling NetSeer what each device is adds context to its cases; risk scores do not change.
   {% if user.role == "admin" %}<button class="btn small primary" type="button" id="open-attribution">Attribute devices</button>
   {% else %}The administrator can set device types.{% endif %}
 </div>
@@ -69,7 +69,7 @@
       {% if d.randomised %}<br><span class="muted">Randomized MAC</span>{% endif %}
       {% if not d.attributed %}<span class="badge warn">not attributed</span>{% endif %}
     </td>
-    <td data-sort="{{ '%.4f' | format(d.risk) }}"><span class="band {{ d.risk_label | lower }}" title="{{ d.risk_label }} device risk. Worst case: {{ d.worst_band or 'none' }}">{{ '%.0f' | format(100 * d.risk) }}%</span></td>
+    <td data-sort="{{ '%.4f' | format(d.risk) }}"><span class="band {{ d.risk_label | lower }}" title="{{ d.risk_label }} device risk. Worst case: {{ d.worst_band or 'none' }}">{{ '%.0f' | format(100 * d.risk) }}%</span>{% if d.risk_note %}<br><span class="muted" style="white-space:nowrap">{{ d.risk_note | replace(" from", "<br>from" | safe) }}</span>{% endif %}</td>
     <td data-sort="{{ d.first_seen or '' }}" style="white-space:nowrap">{{ (d.first_seen or '')[:19] | replace('T', ' ') }}<br><span class="muted">to {{ (d.last_seen or '')[:19] | replace('T', ' ') }}</span></td>
   </tr>
   {% else %}
@@ -175,7 +175,7 @@
 <div class="modal-backdrop {{ 'open' if show_modal }}" id="attribution-modal" role="dialog" aria-modal="true" aria-labelledby="attr-title">
   <div class="modal">
     <h1 id="attr-title">Device attribution</h1>
-    <p>NetSeer found these devices in <strong>{{ selected.name }}</strong>. Choose what each one is. Servers and network devices count more in the risk score than phones or guest devices. If you are not sure, leave it as Unknown.</p>
+    <p>NetSeer found these devices in <strong>{{ selected.name }}</strong>. Choose what each one is. The type is shown as evidence with each case; it does not change the risk score. If you are not sure, leave it as Unknown.</p>
     <form method="post" action="/devices/attribute">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="analysis_id" value="{{ selected.id }}">
@@ -245,7 +245,7 @@
         {% if d.randomised %}<br><span class="muted">Randomized MAC</span>{% endif %}
         {% if not d.attributed %}<span class="badge warn">not attributed</span>{% endif %}
       </td></tr>
-      <tr><th>Risk</th><td><span class="band {{ d.risk_label | lower }}">{{ '%.0f' | format(100 * d.risk) }}%</span>{% if d.worst_band %} <span class="muted">Worst case: {{ d.worst_band }}</span>{% endif %}</td></tr>
+      <tr><th>Risk</th><td><span class="band {{ d.risk_label | lower }}">{{ '%.0f' | format(100 * d.risk) }}%</span>{% if d.risk_note %} <span class="muted">{{ d.risk_note }}</span>{% endif %}{% if d.worst_band %} <span class="muted">Worst case: {{ d.worst_band }}</span>{% endif %}</td></tr>
       <tr><th>First seen</th><td>{{ (d.first_seen or '')[:19] | replace('T', ' ') }}</td></tr>
       <tr><th>Last seen</th><td>{{ (d.last_seen or '')[:19] | replace('T', ' ') }}</td></tr>
     </tbody>
@@ -337,7 +337,7 @@
         "text-valign": "center", "text-margin-y": 0 } },
     { selector: "node[kind = 'network'][!in_lan]", style: { "border-color": v("--warn") } },
     { selector: "node[kind = 'device']", style: { "width": 22, "height": 22, "background-color": v("--band-note") } },
-    { selector: "node[band = 'moderate']", style: { "background-color": v("--band-medium") } },
+    { selector: "node[band = 'medium']", style: { "background-color": v("--band-medium") } },
     { selector: "node[band = 'low']", style: { "background-color": v("--band-low") } },
     { selector: "node[band = 'high']", style: { "background-color": v("--band-high") } },
     { selector: "node[band = 'critical']", style: { "background-color": v("--band-critical") } },
@@ -474,7 +474,7 @@
     if (d.kind === "internet") { panel.innerHTML = `<h3>Internet</h3><p>${outsideCount} outside sources (${extShown ? "shown" : "hidden"}). Click this node to ${extShown ? "hide" : "show"} them.</p>`; return; }
     const role = d.sent && d.received ? "sent and received" : d.sent ? "sent" : d.received ? "received" : null;
     const rows = [["Type", d.type ? types[d.type] : (d.kind === "external" ? "outside source" : "host (not a device)")],
-                  ["Risk", d.risk != null ? `${d.risk}%` : null], ["Hostname", d.hostname], ["MAC", d.mac], ["Vendor", d.vendor],
+                  ["Risk", d.risk != null ? `${d.risk}%${d.risk_note ? ` (${esc(d.risk_note)})` : ""}` : null], ["Hostname", d.hostname], ["MAC", d.mac], ["Vendor", d.vendor],
                   ["Network", d.network], ["Traffic", mb(d.bytes || 0)], ["Alerts", d.alerts], ["Alert role", role]];
     const ip = d.id === "other-external" ? null : d.id;
     panel.innerHTML = `<h3>${esc(d.label).replace("\n", "<br>")}</h3><table class="kv">${rows.filter(r => r[1] != null && r[1] !== "")

@@ -50,6 +50,7 @@ def test_modal_lists_internal_hosts_after_upload(analysed):
     assert "203.0.113.10" not in internal and "192.168.100.255" not in page
     assert "203.0.113.10" not in modal
     assert "alice-laptop" in modal and "Apple, Inc." in modal
+    assert len(re.findall(r"[\d,]+ alerts? from \d+ rules?</span>", page)) >= 2     # table and modal
 
 
 def test_device_row_opens_popup_data(analysed):

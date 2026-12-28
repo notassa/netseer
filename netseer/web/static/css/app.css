@@ -288,9 +288,9 @@ th.sort-head[data-dir="desc"]::after { content: " ▼"; }
         color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); white-space: nowrap; }
 .band.critical { background: var(--band-critical); border-color: var(--band-critical); color: #fff; }
 .band.high { background: var(--band-high); border-color: var(--band-high); color: #fff; }
-.band.medium, .band.moderate { background: var(--chip-medium-bg); border-color: var(--chip-medium-border); color: var(--chip-medium-text); }
+.band.medium { background: var(--chip-medium-bg); border-color: var(--chip-medium-border); color: var(--chip-medium-text); }
 .band.low { background: var(--surface); border-color: var(--border-strong); color: var(--muted); }
-.band.unknown { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
+.band.info, .band.unknown { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
 .stats { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 .stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stat { background: var(--surface-2); border-radius: 6px; padding: .6rem .8rem; }

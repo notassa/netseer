@@ -286,9 +286,9 @@ def render_report(
 
     # Top 5 devices.
     ops.append(_text(34, 464, "Top 5 Devices at Risk", 11, True, NAVY))
-    dev_cols = [(34, 115, "DEVICE", "left"), (154, 142, "IP ADDRESS", "left"),
-                (302, 68, "TYPE", "left"), (378, 84, "BAND", "left"),
-                (474, 87, "RISK", "right")]
+    dev_cols = [(34, 115, "DEVICE", "left"), (154, 118, "IP ADDRESS", "left"),
+                (278, 80, "TYPE", "left"), (364, 42, "LEVEL", "left"),
+                (412, 149, "RISK", "right")]
     for x, width, label, align in dev_cols:
         anchor = x + width if align == "right" else x
         ops.append(_text(anchor, 449, label, 6.5, True, MUTED,

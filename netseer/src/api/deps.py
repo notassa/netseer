@@ -99,7 +99,7 @@ COLUMN_HELP = {
     "Proto": "Transport protocol / application protocol",
     "Question": "Prompt Maker button used",
     "Received": "Alerts where this device was the destination",
-    "Risk": "Device risk 0–100 from its scored alerts; colour = its device level",
+    "Risk": "Device risk score 0–100: each Suricata rule counts once; colour = its risk level",
     "Role": "Administrator (manage) or User (view only)",
     "Rule": "Correlation rule that linked the case: pair (same source and destination) or multi-tactic host",
     "Score": "0–100; the highest alert severity's score; sorts cases inside a band",

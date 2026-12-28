@@ -121,7 +121,7 @@
       <h2>Top 10 Devices at Risk</h2>
       <ul class="list-plain">
       {% for d in overall.devices %}
-        <li><div><span class="band {{ d.label | lower }}" title="Worst case: {{ d.band }}">Device risk: {{ d.label }}</span> {{ d.ip }}
+        <li><div><span class="band {{ d.label | lower }}" title="Worst case: {{ d.band }}">Device risk: {{ d.label }}</span>{% if d.risk_note %} <span class="muted">{{ d.risk_note }}</span>{% endif %} {{ d.ip }}
             {% if d.hostname %}<span class="muted">{{ d.hostname }}</span>{% endif %} · {{ types[d.type] }}</div>
             {% if d.top_case %}<div class="one-line">Main case: <a href="/cases/{{ d.top_case.id }}" title="{{ d.top_case.title }}">{{ d.top_case.title }}</a></div>{% endif %}</li>
       {% else %}

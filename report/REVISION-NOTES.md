@@ -76,6 +76,20 @@ The replay does not reproduce the stored alerts exactly: 826 stored alerts are m
 
 **State in the report:** Elastic's example scores give 36.44 with the 10,000-term divisor NetSeer uses, not the 36.16 Elastic prints (CONCEPTS A5.6). **Still to rewrite for the new model:** `WRITEUP.md` §3–§4, `report/src/` chapters 2–5, and the figures and tables made by `report/tools/`. They describe A5-1.2.
 
+### Device risk by rule, against ground truth (2026-12-28)
+
+Model A5-2.2 counts each Suricata rule once per device; A5-2.1 counted every alert. Read-only comparison on stored alerts, both scores including the multi-tactic flag. Files: `~/netseer-data/evidence/device-risk-rules-2026-12-28/`. AUROC is the chance that a malicious device ranks above another device (0.5 = chance).
+
+| Capture | Malicious / all devices | AUROC before | AUROC after | Malicious at Medium or higher, before → after | False alarms, before → after |
+|---|---:|---:|---:|---:|---:|
+| UNSW-NB15 (analysis 23) | 14 / 36 | 0.09 | 1.00 | 14 → 14 | 20 → 20 |
+| CTU-SME-11, 20 Feb 2023 | 3 / 16 | 0.72 | 0.74 | 2 → 2 | 2 → 0 |
+| CTU-SME-11, 22 Feb 2023 | 5 / 24 | 0.96 | 0.95 | 4 → 3 | 0 → 0 |
+
+**State in the report:** ranking improved on two of three labelled captures; do not give one accuracy figure. The rule misses `192.168.1.105` on 22 Feb: 42,397 malicious flows, 42,707 alerts from 7 rules, 47.0 → 25.3 (Low).
+
+**Limits:** few devices, and some appear on both CTU days. For CTU, "malicious" means at least 100 flows labelled Malicious, as source or destination; this was chosen after seeing the data. The 20 Feb day was held out for the rules and has now been used for this comparison. UNSW roles (attackers 175.45.176.0/24, victims 149.171.126.10 and above) come from general knowledge of the dataset, not a label file: **confirm them before citing**. AIT was left out for lack of device labels. Rule counting is NetSeer's adaptation of Elastic's method; Uetz et al. (2026, arXiv:2609.02465, preprint) support rule variety for ranking alerts, not devices.
+
 ### ACP scan case study and checksum noise (2026-12-25)
 
 Case study on one labelled attack step, the service scan of 2022-01-24. It is not an accuracy figure. Files: `~/netseer-data/evidence/acp-scan-case/` (`scan-alerts.csv`, `compare.py`, `result-all.json`, `result-nochecksum.json`). `compare.py` reruns ACP on a copy of analysis 18. With all alerts it reproduced every stored case title, rule, count, band and score.
