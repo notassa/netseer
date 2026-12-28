@@ -4,6 +4,7 @@ Last updated: 2026-12-28
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-28] Black theme recoloured to "dark dim" (lighter blue-grey surfaces, softer text); traffic lines and device pies now use the theme's chart colours; 622 tests
 - [2026-12-28] Settings: pop-up when leaving with unsaved changes; the cloud model list loads again (broken by the tabs change, af29392); 622 tests
 - [2026-12-28] Settings: four tabs (General, Accounts, AI & keys, Maintenance); choosing the cloud LLM without a model or key now says the local LLM stays; 621 tests
 - [2026-12-28] Network: Offline / Live tabs, Mirror port / LAN port with a wrong-choice pop-up (LAN port without an IPv4 address also refused by the server), "Other (N ports)"; hidden buttons now really hide; 620 tests

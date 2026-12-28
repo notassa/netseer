@@ -223,7 +223,7 @@ Index every `analysis_id` column. All pages read through `analysis_id`. Interpre
 - **Lockout:** 5 failures within 15 min → locked for 5 min; generic error; every attempt logged.
 - **Sessions:** 32-byte random token cookie (HttpOnly, SameSite=Lax, Secure when behind TLS), server-side row, 10-minute session (`expires_at`) with a top-bar countdown and `POST /api/session/extend` (+10 min, cap 60 min); requests do not extend it. **Logout** deletes the row and redirects to `/login`.
 - **CSRF** token on every POST form. **RBAC** dependency `require_role("admin")`.
-- Theme stored in `users.theme` (`white` default, `black`). CSS variables switch it.
+- Theme stored in `users.theme` (`white` default, `black`, a "dark dim" blue-grey palette). CSS variables switch it, chart colours included.
 
 ## 9. Pages (Jinja2, left sidebar, analysis selector and Log out in the header)
 | Page | Must show | Cycle |

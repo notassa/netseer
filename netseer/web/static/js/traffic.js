@@ -30,7 +30,8 @@ window.trafficChart = function (traffic, dataUnit, analysisId) {
 
   const binLabel = s => s < 60 ? s + " s" : (Math.round(s / 60 * 100) / 100) + " min";
 
-  const INGRESS = "#f97316", EGRESS = "#2563eb", INTERNAL = "#7c3aed";
+  const css = getComputedStyle(document.documentElement);
+  const [INGRESS, EGRESS, INTERNAL] = [7, 1, 4].map(n => css.getPropertyValue("--chart-" + n).trim());
   const datasets = () => [
     { label: "INT>INT", data: traffic.points.map(p => value(p).ii), borderColor: INTERNAL,
       backgroundColor: INTERNAL, fill: false, tension: 0.2, pointRadius: traffic.points.length <= 60 ? 3 : 0 },

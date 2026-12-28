@@ -9,7 +9,8 @@
  * Returns { destroy() } to tear the charts down.
  */
 window.protoPies = function (container, analysisId, ip, dataUnit) {
-  const COLOURS = ["#2563eb", "#f97316", "#7c3aed", "#16a34a", "#dc2626", "#0891b2", "#ca8a04", "#64748b"];
+  const css = getComputedStyle(document.documentElement);
+  const COLOURS = [1, 7, 4, 6, 5, 2, 3, 8].map(n => css.getPropertyValue("--chart-" + n).trim());
   const charts = [];
   let destroyed = false;
 
