@@ -277,7 +277,7 @@ Stored in the `settings` table, with defaults from `config/netseer.toml`:
 | Detect attacks from inside the LAN | on (EXTERNAL_NET = any, A3); applies to the next analysis or Re-analyse |
 | Scan the LAN when a live session starts | on (`live_discovery_scan`, A13: one arp-scan + nmap top 100 TCP ports from the LAN NIC) |
 | Ignore NetSeer and Tailscale alerts | off; development only, live sessions (A3); applies to new live events or Reprocess, and shows a "Dev filter on" badge |
-| Max pcap upload size | 2048 MB **per file** (any number of files; at most 52 GB per session, fixed in `netseer.toml`; an upload is refused if free disk < 2.5 × its size, or < the new file plus the merged copy of all the session's files) |
+| Max pcap upload size | 2048 MB **per file** (any number of files; at most 52 GB per session, fixed in `netseer.toml`; an upload is refused if free disk < 2.5 × its size, or < the new file plus the merged copy of all the session's files; an analysis or re-analysis is refused, with the old results kept, if free disk < the merged copy (sessions of two or more files) plus 10% of the session's files) |
 | LLM backend and model | local `llama3.2:3b` / cloud: **LLM provider** OpenAI, Claude or DeepSeek (OpenAI-compatible `/chat/completions`), model picked from the provider's list (live `/models` with its key, else built-in: Claude `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`; DeepSeek `deepseek-flash`, `deepseek-v4-pro`); each provider has its own encrypted, write-only key |
 | Rules update | "Update Suricata rules" button (`sudo suricata-update`, no arguments allowed by sudoers), then the KB is rebuilt |
 | KB rebuild | button |

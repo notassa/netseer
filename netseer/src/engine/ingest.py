@@ -128,6 +128,14 @@ def get_progress(analysis_id: int) -> dict | None:
         return PROGRESS.get(analysis_id)
 
 
+def _require_free(data_dir: Path, needed: float) -> None:
+    """Raise IngestError unless `needed` bytes are free on the data disk."""
+    free = shutil.disk_usage(data_dir).free
+    if free < needed:
+        raise IngestError(f"Not enough free disk space: {free / (1 << 30):.1f} GB free, about "
+                          f"{needed / (1 << 30):.1f} GB needed. Delete old analyses first.")
+
+
 def begin_upload(conn: sqlite3.Connection, data_dir: Path, name: str, size: int, max_file_bytes: int,
                  analysis_id: int | None = None, session_name: str | None = None) -> int:
     """Open a one-file upload into a new session or an existing offline session; return the analysis id.
@@ -146,10 +154,7 @@ def begin_upload(conn: sqlite3.Connection, data_dir: Path, name: str, size: int,
     # The new file plus the merged copy of all the session's files must fit.
     needed = max(size * float(app_config("min_free_disk_factor")), size + used + size)
     Path(data_dir).mkdir(parents=True, exist_ok=True)
-    free = shutil.disk_usage(data_dir).free
-    if free < needed:
-        raise IngestError(f"Not enough free disk space: {free / (1 << 30):.1f} GB free, about "
-                          f"{needed / (1 << 30):.1f} GB needed. Delete old analyses first.")
+    _require_free(data_dir, needed)
     stored = safe_filename(name)
     if analysis_id is None:
         new_name = " ".join((session_name or "").split()) or auto_name([stored], datetime.now())
@@ -585,7 +590,10 @@ def _clear_results(conn: sqlite3.Connection, analysis_id: int, commit: bool = Tr
 
 
 def reset_analysis(conn: sqlite3.Connection, data_dir: Path, analysis_id: int) -> None:
-    """Clear an analysis's results so its stored captures can be analysed again; leaves it queued."""
+    """Clear an analysis's results so its stored captures can be analysed again; leaves it queued.
+
+    Refuses, with the results kept, when the disk cannot hold the new run.
+    """
     row = conn.execute("SELECT status FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
     if row is None:
         raise IngestError("No such analysis.")
@@ -594,6 +602,10 @@ def reset_analysis(conn: sqlite3.Connection, data_dir: Path, analysis_id: int) -
     files = [r[0] for r in conn.execute("SELECT filename FROM analysis_files WHERE analysis_id = ?", (analysis_id,))]
     if not files or not all((pcap_dir(data_dir, analysis_id) / f).exists() for f in files):
         raise IngestError("The stored capture files are missing; upload them again.")
+    # Before anything is cleared: room for the merged copy, plus 10% for eve.json and the database.
+    # shortcut: ignores space a run already in progress will still use; reserve it if runs are often queued.
+    total = sum((pcap_dir(data_dir, analysis_id) / f).stat().st_size for f in files)
+    _require_free(data_dir, total * (1.1 if len(files) > 1 else 0.1))
     conn.execute("BEGIN")
     _clear_results(conn, analysis_id, commit=False)
     conn.execute("UPDATE analyses SET status = 'queued', error = NULL, "

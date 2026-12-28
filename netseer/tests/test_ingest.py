@@ -323,6 +323,31 @@ def test_low_disk_counts_the_merged_copy(conn, tmp_path, monkeypatch):
     assert ingest.begin_upload(conn, tmp_path / "data", "b.pcap", 1 << 30, 2 << 30, aid) == aid
 
 
+def test_low_disk_refuses_rerun_and_keeps_the_results(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(ingest, "run_offline", lambda *a: None)
+    admin(client)
+    conn, data_dir = db.connect(client.app.state.db_path), client.app.state.data_dir
+    aid = _session_with(conn, 1000)
+    conn.execute("INSERT INTO analysis_files(analysis_id, filename, sha256, size) VALUES (?, 'b.pcap', 'y', 1000)", (aid,))
+    conn.execute("UPDATE analyses SET status = 'done', n_alerts = 7 WHERE id = ?", (aid,))
+    conn.execute("INSERT INTO devices(analysis_id, ip) VALUES (?, '192.168.1.5')", (aid,))
+    ingest.pcap_dir(data_dir, aid).mkdir(parents=True)
+    for name in ("a.pcap", "b.pcap"):
+        (ingest.pcap_dir(data_dir, aid) / name).write_bytes(bytes(1000))
+    eve = ingest.eve_dir(data_dir, aid) / "eve.json"
+    eve.parent.mkdir(parents=True)
+    eve.write_text("{}")
+
+    def rerun(free):
+        monkeypatch.setattr(ingest.shutil, "disk_usage", lambda p: shutil._ntuple_diskusage(1 << 40, 0, free))
+        r = client.post(f"/network/analyses/{aid}/rerun", data={"csrf_token": csrf(client, "/network")})
+        assert r.status_code == 303
+        return (*conn.execute("SELECT status, n_alerts FROM analyses WHERE id = ?", (aid,)).fetchone(),
+                conn.execute("SELECT COUNT(*) FROM devices WHERE analysis_id = ?", (aid,)).fetchone()[0], eve.exists())
+    assert rerun(2100) == ("done", 7, 1, True)      # the merged copy (2000) fits, the log and database do not
+    assert rerun(2300) == ("queued", 0, 0, False)
+
+
 def test_start_refuses_before_the_file_arrives(client, tmp_path):
     headers = admin(client)
     data = pcapgen.demo_part_a(tmp_path / "a.pcap").read_bytes()
