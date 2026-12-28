@@ -14,7 +14,7 @@ from netseer.ai.summary import analysis_summary
 from netseer.src.config import set_setting
 from netseer.src.database import db
 from netseer.src.engine.acp import run_acp
-from netseer.tests.test_auth import admin_client, csrf  # noqa: F401 - fixture
+from netseer.tests.test_auth import USER_PW, admin_client, csrf, login  # noqa: F401 - fixture
 from netseer.tests.test_cases import scored  # noqa: F401 - fixture
 from netseer.tests.test_scorer import WORKSTATION
 
@@ -535,3 +535,105 @@ def test_stored_summary_row_is_not_listed_and_kept(case):
     page = client.get("/ai").text
     assert f'href="/ai?interpretation={sid}"' not in page
     assert conn.execute("SELECT COUNT(*) FROM interpretations WHERE id = ?", (sid,)).fetchone()[0] == 1
+
+
+def _two_rows(conn, inc, monkeypatch):
+    """Save one explanation, then a forced second one; returns (first id, second id)."""
+    ev = explain.evidence_for(conn, inc["id"], "explain_simple")
+    stub = StubBackend([json.dumps(clean_output(ev))] * 2)
+    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
+    first = explain.generate(conn, inc["id"], "explain_simple", stub)
+    assert explain.generate(conn, inc["id"], "explain_simple", stub) == first      # cached
+    return first, explain.generate(conn, inc["id"], "explain_simple", stub, force=True)
+
+
+def test_forced_generate_keeps_the_old_row_and_regenerate_is_shown_unless_outdated(case, monkeypatch):
+    client, conn, inc = case
+    first, second = _two_rows(conn, inc, monkeypatch)
+    assert second != first and conn.execute("SELECT COUNT(*) FROM interpretations").fetchone()[0] == 2
+    note = lambda p: re.search(r'<div id="ai-outdated"[^>]*>', p).group(0)
+    button = lambda p: re.search(r'<button[^>]*id="ai-regenerate"[^>]*>', p).group(0)
+    page = client.get(f"/ai?interpretation={first}").text
+    assert "hidden" in note(page) and "hidden" not in button(page)
+    conn.execute("UPDATE devices SET type = 'guest' WHERE ip = ?", (WORKSTATION,))
+    page = client.get(f"/ai?interpretation={first}").text
+    assert "hidden" not in note(page) and "hidden" in button(page)
+
+
+def test_status_while_running_or_failed_with_a_saved_answer(case, monkeypatch):
+    client, conn, inc = case
+    saved = _generate(conn, inc, "explain_simple", monkeypatch)
+    key = (inc["id"], "explain_simple")
+    monkeypatch.setitem(explain.JOBS, key, {"state": "running", "started": explain.time.monotonic()})
+    s = explain.status(conn, inc["id"], "explain_simple")
+    assert s["state"] == "running" and s["interpretation"] == saved and "started" not in s
+    monkeypatch.setitem(explain.JOBS, key, {"state": "failed", "error": "boom"})
+    assert explain.status(conn, inc["id"], "explain_simple") == {"state": "done", "interpretation": saved, "error": "boom"}
+    page = client.get(f"/ai?case={inc['id']}&intent=explain_simple").text
+    assert "The last run failed: boom" in page and "Verified" in page
+
+
+def test_explain_post_only_forces_with_again(case, monkeypatch):
+    client, conn, inc = case
+    _generate(conn, inc, "explain_simple", monkeypatch)
+    calls = []
+    monkeypatch.setattr(explain, "start", lambda *a, **kw: calls.append(kw))
+    url = f"/api/cases/{inc['id']}/explain"
+    token = csrf(client, "/ai")
+    client.post(url, data={"intent": "explain_simple", "csrf_token": token})
+    assert calls == []
+    client.post(url, data={"intent": "explain_simple", "again": "1", "csrf_token": token})
+    assert len(calls) == 1 and calls[0]["force"] is True
+
+
+def test_stopping_a_forced_run_leaves_the_old_row(case, monkeypatch):
+    import threading
+    client, conn, inc = case
+    saved = _generate(conn, inc, "explain_simple", monkeypatch)
+    entered = threading.Event()
+
+    class SlowBackend:
+        model = "stub"                          # same model, so the saved row still matches
+
+        def chat(self, system, user, schema, stop=None):
+            entered.set()
+            stop.wait(10)
+            raise explain.Stopped("Stopped.")
+    monkeypatch.setattr(explain, "backend_for", lambda conn: SlowBackend())
+    explain.start(client.app.state.db_path, inc["id"], "explain_simple", force=True)
+    assert entered.wait(5)
+    client.post(f"/api/cases/{inc['id']}/explain/stop",
+                data={"intent": "explain_simple", "csrf_token": csrf(client, "/ai")})
+    for _ in range(100):
+        if (inc["id"], "explain_simple") not in explain.JOBS:
+            break
+        explain.time.sleep(0.05)
+    assert explain.status(conn, inc["id"], "explain_simple") == {"state": "done", "interpretation": saved}
+    assert conn.execute("SELECT COUNT(*) FROM interpretations").fetchone()[0] == 1
+
+
+def test_completeness_is_admin_only_and_never_breaks_the_page(case, monkeypatch):
+    client, conn, inc = case
+    _generate(conn, inc, "explain_simple", monkeypatch)
+    url = f"/ai?case={inc['id']}&intent=explain_simple"
+    page = client.get(url).text
+    assert "Completeness" in page and "target 0.80" in page and ("Missing:" in page or "nothing missing" in page)
+    with monkeypatch.context() as m:
+        m.setattr("netseer.eval.ai_eval.score_saved", lambda data: (_ for _ in ()).throw(ValueError("bad")))
+        page = client.get(url)
+        assert page.status_code == 200 and "Not scored" in page.text
+    token = csrf(client, "/settings")
+    client.post("/settings/users", data={"csrf_token": token, "username": "viewer", "password": USER_PW, "confirm": USER_PW})
+    client.post("/logout", data={"csrf_token": token})
+    login(client, "viewer", USER_PW)
+    page = client.get(url)
+    assert page.status_code == 200 and "Completeness" not in page.text and "Regenerate" in page.text
+
+
+def test_unusable_reply_shows_unusable_completeness(case, monkeypatch):
+    client, conn, inc = case
+    stub = StubBackend(["not json"] * 2)
+    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
+    explain.generate(conn, inc["id"], "explain_simple", stub)
+    page = client.get(f"/ai?case={inc['id']}&intent=explain_simple")
+    assert page.status_code == 200 and "Unusable reply" in page.text

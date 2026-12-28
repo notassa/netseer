@@ -87,14 +87,15 @@ def cached(conn: sqlite3.Connection, evidence: dict, intent: str, model: str) ->
 
 def generate(conn: sqlite3.Connection, subject_id: int, intent: str, backend: LLMBackend | None = None,
              stop: threading.Event | None = None, data_dir: Path | None = None,
-             evidence: dict | None = None) -> int:
-    """Explain, verify and store (or reuse) one interpretation; returns its id. Raises LLMError when the model fails
+             evidence: dict | None = None, force: bool = False) -> int:
+    """Explain, verify and store (or reuse) one interpretation; returns its id. `force` skips the cache lookup and
+    stores a new row (the old one stays). Raises LLMError when the model fails
     and Stopped once `stop` is set (also while waiting for the model). Pass `evidence` to use a pre-built package
     instead of building one with evidence_for()."""
     if evidence is None:
         evidence = evidence_for(conn, subject_id, intent, data_dir=data_dir, read=True)
     backend = backend or backend_for(conn)
-    hit = cached(conn, evidence, intent, backend.model)
+    hit = None if force else cached(conn, evidence, intent, backend.model)
     if hit is not None:
         return hit["id"]
     system, user = prompt_maker.messages(evidence, intent)
@@ -144,8 +145,9 @@ def stop_job(subject_id: int, intent: str) -> bool:
     return True
 
 
-def start(db_path: Path, subject_id: int, intent: str, data_dir: Path | None = None) -> None:
-    """Generate in a background thread unless the same job is already running."""
+def start(db_path: Path, subject_id: int, intent: str, data_dir: Path | None = None, force: bool = False) -> None:
+    """Generate in a background thread unless the same job is already running. `force` regenerates even when a
+    saved answer matches."""
     key = (subject_id, intent)
     with _jobs_lock:
         if JOBS.get(key, {}).get("state") == "running":
@@ -155,7 +157,7 @@ def start(db_path: Path, subject_id: int, intent: str, data_dir: Path | None = N
     def job() -> None:
         conn = db.connect(db_path)
         try:
-            generate(conn, subject_id, intent, stop=job_state["stop"], data_dir=data_dir)
+            generate(conn, subject_id, intent, stop=job_state["stop"], data_dir=data_dir, force=force)
             with _jobs_lock:
                 JOBS.pop(key, None)
         except Stopped:
@@ -174,21 +176,25 @@ def start(db_path: Path, subject_id: int, intent: str, data_dir: Path | None = N
 
 
 def status(conn: sqlite3.Connection, subject_id: int, intent: str, data_dir: Path | None = None) -> dict:
-    """{"state": "done", "interpretation": id} | {"state": "running", "percent"} | {"state": "failed", "error"} |
-    {"state": "none"}. A running job's percent is an estimate from the last 10 timed runs, held at 95 until done."""
+    """{"state": "done", "interpretation": id[, "error"]} | {"state": "running", "percent"[, "interpretation"]} |
+    {"state": "failed", "error"} | {"state": "none"}. "interpretation" is the saved answer matching the current
+    evidence; a running job wins over it, and "error" reports a failed run beside it. A running job's percent is an
+    estimate from the last 10 timed runs, held at 95 until done."""
+    with _jobs_lock:                         # copied before the lookup: a job finishing in between is not missed
+        job = dict(JOBS.get((subject_id, intent), {"state": "none"}))
+    started = job.pop("started", None)
+    job.pop("stop", None)
     try:
         model = backend_for(conn).model
     except LLMError:                         # cloud selected without a key: nothing can match, show the job state
         model = None
     hit = cached(conn, evidence_for(conn, subject_id, intent, data_dir=data_dir), intent, model) if model else None
+    if job["state"] == "running":
+        if started is not None:
+            expected = conn.execute("SELECT AVG(latency_s) FROM (SELECT latency_s FROM interpretations WHERE latency_s "
+                                    "IS NOT NULL ORDER BY id DESC LIMIT 10)").fetchone()[0] or EXPECTED_S
+            job["percent"] = round(min(95.0, 100 * (time.monotonic() - started) / expected))
+        return job | ({"interpretation": hit["id"]} if hit is not None else {})
     if hit is not None:
-        return {"state": "done", "interpretation": hit["id"]}
-    with _jobs_lock:
-        job = dict(JOBS.get((subject_id, intent), {"state": "none"}))
-    started = job.pop("started", None)
-    job.pop("stop", None)
-    if job["state"] == "running" and started is not None:
-        expected = conn.execute("SELECT AVG(latency_s) FROM (SELECT latency_s FROM interpretations WHERE latency_s "
-                                "IS NOT NULL ORDER BY id DESC LIMIT 10)").fetchone()[0] or EXPECTED_S
-        job["percent"] = round(min(95.0, 100 * (time.monotonic() - started) / expected))
+        return {"state": "done", "interpretation": hit["id"]} | ({"error": job["error"]} if job["state"] == "failed" else {})
     return job

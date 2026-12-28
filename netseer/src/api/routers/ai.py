@@ -12,6 +12,8 @@ from netseer.ai import explain, guidance, prompt_maker
 from netseer.ai.prompt_maker import INTENTS
 from netseer.ai.schemas import ExplainOutput
 from netseer.ai.verifier import SENTENCE, verify
+from netseer.eval import ai_eval
+from netseer.eval.scoring_cases import TARGET
 from netseer.src.api.client import who
 from netseer.src.api.deps import get_db, layout_context, redirect, render, require_admin, require_user, verify_csrf
 from netseer.src.database.db import audit
@@ -67,7 +69,7 @@ def recheck_ssdp(stored: dict, verification: dict) -> None:
 
 
 @router.get("/ai")
-def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
+def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db), user=Depends(require_user)):
     """Explanation of one case, for one Prompt Maker intent."""
     conn.execute("BEGIN")        # one snapshot for the page's reads during a live rebuild
     ctx = layout_context(request, conn, "ai")
@@ -99,14 +101,17 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
                            "LIMIT ?", (analysis_id if analysis_id is not None else -1, CASE_CHOICES)).fetchall()
 
     result = None
+    completeness = None
+    evidence_key = ""
     state = {"state": "none"}
     prompt_text = ""
     subject_id = inc["id"] if inc is not None else None
     if subject_id is not None:
         state = explain.status(conn, subject_id, intent, data_dir=request.app.state.data_dir)
-        system, user = prompt_maker.messages(
-            explain.evidence_for(conn, subject_id, intent, data_dir=request.app.state.data_dir), intent)
-        prompt_text = f"SYSTEM:\n{system}\n\nUSER:\n{user}"
+        evidence = explain.evidence_for(conn, subject_id, intent, data_dir=request.app.state.data_dir)
+        evidence_key = prompt_maker.cache_key(evidence, intent, "")
+        system_prompt, user_prompt = prompt_maker.messages(evidence, intent)
+        prompt_text = f"SYSTEM:\n{system_prompt}\n\nUSER:\n{user_prompt}"
         row = saved or (conn.execute("SELECT * FROM interpretations WHERE id = ?", (state["interpretation"],)).fetchone()
                         if state["state"] == "done" else None)
         if row is not None:
@@ -118,7 +123,13 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
             facts |= {k["id"]: f"{k['title']}: {k['text']}" for k in stored["evidence"]["knowledge"]}
             result = {"row": row, "out": stored["output"], "evidence": stored["evidence"], "facts": facts,
                       "verification": verification, "flags": verification["flags"],
-                      "outdated": state.get("interpretation") != row["id"]}
+                      "outdated": row["evidence_hash"] != prompt_maker.cache_key(evidence, intent, row["model"])}
+            if user["role"] == "admin":
+                completeness = {"score": None, "missing": [], "usable": False, "target": TARGET}
+                try:
+                    completeness["score"], completeness["missing"], completeness["usable"] = ai_eval.score_saved(stored)
+                except (ValueError, TypeError, KeyError, AttributeError):
+                    pass
 
     all_analyses = analysis_id is None
     if all_analyses:
@@ -149,7 +160,7 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     return render(request, "ai.html", {
         **ctx, "inc": inc, "intent": intent, "intents": INTENTS, "choices": choices, "state": state,
         "result": result, "history": history, "sections": SECTIONS, "marked": marked, "check_names": CHECK_NAMES,
-        "prompt_text": prompt_text, "all_analyses": all_analyses,
+        "prompt_text": prompt_text, "completeness": completeness, "evidence_key": evidence_key, "all_analyses": all_analyses,
         "history_is_selected": selected is not None and selected["id"] == analysis_id,
         "first_check": guidance.case_alert_check(),
         "evidence_limit": guidance.EVIDENCE_LIMIT, "alerts_review": guidance.ALERTS_REVIEW,
@@ -157,12 +168,13 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
 
 
 @router.post("/api/cases/{case_id}/explain", dependencies=[Depends(verify_csrf)])
-def start_explain(request: Request, case_id: int, intent: str = Form(...), conn: sqlite3.Connection = Depends(get_db)):
-    """Start (or reuse) an explanation in the background; poll the GET for its state."""
+def start_explain(request: Request, case_id: int, intent: str = Form(...), again: bool = Form(False),
+                  conn: sqlite3.Connection = Depends(get_db)):
+    """Start (or reuse) an explanation in the background; `again` always generates a new one. Poll the GET for its state."""
     _case(conn, case_id)
     intent = _intent(intent)
-    if explain.status(conn, case_id, intent, data_dir=request.app.state.data_dir)["state"] != "done":
-        explain.start(request.app.state.db_path, case_id, intent, data_dir=request.app.state.data_dir)
+    if again or explain.status(conn, case_id, intent, data_dir=request.app.state.data_dir)["state"] != "done":
+        explain.start(request.app.state.db_path, case_id, intent, data_dir=request.app.state.data_dir, force=again)
     return explain.status(conn, case_id, intent, data_dir=request.app.state.data_dir)
 
 

@@ -65,3 +65,8 @@
   {% for href, text, count, open in items %}<a href="{{ href }}"{% if open %} aria-current="page"{% endif %}>{{ text }}{% if count is not none %} <span class="muted">{{ '{:,}'.format(count) }}</span>{% endif %}</a>{% endfor %}
 </nav>
 {%- endmacro %}
+
+{# Score 0..1 as a bar with a marker at the target; the number is always the text beside it. #}
+{% macro score_bar(score, target) -%}
+<span class="score">{% if score is not none %}<span class="score-bar" aria-hidden="true"><i style="width:{{ ([[score, 0] | max, 1] | min) * 100 }}%"></i><b style="left:{{ ([[target, 0] | max, 1] | min) * 100 }}%"></b></span>{% endif %}<span>{% if score is none %}—{% else %}{{ '%.2f' | format(score) }}{% endif %}</span></span>
+{%- endmacro %}

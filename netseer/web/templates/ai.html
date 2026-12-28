@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% from "macros.html" import band_chip, page_tabs %}
+{% from "macros.html" import band_chip, page_tabs, score_bar %}
 {% block title %}AI{% endblock %}
 {% macro refs(ids) -%}
 {% for r in ids %}<details class="ref"><summary>{{ r }}</summary><span>{{ result.facts.get(r, 'This ID is not in the evidence.') }}</span></details>{% endfor %}
@@ -28,7 +28,16 @@
 <p>
   {% if v.passed %}<span class="badge ok">Verified</span>{% else %}<span class="badge warn">{{ result.flags | length }} flagged</span>{% endif %}
   <span class="muted">{{ result.row.model }} · {{ '%.0f' | format(result.row.latency_s or 0) }} s · {{ result.row.created_at[:16] | replace('T', ' ') }} UTC{% if v.schema_retry %} · reply repaired once{% endif %}</span>
+  <button class="btn small" type="button" id="ai-regenerate" {{ 'hidden' if result.outdated }}>Regenerate</button>
+  <span class="muted" id="ai-outdated-status" role="status"></span>
 </p>
+{% if completeness %}
+<p class="row-actions" style="align-items:center">Completeness {{ score_bar(completeness.score, completeness.target) }} <span class="muted">target {{ '%.2f' | format(completeness.target) }}</span>
+  <span>{% if completeness.score is none %}Not scored{% elif not completeness.usable %}Unusable reply{% elif completeness.missing %}Missing: {{ completeness.missing | join(', ') }}{% else %}nothing missing{% endif %}</span></p>
+{% endif %}
+{% if state.error is defined and state.state == 'done' %}
+<p class="flash error">The saved explanation is unchanged. The last run failed: {{ state.error }}</p>
+{% endif %}
 </div>
 {%- endmacro %}
 {% macro verifier_flags() -%}
@@ -83,7 +92,7 @@
 </script>
 {%- endmacro %}
 {% macro job_card() -%}
-<div class="card" id="ai-job" data-case="{{ inc.id if inc else '' }}" data-intent="{{ intent }}" data-state="{{ state.state }}">
+<div class="card" id="ai-job" data-case="{{ inc.id if inc else '' }}" data-intent="{{ intent }}" data-state="{{ state.state }}" data-saved="{{ state.interpretation or '' }}">
   <p id="ai-status">
     {% if state.state == 'running' %}Generating… on this CPU it takes about a minute or two.
     {% elif state.state == 'failed' %}The explanation failed: {{ state.error }}
@@ -133,6 +142,7 @@
   btn.addEventListener("click", async () => {
     if (running) {
       await post(`${url}/stop`);
+      if (box.dataset.saved) return location.assign(`/ai?interpretation=${box.dataset.saved}`);
       status.textContent = "Stopped. Nothing was saved.";
       return mode(false, "Explain with AI");
     }
@@ -149,7 +159,7 @@
 {%- endmacro %}
 {% block content %}
 <h1>AI Explanation</h1>
-<div id="ai-view" hidden data-view="{{ (('c' ~ inc.id) if inc else 'none') ~ ':' ~ intent ~ ':' ~ (result.row.id if result else state.state) }}"></div>
+<div id="ai-view" hidden data-view="{{ (('c' ~ inc.id) if inc else 'none') ~ ':' ~ intent ~ ':' ~ (result.row.id if result else state.state) }}" data-evidence="{{ evidence_key }}"></div>
 <div id="ai-history-link" data-live>
 {% if history %}<p class="muted"><a href="#saved-explanations">Jump to saved explanations</a></p>{% endif %}
 </div>
@@ -176,29 +186,32 @@
 <div class="card">
   <div id="ai-outdated" data-case="{{ inc.id }}" data-intent="{{ intent }}" {{ 'hidden' if not result.outdated }}>
     <p class="flash info" style="margin-top:0">Saved explanation. The evidence has changed since it was written (re-scored, new device type or rebuilt knowledge base); ask again for a fresh one.</p>
-    <p class="row-actions" style="align-items:center"><button class="btn small primary" type="button" id="ai-outdated-btn">Explain again</button> <span class="muted" id="ai-outdated-status" role="status"></span></p>
+    <p class="row-actions" style="align-items:center"><button class="btn small primary" type="button" id="ai-outdated-btn">Explain again</button></p>
   </div>
   <script>
-  (function () {
+  // One handler for "Explain again" (reuses a matching answer, if any) and "Regenerate" (always a new run).
+  document.addEventListener("DOMContentLoaded", () => {     // the Regenerate button is rendered further down
     const box = document.getElementById("ai-outdated");
-    const btn = document.getElementById("ai-outdated-btn");
     const status = document.getElementById("ai-outdated-status");
-    btn.addEventListener("click", async () => {
-      btn.disabled = true;
-      status.textContent = "";
-      const body = new FormData();
-      body.append("intent", box.dataset.intent);
-      body.append("csrf_token", csrfToken());
-      try {
-        const r = await fetch(`/api/cases/${box.dataset.case}/explain`, { method: "POST", body });
-        if (r.ok) return location.assign(`/ai?case=${box.dataset.case}&intent=${encodeURIComponent(box.dataset.intent)}`);
-        status.textContent = `Could not start: ${r.status}`;
-      } catch (e) {
-        status.textContent = "Could not start.";
-      }
-      btn.disabled = false;
-    });
-  })();
+    for (const btn of [document.getElementById("ai-outdated-btn"), document.getElementById("ai-regenerate")]) {
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        status.textContent = "";
+        const body = new FormData();
+        body.append("intent", box.dataset.intent);
+        if (btn.id === "ai-regenerate") body.append("again", "1");
+        body.append("csrf_token", csrfToken());
+        try {
+          const r = await fetch(`/api/cases/${box.dataset.case}/explain`, { method: "POST", body });
+          if (r.ok) return location.assign(`/ai?case=${box.dataset.case}&intent=${encodeURIComponent(box.dataset.intent)}`);
+          status.textContent = `Could not start: ${r.status}`;
+        } catch (e) {
+          status.textContent = "Could not start.";
+        }
+        btn.disabled = false;
+      });
+    }
+  });
   </script>
   {{ result_badge() }}
   {{ verifier_flags() }}
@@ -266,12 +279,13 @@ document.addEventListener("live:updated", e => {
   const fresh = e.detail.doc.getElementById("ai-view");
   const view = document.getElementById("ai-view");
   const outdated = document.getElementById("ai-outdated");
-  const freshOutdated = e.detail.doc.getElementById("ai-outdated");
-  if (outdated && freshOutdated && !freshOutdated.hidden) outdated.hidden = false;
-  if (fresh && view && fresh.getAttribute("data-view") !== view.getAttribute("data-view")) {
-    if (outdated) outdated.hidden = false;      // keep the explanation being read; offer a fresh one
-    else location.reload();
-  }
+  if (!fresh || !view) return;
+  if (outdated) {                               // an explanation is on screen: never reload under the reader
+    if (fresh.dataset.evidence !== view.dataset.evidence) {
+      outdated.hidden = false;
+      document.getElementById("ai-regenerate").hidden = true;
+    }
+  } else if (fresh.dataset.view !== view.dataset.view) location.reload();
 });
 </script>
 {% endblock %}
