@@ -127,7 +127,9 @@ html.menu-open .rail .brand-mini, .rail:has(:focus-visible) .brand-mini { opacit
 .grid + .card { margin-top: 1rem; }
 .home-split { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); margin-bottom: 1rem; }
 .home-split .card { margin-bottom: 0; }
-.home-side { display: grid; gap: 1rem; min-width: 0; }
+.home-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
+.home-side > h2 { margin: .5rem 0 0; }
+.home-side > div:not(.card) > h2:first-child { margin: .5rem 0 .75rem; }
 @media (max-width: 939px) { .home-split { grid-template-columns: minmax(0, 1fr); } }
 .muted { color: var(--muted); }
 .unknown { color: var(--muted); font-style: italic; }

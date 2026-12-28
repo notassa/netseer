@@ -12,12 +12,13 @@ from netseer.ai import guidance
 from netseer.ai.summary import REVIEW_COLS, REVIEW_JOIN
 from netseer.src.api.deps import (distinct_values, get_db, layout_context, page_qs, redirect, render, require_user,
                                   templates, verify_csrf)
+from netseer.src.config import analysis_lan
 from netseer.src.database.db import audit, utcnow
 from netseer.src.engine import scorer
 from netseer.src.engine.acp import ensure_acp
 from netseer.src.engine.constants import BANDS, DEVICE_TYPE_LABEL, MITRE_TACTICS
 from netseer.src.engine.contextor import SSDP_DISCOVERY_TITLE, checksum_left_out
-from netseer.src.engine.logger import SCAN_SID
+from netseer.src.engine.logger import SCAN_SID, is_external, parse_networks
 from netseer.src.engine.rules import CASE_WINDOW_H, RULES as RULE_DEFS, SOURCES
 
 router = APIRouter(dependencies=[Depends(require_user)])
@@ -221,6 +222,23 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     })
 
 
+def _what_was_seen(n_alerts: int, srcs: list[str], dests: list[str], n_sigs: int,
+                   devices: dict, nets: list) -> str:
+    """One plain sentence on who sent what to whom. It names no attack, cause or result."""
+    def end(ips: list[str], noun: str) -> str:
+        if not ips:
+            return f"an unknown {noun}"
+        if len(ips) > 1:
+            return f"{len(ips)} {noun}s"
+        dev = devices.get(ips[0])
+        tag = (dev["hostname"] if dev else None) or ("outside the LAN" if is_external(ips[0], nets) else "")
+        return f"{ips[0]} ({tag})" if tag else ips[0]
+    one = n_alerts == 1
+    return (f"Suricata raised {n_alerts:,} alert{'' if one else 's'} on traffic from {end(srcs, 'source')} to "
+            f"{end(dests, 'destination')}. {'It' if one else 'They'} came from {n_sigs:,} "
+            f"signature{'' if n_sigs == 1 else 's'}.")
+
+
 @router.get("/cases/{case_id}")
 def case_detail(case_id: int, request: Request, conn: sqlite3.Connection = Depends(get_db)):
     """One case: score and deciding alert, alert groups with a timeline, and its raw alerts."""
@@ -249,13 +267,17 @@ def case_detail(case_id: int, request: Request, conn: sqlite3.Connection = Depen
                      "src_dev": devices.get(src), "dest_dev": devices.get(dest)}
                     for (src, dest), sigs in sorted(pairs.items(), key=lambda kv: -sum(kv[1].values()))[:10]]
     evidence = json.loads(row["evidence_json"] or "{}")
+    inc = dict(row) | {"src_ips": json.loads(row["src_ips_json"]), "dest_ips": json.loads(row["dest_ips_json"])}
+    seen = _what_was_seen(row["n_alerts"], inc["src_ips"], inc["dest_ips"], len({g["sid"] for g in groups}),
+                          devices, parse_networks(analysis_lan(conn, row["analysis_id"])))
     return render(request, "case.html", {
         **layout_context(request, conn, "cases"),
+        "what_was_seen": seen, "seen_limit": guidance.EVIDENCE_LIMIT,
         "attack_pairs": attack_pairs,
         "ssdp": row["title"] == SSDP_DISCOVERY_TITLE,
         "n_pairs": len(pairs),
         "device_types": DEVICE_TYPE_LABEL,
-        "inc": dict(row) | {"src_ips": json.loads(row["src_ips_json"]), "dest_ips": json.loads(row["dest_ips_json"])},
+        "inc": inc,
         "evidence": evidence,
         "deciding": factors.get("deciding_alert") or {},
         "severity": factors.get("severity"),

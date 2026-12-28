@@ -13,14 +13,13 @@
   <a href="#raw-alerts">Raw alerts</a>
 </nav>
 
-<div class="card">
+<div class="home-split">
+<div class="home-side">
+<div class="card" id="case-seen-card">
+  <h2>What was seen</h2>
+  <p id="case-seen" data-live>{{ what_was_seen }}</p>
+  <p class="muted">{{ seen_limit }}</p>
   <div id="case-summary" data-live>
-  <div class="stats">
-    <div class="stat"><div class="value">{{ inc.score | int if inc.score is not none else '—' }}</div><div class="label">Score (0–100)</div></div>
-    <div class="stat"><div class="value">{{ severity or '—' }}</div><div class="label">Severity</div></div>
-    <div class="stat"><div class="value">{{ inc.n_alerts }}</div><div class="label">Alerts in {{ groups | length }} group{{ 's' if groups | length != 1 }}</div></div>
-    <div class="stat"><div class="value">{% for r in inc.rule.split(',') %}{{ rule_names.get(r, r) }}{{ ', ' if not loop.last }}{% endfor %}</div><div class="label">Rules that fired</div></div>
-  </div>
   <p class="muted" style="margin-bottom:0">
     {{ inc.first_seen[:19] | replace('T', ' ') }} to {{ inc.last_seen[:19] | replace('T', ' ') }} UTC ·
     Sources: {{ inc.src_ips | join(', ') or 'unknown' }} · Destinations: {{ inc.dest_ips | join(', ') or 'unknown' }}
@@ -28,31 +27,11 @@
     {% if evidence.techniques %}· techniques: {{ evidence.techniques | join(', ') }}{% endif %}
   </p>
   </div>
-  <p class="row-actions" style="margin-bottom:0">
-    <a class="btn primary" href="/ai?case={{ inc.id }}">Explain with AI</a>
-    <button type="button" class="btn" id="how-open" aria-haspopup="dialog">How this works</button>
-  </p>
-</div>
-
-<div class="card" id="case-review">
-  <h2 style="margin-top:0">Review status {{ review_chip(inc.review_status, 0) }}</h2>
-  {% if inc.new_alerts %}<p><strong>{{ inc.new_alerts }} new alert{{ '' if inc.new_alerts == 1 else 's' }} since you marked this {{ inc.review_status }}.</strong></p>{% endif %}
-  <form method="post" action="/cases/{{ inc.id }}/review">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <input type="hidden" name="seen" value="{{ inc.n_alerts }}">
-    <div class="filters">
-      <div><label for="review-status">Status</label>
-        <select id="review-status" name="status">{% for s in statuses %}<option {{ 'selected' if inc.review_status == s }}>{{ s }}</option>{% endfor %}</select></div>
-      <div style="flex:1"><label for="review-note">Note</label>
-        <textarea id="review-note" name="note" rows="2" maxlength="{{ max_note_len }}" style="width:100%">{{ inc.review_note or '' }}</textarea></div>
-      <div><button class="btn primary" type="submit">Save</button></div>
-    </div>
-    {% if inc.review_updated_at %}<p class="muted" style="margin-bottom:0">Last changed {{ inc.review_updated_at[:19] | replace('T', ' ') }} UTC</p>{% endif %}
-  </form>
 </div>
 
 {% set panel_case = inc %}
 {% set panel_raw_href = '#raw-alerts' %}
+{% set evidence_limit = '' %}{# What was seen prints it once #}
 {% include "_first_check.html" %}
 
 <h2 id="timeline">Timeline</h2>
@@ -97,22 +76,6 @@
 {% endif %}
 </div>
 
-<h2 id="why-this-score">Why this score</h2>
-<div class="card" id="case-why" data-live>
-  {% if inc.score is not none and deciding %}
-  <p>This case's band is {{ inc.band }}: its highest alert severity (score {{ inc.score | int }} of 100), from alert SID {{ deciding.sid }} "{{ deciding.signature }}", Suricata priority {{ deciding.priority }}.</p>
-  <table class="kv">
-    <tr><th>Severity</th><td>{{ severity or '—' }}</td></tr>
-    <tr><th>Score</th><td>{{ inc.score | int if inc.score is not none else '—' }} of 100</td></tr>
-    <tr><th>Signature</th><td>{{ deciding.signature }}</td></tr>
-    <tr><th>SID</th><td>{{ deciding.sid }}</td></tr>
-    <tr><th>Suricata priority</th><td>{{ deciding.priority }}</td></tr>
-  </table>
-  {% else %}
-  <p>This case is Note: no alert in it has a scored priority.</p>
-  {% endif %}
-</div>
-
 <div id="case-pairs" data-live>
 <h2>{% if ssdp %}Source → Destination{% else %}Attack → Victim{% endif %}</h2>
 {% if ssdp %}<p class="muted">Suricata flagged SSDP discovery traffic. The signature match alone does not establish attack intent or service impact.</p>{% endif %}
@@ -131,7 +94,6 @@
 </div>
 </div>
 
-<h2 id="alert-groups">Alert groups</h2>
 <div class="card" id="case-links" data-live style="margin-bottom:.6rem">
   <details data-pause-live>
     <summary><strong>How alert groups were linked</strong></summary>
@@ -154,6 +116,7 @@
     {% endfor %}
   </details>
 </div>
+<h2 id="alert-groups">Alert groups</h2>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Alert groups table">
 <table class="data">
   <thead><tr><th>Group ID</th><th>First seen (UTC)</th><th>Last seen</th><th>Source</th><th>Destination</th><th>Signature</th><th>Class</th><th>Priority</th><th>Alerts</th></tr></thead>
@@ -192,6 +155,56 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
+</div>
+
+<div class="home-side">
+<div class="card">
+  <h2>AI explanation</h2>
+  <p>Written by the local model. It takes about 1.5 minutes.</p>
+  <p class="row-actions" style="margin-bottom:0">
+    <a class="btn primary" href="/ai?case={{ inc.id }}">Explain with AI</a>
+    <button type="button" class="btn" id="how-open" aria-haspopup="dialog">How this works</button>
+  </p>
+</div>
+
+<div class="card" id="case-why" data-live>
+  <h2 id="why-this-score">Why this score</h2>
+  <div class="stats">
+    <div class="stat"><div class="value">{{ inc.score | int if inc.score is not none else '—' }}</div><div class="label">Score (0–100)</div></div>
+    <div class="stat"><div class="value">{{ severity or '—' }}</div><div class="label">Severity</div></div>
+    <div class="stat"><div class="value">{{ inc.n_alerts }}</div><div class="label">Alerts in {{ groups | length }} group{{ 's' if groups | length != 1 }}</div></div>
+  </div>
+  {% if inc.score is not none and deciding %}
+  <p>This case's band is {{ inc.band }}: its highest alert severity (score {{ inc.score | int }} of 100), from alert SID {{ deciding.sid }} "{{ deciding.signature }}", Suricata priority {{ deciding.priority }}.</p>
+  <table class="kv">
+    <tr><th>Signature</th><td>{{ deciding.signature }}</td></tr>
+    <tr><th>SID</th><td>{{ deciding.sid }}</td></tr>
+    <tr><th>Suricata priority</th><td>{{ deciding.priority }}</td></tr>
+  </table>
+  {% else %}
+  <p>This case is Note: no alert in it has a scored priority.</p>
+  {% endif %}
+  <p style="margin-bottom:0"><strong>Rules that fired:</strong> {% for r in inc.rule.split(',') %}{{ rule_names.get(r, r) }}{{ ', ' if not loop.last }}{% endfor %}</p>
+</div>
+
+<div class="card" id="case-review">
+  <h2 style="margin-top:0">Review status {{ review_chip(inc.review_status, 0) }}</h2>
+  {% if inc.new_alerts %}<p><strong>{{ inc.new_alerts }} new alert{{ '' if inc.new_alerts == 1 else 's' }} since you marked this {{ inc.review_status }}.</strong></p>{% endif %}
+  <form method="post" action="/cases/{{ inc.id }}/review">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="seen" value="{{ inc.n_alerts }}">
+    <div>
+      <div><label for="review-status">Status</label>
+        <select id="review-status" name="status">{% for s in statuses %}<option {{ 'selected' if inc.review_status == s }}>{{ s }}</option>{% endfor %}</select></div>
+      <div><label for="review-note">Note</label>
+        <textarea id="review-note" name="note" rows="4" maxlength="{{ max_note_len }}" style="width:100%;resize:none">{{ inc.review_note or '' }}</textarea></div>
+      <div style="margin-top:.75rem"><button class="btn primary" type="submit">Save</button></div>
+    </div>
+    {% if inc.review_updated_at %}<p class="muted" style="margin-bottom:0">Last changed {{ inc.review_updated_at[:19] | replace('T', ' ') }} UTC</p>{% endif %}
+  </form>
+</div>
+</div>
 </div>
 {% endblock %}
 

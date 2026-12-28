@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
 
 import pytest
 
+from netseer.src.api.routers.cases import _what_was_seen
 from netseer.src.database import db
 from netseer.src.engine.acp import ensure_acp, needs_acp
 from netseer.tests.test_auth import USER_PW, admin_client, csrf, login  # noqa: F401 - fixture
@@ -72,6 +74,40 @@ def test_case_detail_and_missing_case(scored):
         assert text in page.text
     assert '<div class="value">73</div>' in page.text and "73.0" not in page.text
     assert client.get("/cases/9999").status_code == 404
+
+
+NETS = [ipaddress.ip_network("192.168.1.0/24")]
+
+
+def test_what_was_seen_sentence():
+    dev = {"192.168.1.105": {"hostname": "NWin1"}}
+    assert _what_was_seen(2, ["162.125.72.18"], ["192.168.1.105"], 1, dev, NETS) == (
+        "Suricata raised 2 alerts on traffic from 162.125.72.18 (outside the LAN) to 192.168.1.105 (NWin1). "
+        "They came from 1 signature.")
+    assert _what_was_seen(1, ["162.125.72.18"], ["192.168.1.105"], 1, dev, NETS).endswith("It came from 1 signature.")
+    assert "1,234 alerts" in _what_was_seen(1234, [], [], 3, {}, NETS)
+    assert "an unknown source to an unknown destination" in _what_was_seen(3, [], [], 3, {}, NETS)
+
+
+def test_what_was_seen_counts_and_multicast():
+    many = _what_was_seen(9, ["1.1.1.1", "2.2.2.2", "3.3.3.3"], ["192.168.1.105"] * 1, 2, {}, NETS)
+    assert "from 3 sources to 192.168.1.105." in many
+    assert "to 4 destinations" in _what_was_seen(9, ["192.168.1.7"], list("abcd"), 2, {}, NETS)
+    mcast = _what_was_seen(1, ["192.168.1.7"], ["239.255.255.250"], 1, {}, NETS)
+    assert "outside the LAN" not in mcast and "to 239.255.255.250." in mcast
+
+
+def test_case_detail_order_and_hostname_escaped(scored):
+    client, conn = scored
+    client.get("/cases")
+    conn.execute("UPDATE devices SET hostname = '<b>evil</b>' WHERE ip = ?", (WORKSTATION,))
+    conn.commit()
+    cid = conn.execute("SELECT id FROM cases WHERE rule = 'pair,multi-tactic'").fetchone()["id"]
+    page = client.get(f"/cases/{cid}").text
+    assert "&lt;b&gt;evil&lt;/b&gt;" in page and "<b>evil</b>" not in page
+    marks = ['id="case-seen"', 'id="first-check"', 'id="timeline"', 'id="alert-groups"', 'id="raw-alerts"']
+    pos = [page.index(m) for m in marks]
+    assert pos == sorted(pos)
 
 
 def test_note_case_page_and_missing_case(scored):
