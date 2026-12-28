@@ -12,7 +12,6 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "what_to_do": ("playbook", "mitigation"),
     "is_serious": ("classtype", "technique"),
     "technical": ("rule", "technique"),
-    "summarise_analysis": ("classtype",),
 }
 LABEL = {"classtype": "plain description of the alert type", "technique": "MITRE ATT&CK technique",
          "mitigation": "recommended mitigation", "playbook": "response playbook", "rule": "Suricata rule details"}

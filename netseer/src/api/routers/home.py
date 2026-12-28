@@ -1,4 +1,4 @@
-"""Home page (CONCEPTS A10) and PDF export: top cases, devices at risk, traffic volume, analysis status.
+"""Home page (CONCEPTS A10) and PDF export: do-first summary, devices at risk, traffic volume, analysis status.
 
 The report (report.pdf) is a read-only snapshot of one analysis, rendered by network_report.
 """
@@ -12,8 +12,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 
 from netseer.ai.guidance import ALERTS_REVIEW, EVIDENCE_LIMIT, case_alert_check
-from netseer.ai.summary import (analysis_counts, at_risk_devices, fmt_ts, format_total, report_period,
-                                summary_cases, volume_totals)
+from netseer.ai.summary import (analysis_counts, analysis_summary, at_risk_devices, fmt_ts, format_total,
+                                report_period, summary_cases, volume_totals)
 from netseer.src.api import network_report
 from netseer.src.api.deps import get_db, layout_context, render, require_user
 from netseer.src.api.routers.alerts import traffic_series
@@ -41,10 +41,11 @@ def home(request: Request, conn: sqlite3.Connection = Depends(get_db)):
                               (aid,)).fetchall())
     analysis = conn.execute("SELECT * FROM analyses WHERE id = ?", (aid,)).fetchone()
     nbytes, packets = volume_totals(conn, aid)
+    overall = analysis_summary(conn, aid)
     return render(request, "home.html", {
         **ctx,
-        "top_cases": case_rows(conn, aid, limit=5),
-        "at_risk": at_risk_devices(conn, aid)[:10],
+        "overall": overall,
+        "evidence_limit": EVIDENCE_LIMIT,
         "traffic": traffic_series(conn, aid),
         "data_unit": get_setting(conn, "data_unit"),
         "total_traffic": format_total(nbytes, packets, get_setting(conn, "data_unit")),

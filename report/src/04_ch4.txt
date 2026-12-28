@@ -132,12 +132,12 @@ The dashboard is server-rendered with Jinja2 templates, styled with CSS variable
 @table Table 4.10: Dashboard Pages | 18,82
 Page | Content
 Login | Username and password; on first launch, creation of the administrator account.
-Home | Analysis summary, leading cases, up to ten devices at risk, traffic volume and a PDF snapshot with a first check scoped to that analysis.
+Home | Analysis counts, traffic volume, up to ten devices at risk, first steps for the top cases, cases per alert class and a PDF snapshot with a first check scoped to that analysis.
 Network | Choice of offline or real-time mode, PCAP upload with progress, interface selection and status messages for real-time sessions, and the browser of stored analyses with renaming.
 Alerts | Packets-per-hour chart, alert-mix chart (share of alerts, not risk) and a filterable alert table with access to the original eve.json record.
 Cases | Case list with risk band, score, title, correlation rule, hosts and time span. Case detail gives a first check with a link to raw alerts, the alert-group timeline and the risk factor breakdown.
 Devices | Device inventory with MAC address, vendor, host name, services, device type and risk, with device attribution.
-AI | Read-only first check for the case or Overall Summary, intent prompts, verifier result and expandable model explanation with cited evidence.
+AI | Read-only first check for the case, intent prompts, verifier result and expandable model explanation with cited evidence.
 Settings | White or black theme; for the administrator, account management, API keys and the NetSeer configuration.
 @endtable
 @figure ../docs/screenshots/01-login.png | Figure 4.2: Login Page | 5.8
@@ -176,7 +176,7 @@ ACP, case scoring, device risk and Home | C2 | Completed. Grouping and A5 worked
 Reference retrieval, Prompt Maker, local and optional cloud interpretation and verifier | C3 | Completed for the baseline contract. Per-claim cited-record checking is planned.
 Live capture and analysis status | C4 | Completed. RAD steps 11–12 record live sessions 7 and 8.
 Bundle metadata, ordinal confidence, cache and live input consistency | C5 | Completed for the baseline. C5 RAD entry records LLM-free bundle export and input cursor tests.
-Overall Summary and Home PDF | C5 | Completed. Build record has synthetic summary and cleaned-copy PDF checks.
+Analysis overview on Home and Home PDF | C5 | Completed. The overview is written by code without the language model.
 Report-first R2 wording | C5 | Completed. Neutral title and factor reason checked against synthetic alerts and the copied RUSSEL analysis.
 New operational evidence and held-out evaluation | C5 | Related network records added to offline case explanations; offline evidence export and guidance reply checks implemented. Independent labels and held-out evaluation pending.
 Deployment hardening | Cutover | Planned. LAN-only deployment acceptance remains a separate check.

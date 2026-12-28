@@ -19,12 +19,12 @@ At 140 px wide, even the four Analyses columns would require horizontal scrollin
 
 | Page | Layout and first action |
 | --- | --- |
-| Home | Keep analysis counts and PDF export first. Put Traffic Volume above the highest-risk devices and top cases. |
+| Home | Keep analysis counts and PDF export first. Put Traffic Volume above the highest-risk devices and **Do first**, then What was found. |
 | Network | Keep Traffic Source and Analyses side by side when both are usable. Let the source form fit its content and bound only the Analyses table. Stack on narrow screens. Put Protocols and Traffic Volume above Traffic Source and Analyses. |
 | Alerts | Open Alert overview by default above the filters and paginated table. Provide a jump link to the alert table. Every page shows a cancellable dialog for slow in-app navigation. |
 | Cases and case detail | Keep case filters and results near the top. In a case, show the band and summary first, then Timeline above the factor and evidence tables. Provide section links to Timeline, Why this band, Alert groups and Raw alerts. Keep detailed evidence available. |
 | Devices | Place the compact, expandable map above the internal inventory. Keep Networks and External sources available with nearby section links. Keep server-side paging for External sources. |
-| AI | Keep the selected case, summary and generation actions first. Let the result grow with its content. Put prompt and evidence details behind their existing disclosures, with saved explanations easy to jump to. |
+| AI | Keep the selected case and generation actions first. Let the result grow with its content. Put prompt and evidence details behind their existing disclosures, with saved explanations easy to jump to. |
 | Information | Keep the current tabs. Let System and Usage fit their content. Keep paging for activity and process logs. |
 | Evaluation | Put the scores table first, then the band and case-by-case tables, then how to read them. Let every table fit its content. |
 | Settings | Keep the existing closed-by-default sections and full-width forms. Break up long forms with headings where needed, and keep save controls close to the settings they affect. |

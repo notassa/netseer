@@ -32,10 +32,4 @@ class ExplainOutput(BaseModel):
     claims: list[Cited] = Field(min_length=1, max_length=6)
 
 
-class SummaryOutput(ExplainOutput):
-    """An Overall Summary: the same prose without actions, which NetSeer writes itself."""
-
-    recommended_actions: list[Action] = Field(default_factory=list, max_length=5)
-
-
 TEXT_FIELDS = ("summary", "what_happened", "why_it_matters", "risk_explanation", "uncertainty")

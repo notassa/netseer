@@ -8,7 +8,7 @@ import pytest
 
 from netseer.ai import explain, prompt_maker, verifier
 from netseer.ai.llm_caller import OllamaBackend
-from netseer.ai.schemas import ExplainOutput, SummaryOutput
+from netseer.ai.schemas import ExplainOutput
 from netseer.ai.summary import analysis_summary
 from netseer.src.config import set_setting
 from netseer.src.database import db
@@ -39,20 +39,6 @@ def clean_output(evidence: dict) -> dict:
         "recommended_actions": [{"action": "Check the device's login log.", "reason": "To see if it worked.",
                                  "refs": [group["id"]]}],
         "claims": [{"text": f"The band is {band}.", "refs": ["E2"]}],
-    }
-
-
-def clean_summary(evidence: dict) -> dict:
-    """A valid reply for an analysis summary that only restates the evidence."""
-    overview = next(f for f in evidence["facts"] if f["kind"] == "overview")
-    case = next((f for f in evidence["facts"] if f["kind"] == "case"), overview)
-    return {
-        "summary": "This analysis groups several cases worth reviewing.",
-        "what_happened": f"Cases were found [{case['id']}].",
-        "why_it_matters": f"Review the highest-ranked case first [{case['id']}].",
-        "risk_explanation": "Each band rates the cases in it, as the breakdown shows.",
-        "uncertainty": "Whether any attempt succeeded is unknown.",
-        "claims": [{"text": "Cases were found.", "refs": [overview["id"]]}],
     }
 
 
@@ -194,8 +180,6 @@ def test_ssdp_discovery_package_uses_observation_and_read_only_guidance(scored):
     assert any("SID 2019102" in f["text"] for f in evidence["facts"] if f["kind"] == "group")
     assert "read-only checks" in prompt_maker.messages(evidence, "explain_simple")[0]
     assert all(k["kind"] != "classtype" for k in evidence["knowledge"])
-    summary = prompt_maker.build_analysis_evidence(conn, 1)
-    assert any("an SSDP discovery pattern" in f["text"] for f in summary["facts"] if f["kind"] == "case")
     assert [c["name"] for c in analysis_summary(conn, 1)["classes"]] == ["SSDP discovery"]
 
 
@@ -206,7 +190,7 @@ def test_normal_case_prompt_has_no_ssdp_rule_or_leftover_placeholder(case):
     assert "SSDP" not in system and "{" not in system
 
 
-def test_output_schema_limits_case_and_keeps_analysis_plain(case):
+def test_output_schema_limits_case(case):
     _, conn, inc = case
     ev = prompt_maker.build_evidence(conn, inc["id"])
     schema = prompt_maker.output_schema(ev)
@@ -222,11 +206,6 @@ def test_output_schema_limits_case_and_keeps_analysis_plain(case):
     ids = [item["id"] for item in ev["facts"] + ev["knowledge"]]
     assert defs["Action"]["properties"]["refs"]["items"] == {"type": "string", "enum": ids}
     assert defs["Cited"]["properties"]["refs"]["items"] == {"type": "string", "enum": ids}
-    analysis = explain.evidence_for(conn, 1, "summarise_analysis")
-    for limited in (True, False):
-        s = prompt_maker.output_schema(analysis, limited=limited)
-        assert "recommended_actions" not in s["properties"]
-        assert "Action" not in s["$defs"]
 
 
 class StubBackend:
@@ -307,51 +286,6 @@ def test_status_without_a_cloud_key_is_none_not_an_error(case):
     _, conn, inc = case
     set_setting(conn, "llm_backend", "cloud")
     assert explain.status(conn, inc["id"], "explain_simple") == {"state": "none"}
-
-
-def test_analysis_summary_evidence(case):
-    _, conn, inc = case
-    ev = explain.evidence_for(conn, 1, "summarise_analysis")
-    assert ev["scope"] == "analysis" and ev["analysis_id"] == 1 and ev["n_cases"] >= 1
-    assert "case_id" not in ev and "band" not in ev
-    assert ev["facts"][1]["text"].startswith("Bands of the cases")
-    assert sum(f["kind"] == "case" for f in ev["facts"]) >= 1
-
-
-def test_analysis_facts_list_every_class_and_prompt_stays_under_limit(case):
-    _, conn, _ = case
-    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'classes', 'offline', 'done', 'x')")
-
-    def add(title, classtype, band, score, i):
-        ev = json.dumps({"classtypes": {classtype: 1}, "internal_hosts": [], "signatures": []})
-        conn.execute(
-            "INSERT INTO cases(analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, "
-            "n_alerts, band, score, evidence_json) VALUES (2, ?, 'single', ?, '[]', '2026-01-01T00:00:00+00:00', "
-            "'2026-01-01T00:00:00+00:00', 1, ?, ?, ?)",
-            (title, json.dumps([f"10.0.0.{i}"]), band, score, ev))
-
-    add("a", "trojan-activity", "High", 90, 1)
-    add("b", "attempted-dos", "High", 80, 2)
-    add("c", "attempted-recon", "Medium", 70, 3)
-    add("d", "trojan-activity", "Low", 60, 4)
-    ev = prompt_maker.build_analysis_evidence(conn, 2)
-    classes = [f["text"] for f in ev["facts"] if f["kind"] == "class"]
-    for name in ("trojan-activity", "attempted-dos", "attempted-recon"):
-        assert any(text.startswith(f"Alert class {name}:") for text in classes)
-
-    for i in range(5, 17):                                    # 15 classes total: the prompt must stay in limit
-        add(f"case{i}", f"class-{i}", "Low", 50, i)
-    ev = prompt_maker.build_analysis_evidence(conn, 2)
-    system, user = prompt_maker.messages(ev, "summarise_analysis")
-    assert len(system) + len(user) <= prompt_maker.PROMPT_CHARS
-
-
-def test_summary_reply_without_actions_parses_for_analysis_only(case):
-    _, conn, _ = case
-    ev = explain.evidence_for(conn, 1, "summarise_analysis")
-    raw = json.dumps(clean_summary(ev))
-    assert verifier.parse(raw, SummaryOutput)[0] is not None
-    assert verifier.parse(raw, ExplainOutput)[0] is None
 
 
 def test_ai_page_shows_explanation_with_badge_and_flags(case, monkeypatch):
@@ -443,84 +377,6 @@ def test_clear_saved_explanations_of_the_selected_analysis(case):
     assert [r[0] for r in conn.execute("SELECT case_id FROM interpretations")] == [999]   # other analysis kept
 
 
-def test_summary_button_shows_above_the_case_picker(case):
-    client, conn, inc = case
-    page = client.get(f"/ai?case={inc['id']}&intent=explain_simple")
-    assert page.status_code == 200
-    html = page.text
-    assert 'action="/ai/summary"' in html
-    assert "Generate Overall Summary" in html
-    assert html.index("Generate Overall Summary") < html.index('id="ai-case"')
-    assert 'type="submit" disabled' not in html          # enabled for the selected analysis
-    assert '&intent=summarise_analysis"' not in html     # no longer a visible per-case intent link
-
-
-def test_summary_post_starts_and_redirects(case, monkeypatch):
-    client, conn, inc = case
-    started = []
-    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent, data_dir=None: started.append((subject_id, intent)))
-    assert client.post("/ai/summary").status_code == 400
-    assert started == []
-    r = client.post("/ai/summary", data={"csrf_token": csrf(client, "/ai")})
-    assert r.status_code == 303
-    assert r.headers["location"] == "/ai?intent=summarise_analysis"
-    assert started == [(1, "summarise_analysis")]
-
-
-def test_summary_uses_selected_analysis_not_the_viewed_case(case, monkeypatch):
-    client, conn, inc = case
-    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'empty', 'offline', 'done', 'x')")
-    client.cookies.set("netseer_analysis", "2")          # selected analysis has no cases
-    page = client.get(f"/ai?case={inc['id']}&intent=explain_simple")
-    assert page.status_code == 200
-    assert "Generate Overall Summary" in page.text and "This analysis has no cases yet." in page.text
-    assert 'type="submit" disabled' in page.text
-    started = []
-    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent, data_dir=None: started.append((subject_id, intent)))
-    r = client.post("/ai/summary", data={"csrf_token": csrf(client, "/ai")})
-    assert r.status_code == 303 and r.headers["location"] == "/ai" and started == []
-
-
-def test_summary_post_with_no_selected_analysis_redirects(case, monkeypatch):
-    client, conn, inc = case
-    client.cookies.delete("netseer_analysis")
-    started = []
-    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent, data_dir=None: started.append((subject_id, intent)))
-    r = client.post("/ai/summary", data={"csrf_token": csrf(client, "/ai")})
-    assert r.status_code == 303 and r.headers["location"] == "/ai" and started == []
-
-
-def test_cached_summary_reopens_via_history(case, monkeypatch):
-    client, conn, inc = case
-    ev = explain.evidence_for(conn, 1, "summarise_analysis")
-    stub = StubBackend([json.dumps(clean_summary(ev))])
-    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
-    sid = explain.generate(conn, 1, "summarise_analysis", stub)
-    assert stub.calls == 1
-    started = []
-    monkeypatch.setattr(explain, "start", lambda db_path, subject_id, intent, data_dir=None: started.append((subject_id, intent)))
-    r = client.post("/ai/summary", data={"csrf_token": csrf(client, "/ai")})
-    assert r.status_code == 303 and started == []         # cached summary reused, no new job
-    assert r.headers["location"] == "/ai?intent=summarise_analysis"
-    page = client.get("/ai?intent=summarise_analysis")
-    assert page.status_code == 200 and "Verified" in page.text
-    assert f'href="/ai?interpretation={sid}"' in client.get("/ai").text
-    assert client.get(f"/ai?interpretation={sid}").status_code == 200
-
-
-def test_all_note_analysis_has_no_case_examples(case):
-    _, conn, _ = case
-    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'notes', 'offline', 'done', 'x')")
-    conn.execute("INSERT INTO cases(id, analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts, band) "
-                 "VALUES (700, 2, 'note case', 'single', '[]', '[]', 1, 'Note')")
-    ev = prompt_maker.build_analysis_evidence(conn, 2)
-    assert ev["scope"] == "analysis" and ev["analysis_id"] == 2 and ev["n_cases"] == 1
-    assert "case_id" not in ev and "band" not in ev
-    assert sum(f["kind"] == "case" for f in ev["facts"]) == 0     # no Note examples
-    assert ev["facts"][0]["text"].startswith('Analysis "notes"')
-    assert any("only counted in their alert class" in u for u in ev["unknowns"])
-
-
 def test_migration_moves_legacy_summaries_to_analysis(tmp_path):
     """A legacy interpretations table moves summarise_analysis rows to their case's analysis and clears case_id."""
     path = tmp_path / "legacy.db"
@@ -568,72 +424,6 @@ def test_migration_moves_legacy_summaries_to_analysis(tmp_path):
         conn.close()
 
 
-def test_summary_survives_case_deletion_but_not_analysis_deletion(case, monkeypatch):
-    client, conn, _ = case
-    ev = explain.evidence_for(conn, 1, "summarise_analysis")
-    stub = StubBackend([json.dumps(clean_summary(ev))])
-    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
-    sid = explain.generate(conn, 1, "summarise_analysis", stub)
-    row = conn.execute("SELECT case_id, analysis_id FROM interpretations WHERE id = ?", (sid,)).fetchone()
-    assert row["analysis_id"] == 1 and row["case_id"] is None
-    conn.execute("DELETE FROM cases WHERE analysis_id = 1")
-    assert conn.execute("SELECT COUNT(*) FROM interpretations WHERE id = ?", (sid,)).fetchone()[0] == 1
-    reopened = client.get(f"/ai?interpretation={sid}")
-    assert reopened.status_code == 200 and "Claims and their evidence" in reopened.text
-    conn.execute("DELETE FROM analyses WHERE id = 1")                   # deleting the analysis cascades it
-    assert conn.execute("SELECT COUNT(*) FROM interpretations WHERE id = ?", (sid,)).fetchone()[0] == 0
-
-
-def test_summary_history_is_isolated_per_analysis(case, monkeypatch):
-    client, conn, inc = case
-    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'other', 'offline', 'done', 'x')")
-    conn.execute("INSERT INTO cases(id, analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts) "
-                 "VALUES (999, 2, 't', 'single', '[]', '[]', 1)")
-    ev1 = explain.evidence_for(conn, 1, "summarise_analysis")
-    ev2 = explain.evidence_for(conn, 2, "summarise_analysis")
-    stub = StubBackend([json.dumps(clean_summary(ev1)), json.dumps(clean_summary(ev2))])
-    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
-    sid1 = explain.generate(conn, 1, "summarise_analysis", stub)
-    sid2 = explain.generate(conn, 2, "summarise_analysis", stub)
-    assert sid1 != sid2
-    page = client.get("/ai").text                                      # selected analysis 1
-    assert f'href="/ai?interpretation={sid1}"' in page
-    assert f'href="/ai?interpretation={sid2}"' not in page
-
-
-def test_summary_view_shows_analysis_and_own_section(case, monkeypatch):
-    client, conn, inc = case
-    ev = explain.evidence_for(conn, 1, "summarise_analysis")
-    stub = StubBackend([json.dumps(clean_summary(ev))])
-    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
-    sid = explain.generate(conn, 1, "summarise_analysis", stub)
-    page = client.get("/ai?intent=summarise_analysis").text
-    assert "Summary of the whole analysis" in page
-    assert "with IT" not in page
-    assert "send IT" not in page
-    assert "Generate Overall Summary" in page
-    assert f'href="/ai?interpretation={sid}"' in page                 # dedicated saved section link
-    saved = client.get("/ai").text
-    assert "Overall Summary" in saved                                 # its own heading group
-    # the summary group has no Case column: the case table only appears for case rows
-    assert "<th>Case</th>" not in saved
-
-
-def test_summary_generate_stores_analysis_ownership_and_prompt(case, monkeypatch):
-    _, conn, inc = case
-    ev = explain.evidence_for(conn, 1, "summarise_analysis")
-    stub = StubBackend([json.dumps(clean_summary(ev))])
-    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
-    sid = explain.generate(conn, 1, "summarise_analysis", stub)
-    row = conn.execute("SELECT case_id, analysis_id, intent FROM interpretations WHERE id = ?", (sid,)).fetchone()
-    assert row["analysis_id"] == 1 and row["case_id"] is None and row["intent"] == "summarise_analysis"
-    assert explain.generate(conn, 1, "summarise_analysis", stub) == sid and stub.calls == 1   # cached by analysis
-    system, user = prompt_maker.messages(ev, "summarise_analysis")
-    assert "recommended_actions" not in user
-    assert "escalate" not in user
-    assert "Do not recommend actions" in system
-
-
 def test_first_check_panel_shows_without_generation(case):
     client, conn, inc = case
     before = conn.execute("SELECT COUNT(*) FROM interpretations").fetchone()[0]
@@ -644,44 +434,51 @@ def test_first_check_panel_shows_without_generation(case):
     assert conn.execute("SELECT COUNT(*) FROM interpretations").fetchone()[0] == before   # GET never generates
 
 
-def test_first_check_panel_summary_and_collapsed_evidence(case, monkeypatch):
+def test_case_explanation_and_evidence_start_collapsed(case, monkeypatch):
     client, conn, inc = case
-    ev = explain.evidence_for(conn, 1, "summarise_analysis")
-    stub = StubBackend([json.dumps(clean_summary(ev))])
+    ev = explain.evidence_for(conn, inc["id"], "explain_simple")
+    stub = StubBackend([json.dumps(clean_output(ev))])
     monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
-    explain.generate(conn, 1, "summarise_analysis", stub)
-    page = client.get("/ai?intent=summarise_analysis")
+    explain.generate(conn, inc["id"], "explain_simple", stub)
+    page = client.get(f"/ai?case={inc['id']}&intent=explain_simple").text
+    assert "<details data-pause-live>" in page
+    assert page.index("<summary>Model explanation and evidence") < page.index("<summary>Evidence package")
+
+
+def test_ai_page_has_no_generate_overall_summary(case):
+    client, conn, inc = case
+    page = client.get(f"/ai?case={inc['id']}&intent=explain_simple")
     assert page.status_code == 200
-    assert "Do first" in page.text
-    assert f'href="/cases/{inc["id"]}#raw-alerts"' in page.text
-    assert '<details data-pause-live>' in page.text
-    assert page.text.index("<summary>Model explanation and evidence") < page.text.index("<summary>Evidence package")
+    assert "Generate Overall Summary" not in page.text
+    assert 'action="/ai/summary"' not in page.text
 
 
-def test_first_check_panel_note_only_shows_alerts_review(case):
+def test_summary_route_is_gone(case):
     client, conn, _ = case
-    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'notes', 'offline', 'done', 'x')")
-    conn.execute("INSERT INTO cases(id, analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts, band) "
-                 "VALUES (700, 2, 'note case', 'single', '[]', '[]', 1, 'Note')")
-    client.cookies.set("netseer_analysis", "2")
-    page = client.get("/ai?intent=summarise_analysis")
-    assert page.status_code == 200
-    assert "Do first" in page.text
-    assert "Nothing urgent was found" in page.text                        # Note-only fallback
-    assert 'href="/cases/700"' not in page.text                           # no Note case linked from the panel
+    r = client.post("/ai/summary", data={"csrf_token": csrf(client, "/ai")})
+    assert r.status_code in (404, 405)
 
 
-def test_first_check_panel_scopes_to_summary_analysis(case, monkeypatch):
-    client, conn, inc = case
-    ev = explain.evidence_for(conn, 1, "summarise_analysis")
-    stub = StubBackend([json.dumps(clean_summary(ev))])
-    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
-    sid = explain.generate(conn, 1, "summarise_analysis", stub)
-    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'other', 'offline', 'done', 'x')")
-    conn.execute("INSERT INTO cases(id, analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts, band) "
-                 "VALUES (999, 2, 'other case', 'single', '[]', '[]', 1, 'High')")
-    client.cookies.set("netseer_analysis", "2")
-    page = client.get(f"/ai?interpretation={sid}")
-    assert page.status_code == 200
-    assert f'href="/cases/{inc["id"]}#raw-alerts"' in page.text
-    assert 'href="/cases/999#raw-alerts"' not in page.text
+def test_summary_intent_redirects_home(case):
+    client, conn, _ = case
+    r = client.get("/ai?intent=summarise_analysis")
+    assert r.status_code == 303 and r.headers["location"] == "/"
+
+
+def test_stored_summary_row_redirects_home(case):
+    client, conn, _ = case
+    sid = conn.execute(
+        "INSERT INTO interpretations(case_id, analysis_id, intent, model, evidence_hash, created_at) "
+        "VALUES (NULL, 1, 'summarise_analysis', 'm', 'h', 'x')").lastrowid
+    r = client.get(f"/ai?interpretation={sid}")
+    assert r.status_code == 303 and r.headers["location"] == "/"
+
+
+def test_stored_summary_row_is_not_listed_and_kept(case):
+    client, conn, _ = case
+    sid = conn.execute(
+        "INSERT INTO interpretations(case_id, analysis_id, intent, model, evidence_hash, created_at) "
+        "VALUES (NULL, 1, 'summarise_analysis', 'm', 'h', 'x')").lastrowid
+    page = client.get("/ai").text
+    assert f'href="/ai?interpretation={sid}"' not in page
+    assert conn.execute("SELECT COUNT(*) FROM interpretations WHERE id = ?", (sid,)).fetchone()[0] == 1

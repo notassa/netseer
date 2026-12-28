@@ -11,16 +11,14 @@ import json
 import sqlite3
 
 from netseer.ai import confidence, rag
-from netseer.ai.schemas import ExplainOutput, SummaryOutput
-from netseer.ai.summary import SSDP_CLASS, analysis_summary
+from netseer.ai.schemas import ExplainOutput
 from netseer.ai.verifier import VERIFIER_VERSION
 from netseer.src.engine import ti
 from netseer.src.engine.constants import MITRE_TACTICS
-from netseer.src.engine.contextor import SSDP_DISCOVERY_TITLE, is_ssdp_discovery_alert
+from netseer.src.engine.contextor import is_ssdp_discovery_alert
 
 MAX_HOSTS = 5
 MAX_GROUPS = 5
-MAX_CLASSES = 12
 KNOWLEDGE_CHARS = 250          # per K# item; keeps the prompt inside num_ctx 4096
 PROMPT_CHARS = 8500            # num_ctx 4096 less 900 reply tokens, about 3 characters per token
 
@@ -33,19 +31,6 @@ INTENTS = {
                    "Answer whether this needs attention now. Restate the band and explain what drives it."),
     "technical": ("Explain technically",
                   "Explain for an IT technician: signatures, ports, ATT&CK techniques and the scoring factors."),
-    "summarise_analysis": ("Summarise this analysis",
-                           "Explain the whole analysis in plain language, about 150 words or fewer in total.\n"
-                           "- summary: the main takeaway in one short sentence.\n"
-                           "- what_happened: what the three alert classes with the most cases usually mean across the "
-                           "network, one short sentence each. Do not name a device or a case here.\n"
-                           "- why_it_matters: one sentence on what the activity in top case 1 could mean for the "
-                           "office, if it is listed. Say what the activity is.\n"
-                           "- risk_explanation: one sentence; treat each band as a rating of the cases in it, "
-                           "never an overall analysis risk rating.\n"
-                           "- uncertainty: one sentence on what these alerts cannot show.\n"
-                           "- claims: up to 3 facts with their evidence IDs. Write IDs only in \"refs\", never in the text.\n"
-                           "Use E# for observations and K# for background. Do not claim success or compromise "
-                           "without an E# fact."),
 }
 
 _SYSTEM_PROMPT = """You explain network security alerts to non-experts for NetSeer.
@@ -68,21 +53,10 @@ SYSTEM_PROMPT = _SYSTEM_PROMPT.format(
     risk_rule='In "risk_explanation", restate NetSeer\'s band exactly as given ({band}); do not re-score it.',
     max_words=250,
 )
-ANALYSIS_SYSTEM_PROMPT = _SYSTEM_PROMPT.format(
-    scope_rule="Do not recommend actions or give instructions; NetSeer lists the checks itself. The reader is the "
-               "IT administrator of a small office, who may not be a security specialist.",
-    risk_rule='In "risk_explanation", report the case-band breakdown. Keep each band tied to its cases.',
-    max_words=200,
-)
 
 
 def _ts(value: str | None) -> str:
     return (value or "unknown")[:19].replace("T", " ")
-
-
-def _count(n: int, singular: str) -> str:
-    """n as "1 thing" or "2 things"."""
-    return f"{n} {singular}" if n == 1 else f"{n} {singular}s"
 
 
 def _host_fact(conn: sqlite3.Connection, analysis_id: int, ip: str, role: str) -> str:
@@ -289,71 +263,13 @@ def build_evidence(conn: sqlite3.Connection, case_id: int, intent: str = "explai
     return result
 
 
-def build_analysis_evidence(conn: sqlite3.Connection, analysis_id: int, intent: str = "summarise_analysis",
-                            method: str = "both") -> dict:
-    """The evidence package of a whole analysis ("Summarise this analysis"): band, class, device and case facts."""
-    a = conn.execute("SELECT * FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
-    if a is None:
-        raise KeyError(analysis_id)
-    s = analysis_summary(conn, analysis_id)
-    counts = s["counts"]
-    p = _Package()
-    p.fact(f"Analysis \"{a['name']}\": {_count(s['events'], 'event')}, {_count(counts['alerts'], 'alert')}, "
-           f"{_count(counts['cases'], 'case')}, {_count(counts['devices'], 'internal device')}, "
-           f"{s['traffic']} of traffic.", "overview")
-    p.fact("Bands of the cases: " + (", ".join(f"{b} {n}" for b, n in s["bands"]) if s["bands"] else "none."),
-           "band")
-    for c in s["classes"][:MAX_CLASSES]:
-        text = (f"Alert class {c['name']}: {_count(c['cases'], 'case')}, {_count(c['alerts'], 'alert')}, "
-                f"highest band {c['band']}, {_count(c['devices'], 'internal device')}.")
-        if c["meaning"]:
-            text += f" {c['meaning']}"
-        p.fact(text, "class")
-    for d in s["devices"][:3]:
-        host = d.get("hostname")
-        detail = f"{d['type'] or 'unknown'}" + (f", {host}" if host else "")
-        # no case title here: the model credited one device's case to another
-        p.fact(f"Device {d['ip']} ({detail}): risk {100 * d['risk']:.0f}%, highest case band {d['band']}.", "device")
-    for n, r in enumerate(s["top_cases"], 1):
-        is_ssdp = r["title"] == SSDP_DISCOVERY_TITLE
-        p.fact(f"Top case {n}: \"{r['title']}\": band {r['band']}, score {r['score']:.0f} of 100, "
-               f"{r['n_alerts']} alerts from {_ts(r['first_seen'])} to {_ts(r['last_seen'])} UTC."
-               + (" The raw signature describes an SSDP discovery pattern, not the actor's intent or any "
-                  "impact on a service." if is_ssdp else ""), "case")
-    if len(s["classes"]) > MAX_CLASSES:
-        p.unknowns.append(f"{len(s['classes']) - MAX_CLASSES} smaller alert classes are not listed.")
-    if s["more"] or any(b == "Note" for b, _ in s["bands"]):
-        p.unknowns.append("Cases other than the listed ones are only counted in their alert class.")
-    p.unknowns.append("Whether any attempt succeeded: network alerts alone do not show it.")
-    sids: list[int] = []
-    for r in s["top_cases"]:
-        if r["title"] == SSDP_DISCOVERY_TITLE:
-            continue
-        ev = json.loads(r["evidence_json"] or "{}")
-        if ev.get("signatures"):
-            sids.append(ev["signatures"][0]["sid"])
-    class_names = [c["name"] for c in s["classes"] if c["name"] != SSDP_CLASS][:3]
-    bundle = rag.retrieve_bundle(sids, class_names, method=method)
-    p.know(bundle["items"])
-    conf = confidence.score(bundle["items"], intent, bundle["missing_sids"])
-    for gap in conf["gaps"]:
-        p.unknowns.append(f"Evidence gap: {gap}")
-    return p.done(None,
-                  retrieval={"method": bundle["method"], "kb_version": bundle["kb_version"],
-                             "score": conf["score"], "reasons": conf["reasons"]},
-                  scope="analysis", analysis_id=analysis_id, n_cases=counts["cases"],
-                  success_signal=False)
-
-
 def evidence_hash(evidence: dict) -> str:
     """Stable hash of an evidence package (the interpretation cache key)."""
     return hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def _system(evidence: dict) -> str:
-    """The system prompt for this evidence package's scope."""
-    if evidence["scope"] == "analysis":
-        return ANALYSIS_SYSTEM_PROMPT
+    """The system prompt for this case's evidence package."""
     return SYSTEM_PROMPT.format(band=evidence["band"],
                                 ssdp_rule=SSDP_RULE if evidence.get("ssdp_discovery_only") else "")
 
@@ -379,18 +295,9 @@ def messages(evidence: dict, intent: str) -> tuple[str, str]:
 def output_schema(evidence: dict | None = None, limited: bool = True) -> dict:
     """The JSON schema the backend must follow.
 
-    For an analysis summary, actions are dropped and the prose fields keep no length limits. For a case, length
-    and ref limits are kept in this schema only, not in pydantic, so stored and cloud replies still parse; `limited`
-    returns those limits (Ollama), else the plain schema (strict cloud).
+    Length and ref limits are kept in this schema only, not in pydantic, so stored and cloud replies still parse;
+    `limited` returns those limits (Ollama), else the plain schema (strict cloud).
     """
-    if evidence is not None and evidence["scope"] == "analysis":
-        schema = SummaryOutput.model_json_schema()
-        schema["properties"].pop("recommended_actions", None)
-        required = schema.get("required", [])
-        if "recommended_actions" in required:
-            required.remove("recommended_actions")
-        schema["$defs"].pop("Action", None)
-        return schema
     schema = ExplainOutput.model_json_schema()
     if evidence is None or not limited:
         return schema

@@ -528,6 +528,12 @@ Table 3.3 now names what RAG-R0 and RAG-R3 receive, the no-degradation rate and 
 
 Islam and Saha, and Sarmah et al., are preprints. Check for published versions before submission.
 
+### Remaining evaluation sources and Overall Summary removal (2026-12-28)
+
+- **Sources added to Table 3.3:** Fawcett (2006) for false-positive rate, precision and recall; Manning et al. (2008) for precision@k and recall@k; Joren et al. (2025) for sufficiency of context; Rashkin et al. (2023), adapted, for judging claims against their source; Dean and Barroso (2013) for latency percentiles; Charness et al. (2012) for the within-subject design.
+- **No source, project choices:** the six required facts, the 0.80 target, unusable replies scoring 0, and the verifier flags.
+- **Overall Summary:** the LLM feature described in the next section was removed. Home shows the same tables and steps, written by code. Chapter 4 is updated. Retake the Home and AI screenshots.
+
 ### Overall Summary over all cases (2026-12-27)
 
 The earlier summary gave the model at most five cases. In analysis 19 those held 146 of 49,575 alerts and 3 of 11 alert classes. The rebuilt summary counts every case in code; the model only adds prose.

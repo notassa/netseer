@@ -21,7 +21,7 @@
 {% macro result_badge() -%}
 <div id="ai-result-badge" data-live>
 {% set v = result.verification %}
-{% if result.outdated %}<p class="flash info" style="margin-top:0">{% if summary_analysis %}Saved summary. Generate it again for the current analysis data and AI settings.{% else %}Saved explanation. The evidence has changed since it was written (re-scored, new device type or rebuilt knowledge base); ask again for a fresh one.{% endif %}</p>{% endif %}
+{% if result.outdated %}<p class="flash info" style="margin-top:0">Saved explanation. The evidence has changed since it was written (re-scored, new device type or rebuilt knowledge base); ask again for a fresh one.</p>{% endif %}
 <p>
   {% if v.passed %}<span class="badge ok">Verified</span>{% else %}<span class="badge warn">{{ result.flags | length }} flagged</span>{% endif %}
   <span class="muted">{{ result.row.model }} · {{ '%.0f' | format(result.row.latency_s or 0) }} s · {{ result.row.created_at[:16] | replace('T', ' ') }} UTC{% if v.schema_retry %} · reply repaired once{% endif %}</span>
@@ -76,7 +76,7 @@
 </script>
 {%- endmacro %}
 {% macro job_card() -%}
-<div class="card" id="ai-job" data-case="{{ inc.id if inc else '' }}" data-analysis="{{ summary_analysis.id if summary_analysis else '' }}" data-intent="{{ intent }}" data-state="{{ state.state }}">
+<div class="card" id="ai-job" data-case="{{ inc.id if inc else '' }}" data-intent="{{ intent }}" data-state="{{ state.state }}">
   <p id="ai-status">
     {% if state.state == 'running' %}Generating… on this CPU it takes about a minute or two.
     {% elif state.state == 'failed' %}The explanation failed: {{ state.error }}
@@ -96,9 +96,7 @@
   const status = document.getElementById("ai-status");
   const btn = document.getElementById("ai-start");
   const progress = document.getElementById("ai-progress");
-  const url = box.dataset.analysis
-    ? `/api/analyses/${box.dataset.analysis}/explain`
-    : `/api/cases/${box.dataset.case}/explain`;
+  const url = `/api/cases/${box.dataset.case}/explain`;
   let running = box.dataset.state === "running";
   const show = pct => { progress.hidden = false; document.getElementById("ai-pct").textContent = `${pct}%`;
                         document.getElementById("ai-bar").style.width = `${pct}%`; };
@@ -144,76 +142,14 @@
 {%- endmacro %}
 {% block content %}
 <h1>AI Explanation</h1>
-<div id="ai-view" hidden data-view="{{ (('a' ~ summary_analysis.id) if summary_analysis else (('c' ~ inc.id) if inc else 'none')) ~ ':' ~ intent ~ ':' ~ (result.row.id if result else state.state) ~ ':' ~ (1 if summary_available else 0) }}"></div>
+<div id="ai-view" hidden data-view="{{ (('c' ~ inc.id) if inc else 'none') ~ ':' ~ intent ~ ':' ~ (result.row.id if result else state.state) }}"></div>
 <div id="ai-history-link" data-live>
 {% if history %}<p class="muted"><a href="#saved-explanations">Jump to saved explanations</a></p>{% endif %}
 </div>
-{% if summary_analysis %}
-<div class="card">
-  <div class="row-actions" style="align-items:center; margin-bottom:.6rem">
-    <form method="post" action="/ai/summary" style="display:inline">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button class="btn small primary" type="submit" {{ 'disabled' if not summary_available }}>
-        Generate Overall Summary</button>
-    </form>
-    {% if not summary_available %}<span class="muted">{% if selected %}This analysis has no cases yet.{% else %}Pick an analysis in the header first.{% endif %}</span>{% endif %}
-  </div>
-  {% if choices %}
-  <form method="get" action="/ai" class="row-actions" style="align-items:center">
-    <label for="ai-case" class="muted">Case</label>
-    <select id="ai-case" data-live name="case" onchange="this.form.requestSubmit()" style="max-width:100%">
-      <option value="" selected disabled>Choose a case</option>
-      {% for c in choices %}<option value="{{ c.id }}">{{ c.band }} · {{ '%.1f' | format(c.score or 0) }} · {{ c.title }}</option>{% endfor %}
-    </select>
-    <input type="hidden" name="intent" value="explain_simple">
-    <noscript><button class="btn small" type="submit">Open</button></noscript>
-  </form>
-  {% endif %}
-  <h2>Overall Summary</h2>
-  <p class="muted">{{ summary_analysis.name }} · Summary of the whole analysis</p>
-  {{ prompt_section() }}
-</div>
-
-{% include "_overall_summary.html" %}
-
-{% if result %}
-<div class="card">
-  {{ result_badge() }}
-  <details data-pause-live>
-  <summary>Model explanation and evidence</summary>
-  {% if result.out.raw is defined %}
-  <p>The model's reply could not be read as an explanation, even after one retry.</p>
-  <pre class="raw">{{ result.out.raw }}</pre>
-  {% else %}
-  <h2>Summary</h2>
-  <p>{{ marked(result.out.summary, result.flags) }}</p>
-  {% if result.out.recommended_actions %}{{ actions_block() }}{% endif %}
-  {% for key, heading in sections[1:] %}
-  <h2>{{ heading }}</h2>
-  <p>{{ marked(result.out[key], result.flags) }}</p>
-  {% endfor %}
-  {{ claims_block() }}
-  {% endif %}
-  {{ verifier_flags() }}
-  {{ evidence_block() }}
-  </details>
-</div>
-{% else %}
-{{ job_card() }}
-{% endif %}
-
-{% elif not inc %}
+{% if not inc %}
 <div class="card"><p>No cases yet. {% if selected %}This analysis has none.{% else %}Pick an analysis in the header first.{% endif %}</p></div>
 {% else %}
 <div class="card">
-  <div class="row-actions" style="align-items:center; margin-bottom:.6rem">
-    <form method="post" action="/ai/summary" style="display:inline">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <button class="btn small primary" type="submit" {{ 'disabled' if not summary_available }}>
-        Generate Overall Summary</button>
-    </form>
-    {% if not summary_available %}<span class="muted">{% if selected %}This analysis has no cases yet.{% else %}Pick an analysis in the header first.{% endif %}</span>{% endif %}
-  </div>
   <form method="get" action="/ai" class="row-actions" style="align-items:center">
     <label for="ai-case" class="muted">Case</label>
     <select id="ai-case" data-live name="case" onchange="this.form.requestSubmit()" style="max-width:100%">
@@ -224,7 +160,7 @@
   </form>
   <p id="ai-case-head" data-live style="margin:.6rem 0">{{ band_chip(inc.band) }} <a href="/cases/{{ inc.id }}">{{ inc.title }}</a></p>
   <div class="row-actions" aria-label="Prompt Maker">
-    {% for key, (label, _) in intents.items() if key != 'summarise_analysis' %}
+    {% for key, (label, _) in intents.items() %}
     <a class="btn small {{ 'primary' if key == intent }}" href="/ai?case={{ inc.id }}&intent={{ key }}">{{ label }}</a>
     {% endfor %}
   </div>
@@ -269,33 +205,11 @@
   <button class="btn small danger" type="submit">Clear saved explanations</button>
 </form>{% endif %}</div>
 <p class="muted">Every explanation generated for this analysis is kept until cleared. Open one to read it again.</p>
-{% if summary_history %}
-<h3>Overall Summary</h3>
-<div class="table-wrap">
-<table class="data">
-  <thead><tr><th>Time (UTC)</th><th>Question</th><th>Model</th><th>Seconds</th><th>Check</th><th></th></tr></thead>
-  <tbody>
-  {% for h in summary_history %}
-  <tr>
-    <td>{{ h.created_at[:16] | replace('T', ' ') }}</td>
-    <td>{{ intents[h.intent][0] if h.intent in intents else h.intent }}</td>
-    <td>{{ h.model }}</td>
-    <td>{{ '%.0f' | format(h.latency_s or 0) }}</td>
-    <td>{% if h.flags %}<span class="badge warn">{{ h.flags }} flagged</span>{% else %}<span class="badge ok">Verified</span>{% endif %}</td>
-    <td><a class="btn small" href="/ai?interpretation={{ h.id }}">Open</a></td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
-{% endif %}
-{% if case_history %}
-<h3>Cases</h3>
 <div class="table-wrap">
 <table class="data">
   <thead><tr><th>Time (UTC)</th><th>Case</th><th>Question</th><th>Model</th><th>Seconds</th><th>Check</th><th></th></tr></thead>
   <tbody>
-  {% for h in case_history %}
+  {% for h in history %}
   <tr>
     <td>{{ h.created_at[:16] | replace('T', ' ') }}</td>
     <td>{{ band_chip(h.band) }} {{ h.title }}</td>
@@ -309,7 +223,6 @@
   </tbody>
 </table>
 </div>
-{% endif %}
 {% endif %}
 </div>
 {% endblock %}

@@ -1,7 +1,6 @@
-"""Overall Summary facts (CONCEPTS A7): every code-computed number, ranking and grouping shown in the summary.
+"""Code-computed summary facts (CONCEPTS A7): every number, ranking and grouping shown on Home and in the report.
 
-The LLM only restates these; nothing here needs the prompt maker, so prompt_maker imports this module and
-never the reverse.
+Nothing here needs the LLM, so the routers and the PDF report can use it without a model.
 """
 
 from __future__ import annotations
@@ -133,7 +132,7 @@ def _alert_class(row: sqlite3.Row) -> str:
 
 
 def analysis_summary(conn: sqlite3.Connection, analysis_id: int) -> dict:
-    """Every code-computed fact of the Overall Summary, from one ranked pass over the cases."""
+    """Every code-computed fact of the analysis summary, from one ranked pass over the cases."""
     ranked = ranked_cases(conn, analysis_id)
     non_note = [r for r in ranked if r["band"] not in (None, "Note")]
     n_events = conn.execute("SELECT n_events FROM analyses WHERE id = ?", (analysis_id,)).fetchone()

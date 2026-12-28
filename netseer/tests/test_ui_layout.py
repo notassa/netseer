@@ -88,14 +88,6 @@ def test_ai_live_regions(analysed):
     assert 'id="ai-view"' in page
 
 
-def test_ai_summary_live_region(analysed):
-    client, _ = analysed
-    client.get("/cases")
-    page = client.get("/ai?intent=summarise_analysis").text
-    assert 'id="overall-summary" data-live' in page
-    assert 'id="ai-view"' in page
-
-
 def test_loading_page_dialog_on_every_page(analysed):
     client, _ = analysed
     for path in ("/", "/devices", "/cases", "/settings"):

@@ -43,12 +43,7 @@ _CITE_RULE_CANDIDATE = "(E#, K# or O#)"
 
 
 def _evidence(conn: sqlite3.Connection, case_id: int, intent: str, method: str) -> dict:
-    """Case evidence, or the analysis evidence for summarise_analysis."""
-    if intent == "summarise_analysis":
-        row = conn.execute("SELECT analysis_id FROM cases WHERE id = ?", (case_id,)).fetchone()
-        if row is None:
-            raise KeyError(case_id)
-        return prompt_maker.build_analysis_evidence(conn, row["analysis_id"], intent=intent, method=method)
+    """The case evidence package."""
     return prompt_maker.build_evidence(conn, case_id, intent=intent, method=method)
 
 
@@ -190,9 +185,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.eve is not None:
         if len(args.case) != 1:
             print("--eve supports exactly one --case", file=sys.stderr)
-            return 2
-        if args.intent == "summarise_analysis":
-            print("--eve is not supported for summarise_analysis", file=sys.stderr)
             return 2
     if args.guidance and args.eve is None:
         print("--guidance requires --eve", file=sys.stderr)

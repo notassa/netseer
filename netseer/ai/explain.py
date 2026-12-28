@@ -15,7 +15,7 @@ from pathlib import Path
 
 from netseer.ai import prompt_maker
 from netseer.ai.llm_caller import LLMBackend, LLMError, OllamaBackend, Stopped, backend_for
-from netseer.ai.schemas import ExplainOutput, SummaryOutput
+from netseer.ai.schemas import ExplainOutput
 from netseer.ai.verifier import parse, verify
 from netseer.src.database import db
 from netseer.src.engine import operational
@@ -27,18 +27,16 @@ JOBS: dict[tuple[int, str], dict] = {}        # (case, intent) → {"state": "ru
 EXPECTED_S = 90.0                            # assumed length of a run before any explanation has been timed
 
 
-def _subject(intent: str, subject_id: int) -> str:
-    """The audit label for a job's subject: an analysis for the summary intent, otherwise a case."""
-    return f"{'analysis' if intent == 'summarise_analysis' else 'case'} {subject_id}"
+def _subject(subject_id: int) -> str:
+    """The audit label for a job's subject."""
+    return f"case {subject_id}"
 
 
 def evidence_for(conn: sqlite3.Connection, subject_id: int, intent: str,
                  data_dir: Path | None = None, read: bool = False) -> dict:
-    """The evidence package an intent needs: the case's, or the whole analysis's for "Summarise this analysis"."""
+    """The evidence package of one case."""
     if intent not in prompt_maker.INTENTS:
         raise ValueError(f"Unknown intent {intent!r}.")
-    if intent == "summarise_analysis":
-        return prompt_maker.build_analysis_evidence(conn, subject_id, intent=intent)
     return prompt_maker.build_evidence(conn, subject_id, intent=intent,
                                        operational=_records(conn, subject_id, data_dir, read))
 
@@ -82,10 +80,6 @@ def _records(conn: sqlite3.Connection, case_id: int, data_dir: Path | None, read
 def cached(conn: sqlite3.Connection, evidence: dict, intent: str, model: str) -> sqlite3.Row | None:
     """The stored interpretation for this exact evidence, prompt, model and verifier version, if any."""
     key = prompt_maker.cache_key(evidence, intent, model)
-    if evidence["scope"] == "analysis":
-        return conn.execute(
-            "SELECT * FROM interpretations WHERE analysis_id = ? AND intent = ? AND evidence_hash = ? ORDER BY id DESC",
-            (evidence["analysis_id"], intent, key)).fetchone()
     return conn.execute(
         "SELECT * FROM interpretations WHERE case_id = ? AND intent = ? AND evidence_hash = ? ORDER BY id DESC",
         (evidence["case_id"], intent, key)).fetchone()
@@ -99,8 +93,6 @@ def generate(conn: sqlite3.Connection, subject_id: int, intent: str, backend: LL
     instead of building one with evidence_for()."""
     if evidence is None:
         evidence = evidence_for(conn, subject_id, intent, data_dir=data_dir, read=True)
-    if evidence["scope"] == "analysis" and evidence["n_cases"] == 0:
-        raise ValueError("This analysis has no cases to summarise.")
     backend = backend or backend_for(conn)
     hit = cached(conn, evidence, intent, backend.model)
     if hit is not None:
@@ -108,16 +100,15 @@ def generate(conn: sqlite3.Connection, subject_id: int, intent: str, backend: LL
     system, user = prompt_maker.messages(evidence, intent)
     # limits were measured on Ollama only and strict cloud schemas may reject them
     schema = prompt_maker.output_schema(evidence, limited=isinstance(backend, OllamaBackend))
-    model = SummaryOutput if evidence["scope"] == "analysis" else ExplainOutput
     with _llm_lock:
         started = time.monotonic()
         raw = _chat(backend, system, user, schema, stop)
-        out, error = parse(raw, model)
+        out, error = parse(raw, ExplainOutput)
         retried = out is None
         if retried:                          # check 1: one retry, told what was wrong
             raw = _chat(backend, system, f"{user}\n\nYour previous reply was rejected: {error}. "
                                          "Reply again with JSON that matches the schema exactly.", schema, stop)
-            out, error = parse(raw, model)
+            out, error = parse(raw, ExplainOutput)
         latency = time.monotonic() - started
     if out is None:
         verification = {"passed": False, "flags": [{"check": "schema", "text": "", "detail": error}]}
@@ -128,10 +119,8 @@ def generate(conn: sqlite3.Connection, subject_id: int, intent: str, backend: LL
     verification["schema_retry"] = retried
     cur = conn.execute(
         "INSERT INTO interpretations(case_id, analysis_id, intent, model, evidence_hash, output_json, "
-        "verification_json, created_at, latency_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (evidence.get("case_id") if evidence["scope"] == "case" else None,
-         evidence.get("analysis_id") if evidence["scope"] == "analysis" else None,
-         intent, backend.model, prompt_maker.cache_key(evidence, intent, backend.model),
+        "verification_json, created_at, latency_s) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?)",
+        (evidence["case_id"], intent, backend.model, prompt_maker.cache_key(evidence, intent, backend.model),
          json.dumps({"output": output, "evidence": evidence}), json.dumps(verification), db.utcnow(), latency))
     return cur.lastrowid
 
@@ -171,14 +160,14 @@ def start(db_path: Path, subject_id: int, intent: str, data_dir: Path | None = N
                 JOBS.pop(key, None)
         except Stopped:
             try:
-                db.audit(conn, None, "explanation_stopped", f"{_subject(intent, subject_id)} ({intent})")
+                db.audit(conn, None, "explanation_stopped", f"{_subject(subject_id)} ({intent})")
             finally:
                 with _jobs_lock:
                     JOBS.pop(key, None)
         except Exception as exc:  # noqa: BLE001 - shown on the AI page and in the process log
             with _jobs_lock:
                 JOBS[key] = {"state": "failed", "error": str(exc)[:300]}
-            db.audit(conn, None, "explanation_failed", f"{_subject(intent, subject_id)} ({intent}): {exc}"[:1000])
+            db.audit(conn, None, "explanation_failed", f"{_subject(subject_id)} ({intent}): {exc}"[:1000])
         finally:
             conn.close()
     threading.Thread(target=job, daemon=True).start()

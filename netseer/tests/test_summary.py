@@ -1,4 +1,4 @@
-"""Overall Summary facts: ranking, tie-breakers, grouping and the analysis summary."""
+"""Summary facts: ranking, tie-breakers, grouping and the analysis summary."""
 
 from __future__ import annotations
 

@@ -39,11 +39,11 @@ def test_cases_page_builds_and_shows_left_out_checksum(scored):
     assert client.get("/cases?rule=pair").text.count('data-href="/cases/') == 3
 
 
-def test_home_shows_top_cases(scored):
+def test_home_shows_do_first_and_devices(scored):
     client, conn = scored
     page = client.get("/")
     assert page.status_code == 200
-    assert "Top cases" in page.text and "Top 10 Devices at Risk" in page.text
+    assert "Do first" in page.text and "Top 10 Devices at Risk" in page.text
     assert "Worst case:" in page.text
 
 

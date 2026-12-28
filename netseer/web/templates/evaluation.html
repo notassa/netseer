@@ -103,6 +103,15 @@
   <p>{{ '%.2f' | format(result.target) }} is a project target, set after the first run. It is not a published pass mark.</p>
   <p>An unusable reply scores 0.</p>
   <p>Without retrieval, the model still gets the case facts from the database. With retrieval, it also gets knowledge base text and, where available, related network records.</p>
+  <h3>Where the methods come from</h3>
+  <ul>
+    <li>Share of required facts mentioned: nugget recall, Pradeep et al. (2025). Exact text matching simplifies Zhu et al. (2025).</li>
+    <li>Same model with and without retrieval: Islam and Saha (2026).</li>
+    <li>No-degradation rate: Cao et al. (2026).</li>
+    <li>Equal random sample of cases per severity band: Baltes and Ralph (2022).</li>
+    <li>Choosing a target: Sarmah et al. (2024) describe how to set one. They do not give the value {{ '%.2f' | format(result.target) }}.</li>
+    <li>NetSeer's own choices: the six required facts, the {{ '%.2f' | format(result.target) }} target, an unusable reply scoring 0, and the verifier flags.</li>
+  </ul>
 </div>
 {% endif %}
 {% endblock %}
