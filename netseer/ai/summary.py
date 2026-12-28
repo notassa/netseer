@@ -18,8 +18,14 @@ MAX_CASES = 3
 SSDP_CLASS = "SSDP discovery"      # its rule's classtype says denial of service, which discovery alone does not show
 SSDP_MEANING = "Devices looked for other devices on the network. This alone does not show an attack."
 
+# A case's review status (table case_reviews), joined on the case's key; it never orders or scores a case.
+REVIEW_COLS = ("COALESCE(r.status, 'New') AS review_status, r.note AS review_note, r.updated_at AS review_updated_at, "
+               "CASE WHEN r.status IN ('Reviewed', 'Closed') THEN MAX(0, c.n_alerts - r.n_alerts) ELSE 0 END AS new_alerts")
+REVIEW_JOIN = ("LEFT JOIN case_reviews r ON r.analysis_id = c.analysis_id AND r.src_ips_json = c.src_ips_json "
+               "AND r.dest_ips_json = c.dest_ips_json AND r.first_seen = c.first_seen")
+
 # Note cases sort last (NULL band counts as Note); among the rest, score then its tie-breakers decide.
-RANKED = """SELECT c.*,
+RANKED = f"""SELECT c.*, {REVIEW_COLS},
   (SELECT d.ip FROM devices d WHERE d.analysis_id = c.analysis_id AND d.ip IN
     (SELECT value FROM json_each(c.src_ips_json) UNION SELECT value FROM json_each(c.dest_ips_json))
     ORDER BY d.risk DESC, d.ip LIMIT 1) AS device_ip,
@@ -28,7 +34,7 @@ RANKED = """SELECT c.*,
     ORDER BY d.risk DESC, d.ip LIMIT 1) AS device_risk,
   COALESCE(json_array_length(c.evidence_json, '$.tactics'), 0) AS n_tactics,
   COALESCE(json_array_length(c.evidence_json, '$.signatures'), 0) AS n_signatures
-  FROM cases c WHERE c.analysis_id = ?
+  FROM cases c {REVIEW_JOIN} WHERE c.analysis_id = ?
   ORDER BY (c.band = 'Note' OR c.band IS NULL), c.score DESC, device_risk DESC, n_tactics DESC,
            n_signatures DESC, c.last_seen DESC, c.id"""
 

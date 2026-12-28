@@ -164,6 +164,20 @@ CREATE TABLE IF NOT EXISTS case_groups (
 CREATE INDEX IF NOT EXISTS idx_case_groups_case ON case_groups(case_id);
 CREATE INDEX IF NOT EXISTS idx_case_groups_group ON case_groups(group_id);   -- the cascade from alert_groups needs it
 
+-- A case's review status. Kept outside `cases` because re-analysis deletes and re-creates cases (new ids); the key is
+-- the case's (source, destination, first alert), which re-analysis reproduces. n_alerts = the case's alert count when saved.
+CREATE TABLE IF NOT EXISTS case_reviews (
+    analysis_id   INTEGER NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,
+    src_ips_json  TEXT NOT NULL,
+    dest_ips_json TEXT NOT NULL,
+    first_seen    TEXT NOT NULL,
+    status        TEXT NOT NULL CHECK (status IN ('New','Reviewed','Closed')),
+    note          TEXT,
+    n_alerts      INTEGER NOT NULL,
+    updated_at    TEXT NOT NULL,
+    PRIMARY KEY (analysis_id, src_ips_json, dest_ips_json, first_seen)
+);
+
 CREATE TABLE IF NOT EXISTS findings (
     id               INTEGER PRIMARY KEY,
     analysis_id      INTEGER NOT NULL REFERENCES analyses(id) ON DELETE CASCADE,

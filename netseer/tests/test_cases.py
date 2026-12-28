@@ -415,3 +415,154 @@ def test_findings_column_heads_have_help():
     from netseer.src.api.deps import COLUMN_HELP
     for head in ("Band", "Host", "Host role", "Category", "Signatures", "Peers", "Cases", "Span (UTC)"):
         assert head in COLUMN_HELP
+
+
+# ---- case review status ----
+
+def _case(client, conn, dest: str = "10.0.0.97") -> int:
+    """Build a one-alert case from a fresh source to `dest` and return its id."""
+    add_alert(conn, 300, "203.0.113.201", dest, sid=201, priority=2)
+    client.get("/cases")
+    return conn.execute("SELECT id FROM cases WHERE dest_ips_json LIKE ?", (f"%{dest}%",)).fetchone()["id"]
+
+
+def _review(client, cid: int, status: str = "Reviewed", note: str = "", token: str | None = None,
+            seen: int = 1):
+    token = csrf(client, f"/cases/{cid}") if token is None else token
+    return client.post(f"/cases/{cid}/review", data={"csrf_token": token, "status": status, "note": note, "seen": seen})
+
+
+def _n_cases(client, query: str = "") -> int:
+    return client.get(f"/cases{query}").text.count('data-href="/cases/')
+
+
+def test_review_saved_shown_and_audited(scored):
+    client, conn = scored
+    cid = _case(client, conn)
+    assert "Last changed" not in client.get(f"/cases/{cid}").text
+    assert _review(client, cid, "Reviewed", "  checked the host  ").status_code == 303
+    page = client.get(f"/cases/{cid}").text
+    assert "checked the host</textarea>" in page and "Last changed" in page and "<option selected>Reviewed" in page
+    row = conn.execute("SELECT status, note, n_alerts FROM case_reviews").fetchone()
+    assert tuple(row) == ("Reviewed", "checked the host", 1)
+    assert conn.execute("SELECT detail FROM audit_log WHERE action = 'case_review'").fetchone()[0] == f"case {cid}: Reviewed"
+    assert "Reviewed" in client.get("/cases").text
+
+
+def test_review_rejects_bad_input(scored):
+    client, conn = scored
+    cid = _case(client, conn)
+    assert _review(client, cid, "Bogus").status_code == 303
+    assert _review(client, cid, "Closed", "x" * 1001).status_code == 303
+    assert _review(client, cid, "Closed", token="wrong").status_code == 400
+    assert _review(client, 9999, "Closed").status_code == 404
+    assert conn.execute("SELECT COUNT(*) FROM case_reviews").fetchone()[0] == 0
+
+
+def test_user_role_can_save_review(scored):
+    client, conn = scored
+    cid = _case(client, conn)
+    client.post("/settings/users", data={"csrf_token": csrf(client, "/settings"), "username": "viewer",
+                                         "password": USER_PW, "confirm": USER_PW})
+    client.post("/logout", data={"csrf_token": csrf(client, "/settings")})
+    login(client, "viewer", USER_PW)
+    assert _review(client, cid, "Closed", "ok").status_code == 303
+    assert conn.execute("SELECT status FROM case_reviews").fetchone()[0] == "Closed"
+
+
+def test_status_filter_new_includes_cases_without_a_row(scored):
+    client, conn = scored
+    cid = _case(client, conn)
+    _review(client, cid, "Closed")
+    assert _n_cases(client) == 4 and _n_cases(client, "?status=Closed") == 1 and _n_cases(client, "?status=New") == 3
+    assert _n_cases(client, "?status=Reviewed") == 0 and _n_cases(client, "?status=bogus") == 4
+
+
+def test_review_survives_run_acp_and_clear_and_reinsert(scored):
+    from netseer.src.engine import ingest
+    from netseer.src.engine.acp import run_acp
+    client, conn = scored
+    cid = _case(client, conn)
+    _review(client, cid, "Closed", "benign")
+    run_acp(conn, 1)
+    assert "<option selected>Closed" in client.get(f"/cases/{cid}").text
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(alerts)") if r[1] != "id"]
+    names = ", ".join(cols)
+    alerts = conn.execute(f"SELECT {names} FROM alerts WHERE analysis_id = 1 ORDER BY id").fetchall()
+    ingest._clear_results(conn, 1)
+    add_alert(conn, -60, "203.0.113.250", "10.0.0.250", sid=250)   # an earlier case takes the old id
+    conn.executemany(f"INSERT INTO alerts({names}) VALUES ({', '.join('?' * len(cols))})", [tuple(a) for a in alerts])
+    run_acp(conn, 1)
+    new_id = conn.execute("SELECT id FROM cases WHERE dest_ips_json LIKE '%10.0.0.97%'").fetchone()["id"]
+    assert new_id != cid
+    page = client.get(f"/cases/{new_id}").text
+    assert "<option selected>Closed" in page and "benign</textarea>" in page
+
+
+def test_new_alerts_since_review(scored):
+    from netseer.src.engine.acp import run_acp
+    client, conn = scored
+    cid = _case(client, conn)
+    _review(client, cid, "Reviewed")
+    assert "new alert" not in client.get(f"/cases/{cid}").text
+    add_alert(conn, 301, "203.0.113.201", "10.0.0.97", sid=202, priority=2)
+    run_acp(conn, 1)
+    assert "1 new alert since you marked this Reviewed." in client.get(f"/cases/{cid}").text
+    assert "+1 new" in client.get("/cases").text
+    add_alert(conn, 302, "203.0.113.201", "10.0.0.97", sid=203, priority=2)
+    run_acp(conn, 1)
+    assert "2 new alerts since" in client.get(f"/cases/{cid}").text
+
+
+def test_alerts_that_arrive_before_saving_count_as_new(scored):
+    from netseer.src.engine.acp import run_acp
+    client, conn = scored
+    cid = _case(client, conn)
+    assert 'name="seen" value="1"' in client.get(f"/cases/{cid}").text
+    add_alert(conn, 301, "203.0.113.201", "10.0.0.97", sid=202, priority=2)
+    run_acp(conn, 1)
+    _review(client, cid, "Closed", seen=1)                # the user read the page before the second alert
+    assert "1 new alert since you marked this Closed." in client.get(f"/cases/{cid}").text
+    _review(client, cid, "Closed", seen=99)               # never above the real count
+    assert conn.execute("SELECT n_alerts FROM case_reviews").fetchone()[0] == 2
+
+
+def test_home_do_first_shows_status(scored):
+    client, conn = scored
+    client.get("/cases")
+    top = conn.execute("SELECT id FROM cases WHERE band = 'High' ORDER BY score DESC LIMIT 1").fetchone()["id"]
+    _review(client, top, "Closed")
+    assert '<span class="badge ok">Closed</span>' in client.get("/").text.split("Do first", 1)[1]
+
+
+def test_new_with_empty_note_removes_row_and_analysis_delete_cascades(scored):
+    client, conn = scored
+    cid = _case(client, conn)
+    _review(client, cid, "Reviewed", "n")
+    _review(client, cid, "New", "n")                      # New with a note keeps the row
+    assert conn.execute("SELECT COUNT(*) FROM case_reviews").fetchone()[0] == 1
+    _review(client, cid, "New", "")
+    assert conn.execute("SELECT COUNT(*) FROM case_reviews").fetchone()[0] == 0
+    _review(client, cid, "Closed")
+    conn.execute("DELETE FROM analyses WHERE id = 1")
+    assert conn.execute("SELECT COUNT(*) FROM case_reviews").fetchone()[0] == 0
+
+
+def test_review_note_is_escaped(scored):
+    client, conn = scored
+    cid = _case(client, conn)
+    _review(client, cid, "Reviewed", "<script>alert(1)</script>")
+    page = client.get(f"/cases/{cid}").text
+    assert "<script>alert(1)</script>" not in page and "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+
+
+def test_init_db_adds_case_reviews_to_an_existing_database(tmp_path):
+    path = tmp_path / "old.db"
+    db.init_db(path)
+    c = db.connect(path)
+    c.execute("DROP TABLE case_reviews")
+    c.close()
+    db.init_db(path)
+    c = db.connect(path)
+    assert c.execute("SELECT COUNT(*) FROM case_reviews").fetchone()[0] == 0
+    c.close()

@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% from "macros.html" import band_chip, traffic_card %}
+{% from "macros.html" import band_chip, traffic_card, review_chip %}
 {% block title %}Home{% endblock %}
 {% block content %}
 <h1>Home</h1>
@@ -51,7 +51,7 @@
         <strong>{% if overall.top_cases | length == 1 %}Triage this case first.{% else %}Triage these cases first.{% endif %}</strong> {% if overall.top_cases | length > 1 %}Check all of them quickly before you investigate one in depth.{% endif %} Do the hosts and times match activity you expect?
         <ul>
         {% for c in overall.top_cases %}
-          <li>{{ band_chip(c.band) }} <a href="/cases/{{ c.id }}#raw-alerts">{{ c.title }}</a> <span class="muted">{{ '{:,}'.format(c.n_alerts) }} alert{{ '' if c.n_alerts == 1 else 's' }} · {% if c.device_ip %}device risk {{ '%.0f' | format(100 * c.device_risk) }}% ({{ c.device_ip }}) · {% endif %}{{ c.n_tactics }} ATT&CK tactic{{ '' if c.n_tactics == 1 else 's' }} · {% if c.n_signatures >= 10 %}10 or more signatures{% else %}{{ c.n_signatures }} signature{{ '' if c.n_signatures == 1 else 's' }}{% endif %} · last seen {{ c.last_seen[:16] | replace('T', ' ') }} UTC</span></li>
+          <li>{{ band_chip(c.band) }} {{ review_chip(c.review_status, c.new_alerts) }} <a href="/cases/{{ c.id }}#raw-alerts">{{ c.title }}</a> <span class="muted">{{ '{:,}'.format(c.n_alerts) }} alert{{ '' if c.n_alerts == 1 else 's' }} · {% if c.device_ip %}device risk {{ '%.0f' | format(100 * c.device_risk) }}% ({{ c.device_ip }}) · {% endif %}{{ c.n_tactics }} ATT&CK tactic{{ '' if c.n_tactics == 1 else 's' }} · {% if c.n_signatures >= 10 %}10 or more signatures{% else %}{{ c.n_signatures }} signature{{ '' if c.n_signatures == 1 else 's' }}{% endif %} · last seen {{ c.last_seen[:16] | replace('T', ' ') }} UTC</span></li>
         {% endfor %}
         </ul>
         {% if overall.tied > 1 %}<p class="muted">{{ '{:,}'.format(overall.tied) }} cases share the top score. Ties are ordered by device risk, ATT&CK tactics, distinct signatures, then most recent activity.</p>{% endif %}

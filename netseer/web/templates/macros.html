@@ -32,6 +32,11 @@
 <span class="band {{ (band or 'note') | lower }}">{{ band or 'not scored' }}</span>
 {%- endmacro %}
 
+{# Case review status badge (New / Reviewed / Closed) plus "+n new" when alerts joined after it was marked. #}
+{% macro review_chip(status, new_alerts) -%}
+<span class="badge {{ {'Reviewed': 'info', 'Closed': 'ok'}.get(status, '') }}">{{ status }}</span>{% if new_alerts %} <span class="badge warn">+{{ new_alerts }} new</span>{% endif %}
+{%- endmacro %}
+
 {# Alert severity chip: priority 1/2/3 as high/medium/low, anything else as a note, or "unknown". #}
 {% macro severity_chip(priority) -%}
 {% if priority is none %}<span class="unknown">unknown</span>{% else %}<span class="band {{ {1: 'high', 2: 'medium', 3: 'low'}.get(priority, 'note') }}">{{ priority | severity }}</span>{% endif %}

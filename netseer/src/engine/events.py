@@ -31,6 +31,7 @@ EVENTS: dict[str, tuple[str, str, str]] = {
     "device_type": ("process", "info", "Device type changed"),
     "analysis_renamed": ("process", "info", "Analysis renamed"),
     "analysis_note": ("process", "info", "Note saved"),
+    "case_review": ("process", "info", "Case status saved"),
     "analysis_deleted": ("process", "warning", "Analysis deleted"),
     "config_changed": ("process", "info", "NetSeer configuration changed"),
     "process_log_cleared": ("process", "warning", "Process log cleared"),

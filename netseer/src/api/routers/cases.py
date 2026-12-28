@@ -6,10 +6,13 @@ import json
 import sqlite3
 from collections import Counter, defaultdict
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 
 from netseer.ai import guidance
-from netseer.src.api.deps import distinct_values, get_db, layout_context, page_qs, render, require_user, templates
+from netseer.ai.summary import REVIEW_COLS, REVIEW_JOIN
+from netseer.src.api.deps import (distinct_values, get_db, layout_context, page_qs, redirect, render, require_user,
+                                  templates, verify_csrf)
+from netseer.src.database.db import audit, utcnow
 from netseer.src.engine import scorer
 from netseer.src.engine.acp import ensure_acp
 from netseer.src.engine.constants import BANDS, DEVICE_TYPE_LABEL, MITRE_TACTICS
@@ -23,6 +26,8 @@ BAND_RANK = "CASE band " + " ".join(f"WHEN '{b}' THEN {i}" for i, b in enumerate
 RULES = ("pair", "multi-tactic")
 TIMELINE_GROUPS = 30            # busiest groups drawn on the timeline until "Show all groups"
 RAW_ALERTS = 200
+STATUSES = ("New", "Reviewed", "Closed")
+MAX_NOTE_LEN = 1000
 FINDINGS_PAGE = 10             # findings rows per page on the Cases page
 
 
@@ -123,8 +128,9 @@ def _how_it_works(conn: sqlite3.Connection, row, evidence: dict, factors: dict, 
 
 def case_rows(conn: sqlite3.Connection, analysis_id: int, where: str = "", args: tuple = (),
                   limit: int | None = None) -> list[dict]:
-    """Cases ordered by band then score (A5.3), with host lists decoded."""
-    sql = (f"SELECT * FROM cases WHERE analysis_id = ?{where} ORDER BY {BAND_RANK}, score DESC, first_seen, id"
+    """Cases ordered by band then score (A5.3), with host lists decoded and review status joined (`where` uses c.)."""
+    sql = (f"SELECT c.*, {REVIEW_COLS} FROM cases c {REVIEW_JOIN} WHERE c.analysis_id = ?{where} "
+           f"ORDER BY {BAND_RANK}, c.score DESC, c.first_seen, c.id"
            + (f" LIMIT {int(limit)}" if limit else ""))
     return [dict(r) | {"src_ips": json.loads(r["src_ips_json"]), "dest_ips": json.loads(r["dest_ips_json"]),
                        "band_rank": BANDS.index(r["band"]) if r["band"] in BANDS else len(BANDS)}
@@ -164,11 +170,14 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     params = {k: v for k, v in request.query_params.items() if v}
     clauses, args = [], []
     if params.get("q"):
-        clauses.append("(title LIKE ? OR src_ips_json LIKE ? OR dest_ips_json LIKE ?)")
+        clauses.append("(c.title LIKE ? OR c.src_ips_json LIKE ? OR c.dest_ips_json LIKE ?)")
         args += [f"%{params['q']}%"] * 3
     if params.get("band") in BANDS:
         clauses.append("band = ?")
         args.append(params["band"])
+    if params.get("status") in STATUSES:
+        clauses.append("COALESCE(r.status, 'New') = ?")
+        args.append(params["status"])
     if params.get("rule") in RULES:
         clauses.append("(',' || rule || ',') LIKE ?")
         args.append(f"%,{params['rule']},%")
@@ -200,7 +209,7 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         "findings": findings, "total_findings": total_findings, "findings_page": findings_page,
         "finding_pages": finding_pages, "findings_qs": page_qs(params, "findings_page"),
         "shared_host": shared_host, "shared_host_sources": _rule_sources(shared_host),
-        "bands": BANDS, "rules": [{"id": r, "name": RULE_DEFS[r].name} for r in RULES],
+        "bands": BANDS, "statuses": STATUSES, "rules": [{"id": r, "name": RULE_DEFS[r].name} for r in RULES],
         "rule_names": {r: RULE_DEFS[r].name for r in RULES},
         "left_out": left_out, "case_window_h": CASE_WINDOW_H,
         "ssdp_title": SSDP_DISCOVERY_TITLE, "evidence_limit": guidance.EVIDENCE_LIMIT,
@@ -219,7 +228,7 @@ def case_detail(case_id: int, request: Request, conn: sqlite3.Connection = Depen
                             "(SELECT analysis_id FROM cases WHERE id = ?)", (case_id,)).fetchone()
     ensure_acp(conn, analysis)
     conn.execute("BEGIN")  # Keep the case and its group IDs in one snapshot during a live rebuild.
-    row = conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone()
+    row = conn.execute(f"SELECT c.*, {REVIEW_COLS} FROM cases c {REVIEW_JOIN} WHERE c.id = ?", (case_id,)).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="No such case.")
     factors = json.loads(row["factors_json"] or "{}")
@@ -262,4 +271,33 @@ def case_detail(case_id: int, request: Request, conn: sqlite3.Connection = Depen
         "how_it_works": _how_it_works(conn, row, evidence, factors, groups),
         "first_check": guidance.case_alert_check(),
         "evidence_limit": guidance.EVIDENCE_LIMIT,
+        "statuses": STATUSES, "max_note_len": MAX_NOTE_LEN,
     })
+
+
+@router.post("/cases/{case_id}/review", dependencies=[Depends(verify_csrf)])
+def save_review(case_id: int, status: str = Form(""), note: str = Form(""), seen: int = Form(...), user=Depends(require_user),
+                conn: sqlite3.Connection = Depends(get_db)):
+    """Save a case's review status and note (any signed-in user). It never changes score, band or ranking.
+
+    `seen` is the alert count on the page the user read, so alerts that arrived since then still show as new.
+    """
+    if conn.execute("SELECT 1 FROM cases WHERE id = ?", (case_id,)).fetchone() is None:
+        raise HTTPException(status_code=404, detail="No such case.")
+    note = note.strip()
+    if status not in STATUSES:
+        return redirect(f"/cases/{case_id}", "error", "Choose New, Reviewed or Closed.")
+    if len(note) > MAX_NOTE_LEN:
+        return redirect(f"/cases/{case_id}", "error", f"A note can be at most {MAX_NOTE_LEN} characters.")
+    key = "analysis_id, src_ips_json, dest_ips_json, first_seen"
+    if status == "New" and not note:
+        conn.execute(f"DELETE FROM case_reviews WHERE ({key}) IN (SELECT {key} FROM cases WHERE id = ?)", (case_id,))
+    else:
+        conn.execute(
+            f"INSERT INTO case_reviews({key}, status, note, n_alerts, updated_at) "
+            f"SELECT {key}, ?, ?, MIN(n_alerts, MAX(0, ?)), ? FROM cases WHERE id = ? "
+            "ON CONFLICT DO UPDATE SET status = excluded.status, note = excluded.note, "
+            "n_alerts = excluded.n_alerts, updated_at = excluded.updated_at",
+            (status, note or None, seen, utcnow(), case_id))
+    audit(conn, user["id"], "case_review", f"case {case_id}: {status}")
+    return redirect(f"/cases/{case_id}", "ok", "Case status saved.")

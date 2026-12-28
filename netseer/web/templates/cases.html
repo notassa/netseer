@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% from "macros.html" import search_input, reset_sort, band_chip %}
+{% from "macros.html" import search_input, reset_sort, band_chip, review_chip %}
 {% block title %}Cases{% endblock %}
 {% block content %}
 <h1>Cases</h1>
@@ -76,6 +76,10 @@
     <select id="f-band" name="band"><option value="">any</option>
       {% for b in bands %}<option {{ 'selected' if params.band == b }}>{{ b }}</option>{% endfor %}
     </select></div>
+  <div><label for="f-status">Status</label>
+    <select id="f-status" name="status"><option value="">any</option>
+      {% for s in statuses %}<option {{ 'selected' if params.status == s }}>{{ s }}</option>{% endfor %}
+    </select></div>
   <div><label for="f-rule">Rule</label>
     <select id="f-rule" name="rule"><option value="">any</option>
       {% for r in rules %}<option value="{{ r.id }}" {{ 'selected' if params.rule == r.id }}>{{ r.name }}</option>{% endfor %}
@@ -84,7 +88,7 @@
 </form>
 <div class="table-wrap">
 <table class="data sortable" id="cases-table">
-  <thead><tr><th data-key="id">Case ID</th><th data-key="band">Band</th><th data-key="score">Score</th><th data-key="title">Title</th><th data-key="rule">Rule</th><th data-key="hosts">Hosts</th><th data-key="span">Span (UTC)</th><th data-key="alerts">Alerts</th></tr></thead>
+  <thead><tr><th data-key="id">Case ID</th><th data-key="band">Band</th><th data-key="score">Score</th><th data-key="title">Title</th><th data-key="rule">Rule</th><th data-key="hosts">Hosts</th><th data-key="span">Span (UTC)</th><th data-key="alerts">Alerts</th><th data-key="status">Status</th></tr></thead>
   <tbody id="cases-rows" data-live>
   {% for i in rows %}
   <tr class="clickable" data-href="/cases/{{ i.id }}">
@@ -97,9 +101,10 @@
         → {{ i.dest_ips[:3] | join(', ') }}{% if i.dest_ips | length > 3 %} +{{ i.dest_ips | length - 3 }}{% endif %}</td>
     <td data-sort="{{ i.first_seen }}">{{ i.first_seen[:19] | replace('T', ' ') }}<br><span class="muted">to {{ i.last_seen[:19] | replace('T', ' ') }}</span></td>
     <td>{{ i.n_alerts }}</td>
+    <td data-sort="{{ i.review_status }}">{{ review_chip(i.review_status, i.new_alerts) }}</td>
   </tr>
   {% else %}
-  <tr><td colspan="8" class="muted">{% if total %}No cases match.{% else %}No cases in this analysis.{% endif %}</td></tr>
+  <tr><td colspan="9" class="muted">{% if total %}No cases match.{% else %}No cases in this analysis.{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table>

@@ -104,6 +104,8 @@ alert_groups(id PK, analysis_id, src_ip, dest_ip, sid, signature, classtype, pro
 cases(id PK, analysis_id, title, rule, src_ips_json, dest_ips_json, first_seen, last_seen, n_alerts,
           likelihood REAL, impact REAL, band, score REAL, factors_json, evidence_json)
 case_groups(case_id, group_id)   -- indexed on each column
+case_reviews(analysis_id, src_ips_json, dest_ips_json, first_seen, status New/Reviewed/Closed, note, n_alerts, updated_at,
+         PK(analysis_id, src_ips_json, dest_ips_json, first_seen))   -- kept when results are cleared; no row = New
 findings(id PK, analysis_id, rule, role, host, category, anchor_alert_id, first_seen, last_seen, band, n_alerts, n_signatures,
          n_peers, UNIQUE(analysis_id, rule, role, host, category, anchor_alert_id))   -- smallest member alert id keeps the id on rebuilds
 finding_cases(finding_id, case_id)   -- indexed on case_id

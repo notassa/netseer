@@ -15,13 +15,12 @@ Kept in step with `docs/README.md`, which has the details.
 
 1. **Home top row:** make the Alerts, Cases and Devices tiles links, and move the case band counts up beside them.
 
-Not queued, needs the owner's decision first: case status (New / Reviewed / Closed, plus a note; schema change). Maybe later: "new since last session" for devices and signatures.
+Maybe later: "new since last session" for devices and signatures.
 
 Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Inbox
-- clear up dump.md queue.
-- idea: review how docs/20feb_zeek_ground_truth can be implemented for ground truth testing on CTU-SME-11 dataset (session 24)
+- idea: analyze docs/20feb_zeek_ground_truth files (CTU-SME-11 / session 24 dataset's ground truth) into a file that can be refered
 
 ## Reviewed
 
