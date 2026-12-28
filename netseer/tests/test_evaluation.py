@@ -150,6 +150,7 @@ def test_saved_explanation_is_scored_without_results_file(case):
     assert ("Meets target" if score >= 0.8 else "Below target") in page.text
     assert all(name in page.text for name in missing)
     assert f'href="/ai?interpretation={iid}"' in page.text
+    assert f"<td>#{iid}</td>" in page.text
 
 
 def test_unusable_reply_scores_zero_and_lowers_mean(case):
