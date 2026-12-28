@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-28)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 591 passed (2026-12-28, `docs/history/build-record.md`).
+- **Last recorded full test run:** 592 passed (2026-12-28, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -31,7 +31,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-1. **Home top row** (approved for the queue 2026-12-28): in `netseer/web/templates/home.html`, make the Alerts, Cases and Devices tiles in `#home-stats` link to `/alerts`, `/cases` and `/devices`, and move the band counts (links to `/cases?band=…`) from the bottom of **Do first** up beside the tiles. No schema change. Update CONCEPTS A10 (Home row). Finish check: a test for the links and the band counts, the full suite, and a browser check on a database copy, wide and narrow.
+Nothing queued. The Home top row was finished 2026-12-28.
 
 Maybe later: "new since last session" for devices and signatures, only between sessions of the same network.
 

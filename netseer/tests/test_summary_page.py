@@ -24,6 +24,18 @@ def test_home_found_table_and_counts(case):
         assert label in page.text
 
 
+def test_home_top_row_links_and_band_counts(case):
+    client, conn, _ = case
+    text = client.get("/").text
+    top, rest = text.split('id="home-stats"', 1)[1].split("Generate PDF Report", 1)
+    for page in ("alerts", "cases", "devices"):
+        assert f'<a class="stat" href="/{page}">' in top
+    for band, n in conn.execute("SELECT band, COUNT(*) FROM cases WHERE analysis_id = 1 GROUP BY band").fetchall():
+        after = top.split(f'href="/cases?band={band}"', 1)[1].split("</a>", 1)[0]
+        assert f'<span class="muted">{n}</span>' in after
+    assert "/cases?band=" not in rest
+
+
 def test_home_top_cases_with_tie_sentence(case):
     client, conn, _ = case
     add_alert(conn, 0, "203.0.113.10", "10.0.0.5", sid=41, priority=1, classtype="attempted-admin")
