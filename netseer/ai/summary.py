@@ -96,6 +96,8 @@ def report_period(conn: sqlite3.Connection, analysis_id: int) -> str:
     for row in conn.execute("SELECT detail_json FROM analysis_info WHERE analysis_id = ? AND kind = 'capture'",
                             (analysis_id,)):
         for f in json.loads(row["detail_json"] or "{}").get("files", []):
+            if not isinstance(f, dict):         # overlap and duplicate findings list plain file names
+                continue
             if isinstance(f.get("start"), (int, float)) and isinstance(f.get("end"), (int, float)):
                 starts.append(f["start"])
                 ends.append(f["end"])

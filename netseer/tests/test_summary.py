@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from netseer.ai.summary import analysis_summary, ranked_cases, summary_cases
+from netseer.ai.summary import analysis_summary, ranked_cases, report_period, summary_cases
 from netseer.src.database import db
 from netseer.tests.test_auth import admin_client  # noqa: F401 - fixture
 
@@ -115,3 +115,14 @@ def test_empty_analysis_summary(conn):
     s = analysis_summary(conn, 2)
     assert s["classes"] == [] and s["top_cases"] == []
     assert s["tied"] == 0 and s["more"] == 0 and s["top_band"] is None
+
+
+def test_report_period_with_overlapping_capture_files(conn):
+    a = conn.execute("INSERT INTO analyses(name, mode, status, created_at) VALUES ('x', 'offline', 'done', ?)",
+                     (TS,)).lastrowid
+    for detail in ({"files": [{"name": "a.pcap", "start": 1750000000.0, "end": 1750000060.0},
+                              {"name": "b.pcap", "start": 1750000030.0, "end": 1750000120.0}]},
+                   {"files": ["a.pcap", "b.pcap"], "seconds": 30}):
+        conn.execute("INSERT INTO analysis_info(analysis_id, kind, level, title, detail_json, created_at) "
+                     "VALUES (?, 'capture', 'info', 't', ?, ?)", (a, json.dumps(detail), TS))
+    assert report_period(conn, a) == "Capture · 2025-06-15 15:06 to 2025-06-15 15:08 UTC"

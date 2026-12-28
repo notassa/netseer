@@ -1,9 +1,10 @@
 # NetSeer — progress
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-28] Overall Summary and Home no longer crash on sessions with overlapping or duplicate capture files; 562 tests
 - [2026-12-27] Import one Suricata eve.json as its own offline session, without a Suricata run; 561 tests
 - [2026-12-27] Alerts page lists the 10 rarest signatures with links to their alerts; 548 tests
 - [2026-12-27] Network map shows alert direction: arrows on red links and sent / received per host; 544 tests
