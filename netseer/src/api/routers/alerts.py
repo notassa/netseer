@@ -163,7 +163,25 @@ def alerts_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     selected = ctx["selected"]
     if selected is None:
         return render(request, "alerts.html", ctx)
-    params: dict = {k: v for k, v in request.query_params.items() if v and k not in TICKS}
+    overview = request.query_params.get("tab") == "overview"
+    all_alerts = conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (selected["id"],)).fetchone()[0]
+    tabs = [("/alerts", "Alerts", all_alerts, not overview), ("/alerts?tab=overview", "Overview", None, overview)]
+    if overview:
+        minutes = default_bin_minutes(conn, selected["id"])
+        return render(request, "alerts.html", {
+            **ctx, "tab": "overview", "tabs": tabs, "all_alerts": all_alerts,
+            "bin_minutes": minutes,
+            "bin_label": f"{minutes // 60} h" if minutes % 60 == 0 else f"{minutes} min",
+            "packets": packet_series(conn, selected["id"], minutes),
+            "alert_counts": alert_series(conn, selected["id"], minutes),
+            "top_devices": top_devices(conn, selected["id"]),
+            "top_ports": top_ports(conn, selected["id"]),
+            "rarest": rarest_signatures(conn, selected["id"]),
+            "device_types": DEVICE_TYPE_LABEL,
+            "mix": alert_mix(conn, selected["id"]),
+        })
+    # "tab" is not a filter; the Alerts tab is the default, so no other tab key needs carrying.
+    params: dict = {k: v for k, v in request.query_params.items() if v and k not in (*TICKS, "tab")}
     params |= {k: vs for k in TICKS if (vs := [v for v in request.query_params.getlist(k) if v])}
     filter_notes = _clean_filters(params)
     where, args = _filters(params, conn, selected["id"])
@@ -175,10 +193,11 @@ def alerts_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         f"ORDER BY {order_by(params, ALERT_SORT, 'ts')}, id LIMIT ? OFFSET ?",
         (selected["id"], *args, pg["limit"], pg["offset"]),
     ).fetchall()
-    minutes = default_bin_minutes(conn, selected["id"])
-    bin_label = f"{minutes // 60} h" if minutes % 60 == 0 else f"{minutes} min"
     return render(request, "alerts.html", {
         **ctx,
+        "tab": "alerts",
+        "tabs": tabs,
+        "all_alerts": all_alerts,
         "rows": rows,
         "total": total,
         "pg": pg,
@@ -192,15 +211,6 @@ def alerts_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
                   "proto": distinct_values(conn, "SELECT proto AS v FROM alerts WHERE analysis_id = ?",
                                            (selected["id"],))},
         "n_filters": sum(k in params for k in FILTER_KEYS),
-        "bin_minutes": minutes,
-        "bin_label": bin_label,
-        "packets": packet_series(conn, selected["id"], minutes),
-        "alert_counts": alert_series(conn, selected["id"], minutes),
-        "top_devices": top_devices(conn, selected["id"]),
-        "top_ports": top_ports(conn, selected["id"]),
-        "rarest": rarest_signatures(conn, selected["id"]),
-        "device_types": DEVICE_TYPE_LABEL,
-        "mix": alert_mix(conn, selected["id"]),
         "options": {col: distinct_values(conn, f"SELECT {col} AS v FROM alerts WHERE analysis_id = ?", (selected["id"],))
                     for col in ("signature", "src_ip", "dest_ip", "sid")},
     })

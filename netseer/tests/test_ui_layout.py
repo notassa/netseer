@@ -19,7 +19,7 @@ def test_sidebar_rail_markup_and_no_stored_state(analysed):
     client, _ = analysed
     page = client.get("/alerts").text
     assert 'class="rail"' in page
-    assert page.count('aria-current="page"') == 1
+    assert page.count('aria-current="page"') == 2        # sidebar link + the open page tab
     assert 'id="sidebar-toggle" type="button" aria-expanded="false"' in page
     js = client.get("/static/js/app.js").text
     for text in (page, js):
@@ -54,8 +54,9 @@ def test_live_refresh_shown_only_for_running_live(analysed):
     client, conn = analysed
     page = client.get("/alerts").text
     assert 'id="live-refresh"' not in page
-    assert all(m in page for m in ('id="alerts-count" data-live', 'id="alerts-rows" data-live',
-                                   'id="alerts-top-devices" data-live', 'id="alerts-mix-data"'))
+    assert all(m in page for m in ('id="alerts-count" data-live', 'id="alerts-rows" data-live', 'id="page-tabs" data-live'))
+    ov = client.get("/alerts?tab=overview").text
+    assert all(m in ov for m in ('id="alerts-top-devices" data-live', 'id="alerts-mix-data"'))
 
     conn.execute("UPDATE analyses SET mode='live', status='running' WHERE id=1")
     topbar = client.get("/alerts").text.split('<header class="topbar">', 1)[1].split("</header>", 1)[0]
@@ -72,12 +73,13 @@ def test_live_refresh_shown_only_for_running_live(analysed):
     assert 'id="live-refresh"' not in page
 
 
-def test_alerts_overview_open_ahead_of_alert_table(analysed):
+def test_alerts_tabs_replace_overview_disclosure(analysed):
     client, _ = analysed
     page = client.get("/alerts").text
-    assert re.search(r'<details id="alerts-overview"[^>]*\bopen\b', page)
-    assert page.index('id="alerts-overview"') < page.index('id="alerts-table-heading"')
-    assert 'href="#alerts-table-heading"' in page
+    assert 'id="alerts-overview"' not in page and "Jump to alert table" not in page
+    assert '<nav class="tabs" id="page-tabs"' in page and 'href="/alerts?tab=overview"' in page
+    assert '<details class="filter-frame" open>' in page
+    assert 'id="alerts-overview"' not in client.get("/alerts?tab=overview").text
 
 
 def test_case_detail_live_regions(analysed):

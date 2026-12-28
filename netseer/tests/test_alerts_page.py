@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 from netseer.src.api.routers.alerts import rarest_signatures, top_ports
@@ -39,7 +40,7 @@ def test_alerts_page_shows_top_ports(admin_client):  # noqa: F811
     c.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 'a', 'offline', 'done', 'x')")
     add_alert(c, 0, "203.0.113.9", "10.0.0.5", sid=1, dest_port=6881, proto="TCP")
     admin_client.cookies.set("netseer_analysis", "1")
-    assert "Top targeted ports" in admin_client.get("/alerts").text
+    assert "Top targeted ports" in admin_client.get("/alerts?tab=overview").text
     c.close()
 
 
@@ -77,7 +78,48 @@ def test_alerts_page_shows_rarest_signatures(admin_client):  # noqa: F811
     c.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 'a', 'offline', 'done', 'x')")
     add_alert(c, 0, "203.0.113.9", "10.0.0.5", sid=2100498, dest_port=6881, proto="TCP")
     admin_client.cookies.set("netseer_analysis", "1")
-    html = admin_client.get("/alerts").text
+    html = admin_client.get("/alerts?tab=overview").text
     assert "Rarest signatures" in html
     assert "/alerts?sid=2100498" in html
+    c.close()
+
+
+def _seed(admin_client):
+    c = db.connect(admin_client.app.state.db_path)
+    c.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 'a', 'offline', 'done', 'x')")
+    add_alert(c, 0, "203.0.113.9", "10.0.0.5", sid=2100498, dest_port=6881, proto="TCP")
+    add_alert(c, 1, "203.0.113.9", "10.0.0.5", sid=2100499, dest_port=80, proto="TCP")
+    admin_client.cookies.set("netseer_analysis", "1")
+    return c
+
+
+def test_default_tab_has_table_no_charts_and_overview_the_reverse(admin_client):  # noqa: F811
+    c = _seed(admin_client)
+    page = admin_client.get("/alerts").text
+    assert 'id="alerts-table"' in page and 'id="alerts-rows"' in page
+    assert 'id="alerts-chart"' not in page and 'id="alerts-mix-data"' not in page
+    ov = admin_client.get("/alerts?tab=overview").text
+    assert 'id="alerts-chart"' in ov and 'id="alerts-mix-data"' in ov and "Top targeted ports" in ov
+    assert 'id="alerts-table"' not in ov and 'id="alert-modal"' not in ov
+    assert 'id="alerts-table"' in admin_client.get("/alerts?tab=bogus").text
+    c.close()
+
+
+def test_signature_column_after_time_and_sortable(admin_client):  # noqa: F811
+    c = _seed(admin_client)
+    page = admin_client.get("/alerts").text
+    head = page.split('id="alerts-table"', 1)[1].split("</thead>", 1)[0]
+    assert re.findall(r'data-key="([^"]+)"', head) == \
+        ["id", "time", "signature", "src", "dest", "proto", "class", "severity"]
+    first = lambda url: admin_client.get(url).text.split('id="alerts-rows"', 1)[1].split("<tr", 2)[1]
+    assert "Signature 2100498" in first("/alerts?sort=signature&dir=asc")
+    assert "Signature 2100499" in first("/alerts?sort=signature&dir=desc")
+    c.close()
+
+
+def test_tab_is_not_a_filter_or_chip(admin_client):  # noqa: F811
+    c = _seed(admin_client)
+    page = admin_client.get("/alerts?tab=alerts&sid=2100498").text
+    assert page.count('aria-label="Remove filter') == 1                      # only the SID chip
+    assert "Remove filter Tab" not in page and "(1 matching)" in page
     c.close()

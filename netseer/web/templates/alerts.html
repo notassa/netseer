@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% from "macros.html" import search_input, reset_sort, pager, severity_chip %}
+{% from "macros.html" import search_input, reset_sort, pager, severity_chip, page_tabs %}
 {% block title %}Alerts{% endblock %}
 {% macro unk(v) %}{% if v is none or v == "" %}<span class="unknown">unknown</span>{% else %}{{ v }}{% endif %}{% endmacro %}
 {% block content %}
@@ -16,15 +16,14 @@
   </div>
 {% endmacro %}
 
-<details id="alerts-overview" class="section-disclosure" open>
-<summary>Alert overview</summary>
-<p class="row-actions"><a href="#alerts-table-heading">Jump to alert table</a></p>
+{{ page_tabs("Alerts views", tabs) }}
+{% if tab == "overview" %}
 <div class="grid alert-overview">
 {{ series_card("packets", "Packets", packets, "No flow records yet.") }}
 {{ series_card("alerts", "Alerts", alert_counts, "No alerts in this analysis.") }}
   <div class="card">
     <h2 style="margin-top:0">Detected Alert Classes</h2>
-    {% if total or mix.classtype %}
+    {% if all_alerts or mix.classtype %}
     <div class="row-actions" style="margin-bottom:.5rem">
       <button class="btn small primary" data-mix="classtype">By classtype</button>
       <button class="btn small" data-mix="priority">By severity</button>
@@ -81,8 +80,7 @@
     </div>
   </div>
 </div>
-</details>
-
+{% else %}
 <div class="table-tools">
   <h2 id="alerts-table-heading">Alert table <span class="muted" id="alerts-count" data-live style="font-weight:normal">({{ total }} matching)</span></h2>
 </div>
@@ -90,7 +88,7 @@
 <p class="row-actions">{% for c in chips %}<a class="badge info" href="/alerts?{{ c.qs }}" aria-label="Remove filter {{ c.label }}" title="Remove filter">{{ c.label }} ×</a>{% endfor %}</p>
 {% endif %}
 {% if filter_notes %}<p class="muted" role="status">Ignored: {{ filter_notes | join(", ") }}</p>{% endif %}
-<details class="filter-frame" {{ 'open' if n_filters or filter_notes }}>
+<details class="filter-frame" open>
 <summary>Filters{% if n_filters %} <span class="badge info">{{ n_filters }} active</span>{% endif %}</summary>
 <form method="get" action="/alerts">
   <div class="filters">
@@ -115,12 +113,13 @@
 </details>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Alerts table, scrollable">
 <table class="data sortable" id="alerts-table" data-server-sort>
-  <thead><tr><th data-key="id">Alert ID</th><th data-key="time">Time (UTC)</th><th data-key="src">Source</th><th data-key="dest">Destination</th><th data-key="proto">Proto</th><th data-key="class">Class</th><th data-key="severity">Severity</th></tr></thead>
+  <thead><tr><th data-key="id">Alert ID</th><th data-key="time">Time (UTC)</th><th data-key="signature" style="min-width:14rem">Signature</th><th data-key="src">Source</th><th data-key="dest">Destination</th><th data-key="proto">Proto</th><th data-key="class">Class</th><th data-key="severity">Severity</th></tr></thead>
   <tbody id="alerts-rows" data-live>
   {% for a in rows %}
   <tr class="clickable" data-alert="{{ a.id }}" data-direction="{{ a.direction or '' }}" tabindex="0" role="button" aria-haspopup="dialog" aria-label="Open details for alert {{ a.id }}" title="Show alert details">
     <td>{{ a.id }}</td>
     <td>{{ a.ts[:19] | replace('T', ' ') if a.ts else '' }}</td>
+    <td style="white-space:normal;min-width:14rem">{{ unk(a.signature) }}</td>
     <td>{{ unk(a.src_ip) }}{% if a.src_port %}:{{ a.src_port }}{% endif %}</td>
     <td>{{ unk(a.dest_ip) }}{% if a.dest_port %}:{{ a.dest_port }}{% endif %}</td>
     <td>{{ a.proto or '' }}{% if a.app_proto %}/{{ a.app_proto }}{% endif %}</td>
@@ -128,17 +127,18 @@
     <td>{{ severity_chip(a.priority) }}</td>
   </tr>
   {% else %}
-  <tr><td colspan="7" class="muted">No alerts match.</td></tr>
+  <tr><td colspan="8" class="muted">No alerts match.</td></tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
 {{ pager(pg, qs, noun="alerts") }}
-
+{% endif %}
 {% endif %}
 {% endblock %}
 
 {% block modals %}
+{% if selected and tab == "alerts" %}
 <div class="modal-backdrop" id="alert-modal" role="dialog" aria-modal="true" aria-labelledby="alert-modal-title">
   <div class="modal">
     <header style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1rem">
@@ -151,10 +151,11 @@
     <textarea id="alert-raw" readonly rows="14" style="width:100%;font-family:monospace" aria-label="Raw eve.json record"></textarea>
   </div>
 </div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
-{% if selected %}
+{% if selected and tab == "overview" %}
 <script src="/static/vendor/chart.umd.min.js"></script>
 <script src="/static/js/binsettings.js"></script>
 <script src="/static/js/chartscroll.js"></script>
@@ -173,8 +174,6 @@
   const binMinutes = {{ bin_minutes }};
   const binLabel = m => (m % 60 === 0 ? `${m / 60} h` : `${m} min`);
   const seriesAppliers = [];
-  let mixChart = null;
-  let portsChart = null;
   document.querySelectorAll(".chart-box[data-series]").forEach(box => {
     const key = box.dataset.series, [rows, api, color] = series[key];
     const card = box.closest(".card");
@@ -251,7 +250,6 @@
       show(currentKind);
     });
     show("classtype");
-    mixChart = chart;
   }
 
   let ports = JSON.parse(document.getElementById("alerts-ports-data").textContent);
@@ -279,17 +277,13 @@
       show();
     });
     show();
-    portsChart = chart;
   }
 
-  // The overview starts open but can be collapsed, so resize the mix chart when reopened.
-  const overview = document.getElementById("alerts-overview");
-  if (overview) {
-    overview.addEventListener("toggle", () => {
-      if (overview.open) requestAnimationFrame(() => { if (mixChart) mixChart.resize(); if (portsChart) portsChart.resize(); });
-    });
-  }
-
+})();
+</script>
+{% elif selected %}
+<script>
+(function () {
   const backdrop = document.getElementById("alert-modal");
   const modalTitle = document.getElementById("alert-modal-title");
   const modalBody = document.getElementById("alert-body");
@@ -328,13 +322,13 @@
     const alert = rec.alert || {};
     const meta = alert.metadata || {};
     const sev = document.createDocumentFragment();
-    row.cells[6].childNodes.forEach(n => sev.appendChild(n.cloneNode(true)));
+    row.cells[7].childNodes.forEach(n => sev.appendChild(n.cloneNode(true)));
     addSection(modalBody, "What happened", [
       ["Signature", fieldText(alert.signature)],
       ["SID", fieldText(alert.signature_id)],
       ["Revision", fieldText(alert.rev)],
       ["Category", fieldText(alert.category)],
-      ["Class", row.cells[5].textContent.trim()],
+      ["Class", row.cells[6].textContent.trim()],
       ["Severity", sev],
       ["Action", fieldText(alert.action)],
     ]);

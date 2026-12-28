@@ -426,7 +426,7 @@ def test_two_uploads_into_one_session_span_both_files_and_rename_persists(client
     sids = {r["sid"]: r["ts"] for r in conn.execute("SELECT sid, ts FROM alerts WHERE analysis_id = ?", (analysis["id"],))}
     assert sids[2100498].startswith("2025-10-09T08:53")     # from part A
     assert sids[2024364].startswith("2025-10-09T09:53")     # from part B
-    page = client.get("/alerts").text
+    page = client.get("/alerts").text + client.get("/alerts?tab=overview").text   # table + overview tab
     assert "GPL ATTACK_RESPONSE id check returned root" in page and "Detected Alert Classes" in page
     alert_id = conn.execute("SELECT id FROM alerts WHERE sid = 2100498").fetchone()[0]
     assert client.get(f"/api/alerts/{alert_id}").json()["alert"]["signature_id"] == 2100498
