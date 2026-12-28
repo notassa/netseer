@@ -4,6 +4,7 @@ Last updated: 2026-12-28
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-28] Report: Liu et al. (2022) DOI corrected, "idle timeout" replaced by the real session limit, SUS target cited (Brooke 1996, Lewis 2018)
 - [2026-12-28] Research backing audit of ACP, scoring, RAG, verifier and evaluation written to `forme/Research backing audit.md`: 6 problems, 11 points to assess; no code, spec or report change
 - [2026-12-28] Evaluation → Saved explanations shows the explanation ID (`#6`), the same as on the AI page; 651 tests
 - [2026-12-28] AI badge "Verified" renamed to "Checks passed": the automatic checks do not prove the text is true; 651 tests

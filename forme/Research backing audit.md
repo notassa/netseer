@@ -1,6 +1,6 @@
 # Research backing audit
 
-Date: 2026-12-28. Scope: NetSeer as built (commit `d1e12e1`, risk model A5-2.2), checked against its cited sources. Nothing in the app, `docs/CONCEPTS.md` or the report was changed.
+Date: 2026-12-28. Scope: NetSeer as built (commit `d1e12e1`, risk model A5-2.2), checked against its cited sources. The audit itself changed nothing in the app, `docs/CONCEPTS.md` or the report. Step 1 of section 9 was fixed afterwards, on 2026-12-28.
 
 ## Verdict
 
@@ -29,7 +29,7 @@ A source makes a rule defensible. It does not make it accurate.
 |---|---|---|---|
 | P1 | **Chapter 4 describes the old model.** It has rules R2–R4, OWASP factors L1–L5 and device risk 0.216. The app uses A5-2.2. | An examiner comparing report and app finds two different systems. | Rewrite §4.4.4–4.4.6 and the worked example (36.44). |
 | P2 | **The current model's sources are not in the report.** Valeur, Debar, Microsoft Sentinel and Security Onion appear nowhere in the chapters. Elastic appears only as a compared product. | The scoring looks unsourced, although it is not. | Add E1–E5, S1, M1, M2, M4, W1, S2, D1 and V1 from `rules.py` to the reference list. |
-| P3 | **Wrong DOI for Liu et al. (2022), RAPID.** `10.1145/3564625.3567993` opens a paper on reverse engineering tools. | It looks like an invented citation. | Change it to `10.1145/3564625.3567997` (checked on Crossref). |
+| P3 | **Fixed 2026-12-28.** **Wrong DOI for Liu et al. (2022), RAPID.** `10.1145/3564625.3567993` opens a paper on reverse engineering tools. | It looks like an invented citation. | Change it to `10.1145/3564625.3567997` (checked on Crossref). |
 | P4 | **Faithfulness score is claimed but not built.** CONCEPTS A8 item 6 says it is "run in evaluation only". No code in `netseer/` computes it. | A claimed feature with no evidence. | Say it is a manual reviewer measure, not yet done, or build it. |
 | P5 | **"Rule variety beats severity" does not hold for Suricata.** CONCEPTS A5.4 cites Uetz et al. for this. See the table below. | The device score's main change (each rule counts once) rests on it. | Reword the claim. Rely on your own measurement and state its limits. |
 | P6 | **The live port scan check is not the cited rule.** Elastic counts ports over one minute. Live mode sees only one interval at a time (30 s by default), so a scan can be split and missed. | Live and offline can give different results for the same traffic. | Keep counts between intervals, or state the limit in the report. |
@@ -139,7 +139,7 @@ Over all eight datasets variety does win, 0.87 against 0.72. The paper tested wi
 | No-degradation rate | Backed | Cao et al. (2026) | 25 of 30 |
 | Mutation score | Adapted | Jia & Harman (2011) cover software testing. The errors were written knowing the verifier's rules | Trial only |
 | Expert rating 0–4 | Adapted | Jüttner & Buchmann (2025) use this scale with **7** dimensions; NetSeer uses 3. Say so | Not done |
-| Usability (SUS) | Adapted | Lewis (2018) is in the reference list but never cited in the text. Cite it, and the original SUS source | Not done |
+| Usability (SUS) | Adapted | Brooke (1996) is the original; Lewis (2018) calls 68 an average score. Both cited in the report since 2026-12-28 | Not done |
 
 **RAG-R0 against RAG-R3 so far:** mean 0.49 against 0.61; RAG-R3 better in 19 cases, worse in 5, equal in 6. A sign test gives p ≈ 0.007 (my calculation). It assumes independent cases, but all 30 come from one capture. It shows that more case facts are repeated, not better advice.
 
@@ -155,7 +155,7 @@ Over all eight datasets variety does win, 0.87 against 0.72. The paper tested wi
 | 15-character password, blocklist, no composition rules | Backed | NIST SP 800-63B-4 |
 | Lock after 5 failures for 5 minutes | Own choice | NIST requires a limit of at most 100 consecutive failures. Yours is stricter per window, but I saw no total cap |
 | Argon2id | Backed | The code uses the library's RFC 9106 low-memory profile. Cite the RFC |
-| 10-minute session, 60-minute and 12-hour limits | Own choice | Well inside NIST's 30-day limit for its lowest level (AAL1). The report calls it an "idle timeout", but browsing does not extend it: **fix the wording** |
+| 10-minute session, 60-minute and 12-hour limits | Own choice | Well inside NIST's 30-day limit for its lowest level (AAL1). The report calls it an "idle timeout", but browsing does not extend it (wording fixed 2026-12-28) |
 | ISO 27001 and OWASP ASVS mapping | Needs assessment | The mapping exists. The ASVS walk-through is planned, and I found no completed record |
 | Reading Suricata logs for device and network context | Backed | Suricata documentation |
 | Capture checks (60 s gap, 1 s overlap, 5 silent minutes) | Own choice | Reasonable engineering limits |
@@ -173,7 +173,7 @@ Over all eight datasets variety does win, 0.87 against 0.72. The paper tested wi
 
 | Step | Work | Who |
 |---|---|---|
-| 1 | Fix the Liu DOI, the "idle timeout" wording and the missing SUS citation | Agent, small |
+| 1 | **Done 2026-12-28.** Fix the Liu DOI, the "idle timeout" wording and the missing SUS citation | Agent, small |
 | 2 | Rewrite Chapter 4 for A5-2.2 and add its sources (P1, P2) | Agent, then you review |
 | 3 | Correct the claims in CONCEPTS A5.4 and A8 (P4, P5) | Agent, after your approval |
 | 4 | Add a limitations table to the report from A1–A11 | Agent |
@@ -182,7 +182,7 @@ Over all eight datasets variety does win, 0.87 against 0.72. The paper tested wi
 | 7 | Live port scan fix (P6) | Agent, after your approval |
 | 8 | Window and cut-off tests (A3, A5) on a **new** labelled capture | Later, or future work |
 
-To start one, write for example `- next: audit step 1` in `dump.md`.
+To start one, write for example `- next: audit step 2` in `dump.md`.
 
 **A sentence you can use with examiners:** "The scoring values come from published vendor practice and the correlation rules from intrusion detection research. Combining them is my design, and I measured where it works and where it does not."
 
