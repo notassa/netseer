@@ -134,15 +134,15 @@ def test_upload_then_modal_then_type_persists(client, tmp_path):
 
 def test_external_sources_table_search_and_sort(analysed):
     client, _ = analysed
-    page = client.get("/devices").text
+    page = client.get("/devices?tab=external").text
     assert "External sources" in page and "203.0.113.10" in page and "testmynids.org" in page
     assert 'list="ext-q-list"' in page and '<option value="testmynids.org">' in page
-    found = client.get("/devices?ext_q=testmynids").text.split('id="external-table"', 1)[1]
+    found = client.get("/devices?tab=external&ext_q=testmynids").text.split('id="external-table"', 1)[1]
     assert "203.0.113.10" in found and "198.51.100.7" not in found
     table = lambda url: client.get(url).text.split('id="external-table"', 1)[1]
-    asc = table("/devices?sort=alerts&dir=asc")
+    asc = table("/devices?tab=external&sort=alerts&dir=asc")
     assert asc.index("203.0.113.10") < asc.index("198.51.100.7")
-    desc = table("/devices?sort=alerts&dir=desc")
+    desc = table("/devices?tab=external&sort=alerts&dir=desc")
     assert desc.index("198.51.100.7") < desc.index("203.0.113.10")
     assert client.get("/devices?sort=ip;DROP TABLE devices&dir=asc").status_code == 200   # unknown key ignored
 
@@ -254,7 +254,7 @@ def test_alerts_per_minutes_and_top_devices(analysed):
     client, conn = analysed
     rows = client.get("/api/analyses/1/alert-series?minutes=60").json()
     assert sum(r["alerts"] for r in rows) == conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
-    page = client.get("/alerts").text
+    page = client.get("/alerts?tab=overview").text
     assert 'id="alerts-chart"' in page and "Top 5 devices by alerts" in page
     top = top_devices(conn, 1)
     assert top and all(t["total"] >= t["sent"] and t["total"] >= t["received"] for t in top)
@@ -268,8 +268,8 @@ def test_column_heads_get_their_meaning_as_tooltips(analysed):
     assert 'class="band high">High' in page
     head = page.split('id="alerts-table"', 1)[1].split("</thead>", 1)[0]
     assert re.findall(r'data-key="([^"]+)"', head) == \
-        ["id", "time", "src", "dest", "proto", "class", "severity"]
-    heads = set(re.findall(r"<th[^>]*>([^<{]+)</th>", page))
+        ["id", "time", "signature", "src", "dest", "proto", "class", "severity"]
+    heads = set(re.findall(r"<th[^>]*>([^<{]+)</th>", page + client.get("/alerts?tab=overview").text))
     assert heads and heads <= set(COLUMN_HELP), heads - set(COLUMN_HELP)     # every alerts-page column is explained
 
 
@@ -329,7 +329,7 @@ def test_network_shows_traffic_volume_and_shared_chart(analysed):
 
 def test_time_charts_load_chartscroll_and_view(analysed):
     client, _ = analysed
-    for path in ("/network", "/alerts"):
+    for path in ("/network", "/alerts?tab=overview"):
         page = client.get(path).text
         assert "/static/js/chartscroll.js" in page
         assert 'class="chart-view"' in page
@@ -560,3 +560,51 @@ def test_devices_page_without_selected_analysis(analysed):
     client, _ = analysed
     client.cookies.delete("netseer_analysis")
     assert client.get("/devices").status_code == 200
+
+
+def test_devices_tabs_show_one_section_each(analysed):
+    client, conn = analysed
+    marks = {"devices": 'id="devices-table"', "map": 'id="netmap"', "networks": 'id="networks-table"',
+             "external": 'id="external-table"'}
+    for tab, mark in marks.items():
+        page = client.get(f"/devices?tab={tab}").text
+        assert [m for m in marks.values() if m in page] == [mark]
+        assert 'aria-current="page"' in page
+    assert marks["devices"] in client.get("/devices").text and marks["devices"] in client.get("/devices?tab=bogus").text
+    assert "cytoscape" in client.get("/devices?tab=map").text and "cytoscape" not in client.get("/devices").text
+    n_dev = len(_clickable_rows(client.get("/devices").text))
+    n_ext = conn.execute("SELECT COUNT(*) FROM external_hosts WHERE analysis_id = 1").fetchone()[0]
+    nav = client.get("/devices?tab=external&ext_q=testmynids").text.split('id="page-tabs"', 1)[1].split("</nav>", 1)[0]
+    assert f'Devices <span class="muted">{n_dev}</span>' in nav
+    assert f'External sources <span class="muted">{n_ext}</span>' in nav     # all external IPs, not the filtered count
+    assert 'Networks <span class="muted">' in nav
+
+
+def test_devices_services_one_line_with_more(analysed):
+    client, conn = analysed
+    conn.execute("UPDATE devices SET services_json = ? WHERE analysis_id = 1 AND ip = '192.168.100.24'",
+                 (json.dumps([{"port": p, "proto": "tcp", "app": None} for p in (21, 22, 23, 24)]),))
+    conn.commit()
+    row = next(r for r in _clickable_rows(client.get("/devices").text) if "192.168.100.24" in r)
+    cell = re.search(r'<div style="white-space:nowrap">(.*?)</div></td>', row, re.S).group(1)
+    assert cell.count('class="badge"') == 4 and "+2 more" in cell
+    assert cell.index("22/tcp") < cell.index("+2 more") < cell.index("23/tcp")
+
+
+def test_external_filters_keep_tab(analysed):
+    client, conn = analysed
+    page = client.get("/devices?tab=external&ext_q=203").text
+    assert '<input type="hidden" name="tab" value="external">' in page and 'href="/devices?tab=external"' in page
+    for i in range(40):
+        conn.execute("INSERT INTO external_hosts(analysis_id, ip) VALUES (1, ?)", (f"198.18.0.{i}",))
+    conn.commit()
+    page = client.get("/devices?tab=external&sort=ip&dir=asc").text
+    assert "?tab=external&amp;sort=ip&amp;dir=asc&page=2" in page
+
+
+def test_attribution_modal_on_every_tab(analysed):
+    client, _ = analysed
+    for tab in ("devices", "map", "networks", "external"):
+        page = client.get(f"/devices?tab={tab}").text
+        assert 'id="attribution-modal"' in page and 'id="open-attribution"' in page
+        assert ('class="modal-backdrop open" id="attribution-modal"' in page) == (tab == "devices")   # opens itself once

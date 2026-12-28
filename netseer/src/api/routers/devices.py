@@ -24,7 +24,8 @@ from netseer.src.engine.scorer import device_bands, device_levels
 
 router = APIRouter()
 
-MAX_SERVICES = 50   # services listed per device; the page says how many more there are
+TABS = ("devices", "map", "networks", "external")   # first is the default
+MAX_SERVICES = 50  # services listed per device; the page says how many more there are
 UNIDENTIFIED_RANK = {"ftp-data": 1, "failed": 2, None: 3}
 
 
@@ -53,7 +54,9 @@ def _finish_attribution(conn: sqlite3.Connection, analysis_id: int) -> None:
 
 @router.get("/devices")
 def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Connection = Depends(get_db)):
-    """Inventory of internal hosts with the attribution modal for unattributed ones."""
+    """Inventory of internal hosts with the attribution modal for unattributed ones; `?tab=` picks the section."""
+    tab = request.query_params.get("tab")
+    tab = tab if tab in TABS else TABS[0]
     ctx = layout_context(request, conn, "devices")
     selected = ctx["selected"]
     devices, device_rows = [], []
@@ -134,10 +137,13 @@ def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
         "device_rows": device_rows,
         "networks": networks,
         "pending": pending,
-        "show_modal": bool(pending) and awaiting,
+        "show_modal": bool(pending) and awaiting and tab == TABS[0],   # not again on every tab click
         "types": DEVICE_TYPE_LABEL,
         "data_unit": get_setting(conn, "data_unit"),
-        **(_externals(request, conn, selected["id"]) if selected is not None else {}),
+        "tab": tab,
+        "ext_all": conn.execute("SELECT COUNT(*) FROM external_hosts WHERE analysis_id = ?",
+                                (selected["id"],)).fetchone()[0] if selected is not None else 0,
+        **(_externals(request, conn, selected["id"]) if selected is not None and tab == "external" else {}),
     })
 
 

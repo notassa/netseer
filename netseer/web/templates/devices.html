@@ -1,12 +1,13 @@
 {% extends "layout.html" %}
-{% from "macros.html" import search_input, reset_sort, pager %}
+{% from "macros.html" import search_input, reset_sort, pager, page_tabs %}
 {% block title %}Devices{% endblock %}
 {% macro unk(v) %}{% if v is none or v == "" %}<span class="unknown">unknown</span>{% else %}{{ v }}{% endif %}{% endmacro %}
 {% macro svc(s) %}<span class="badge">{{ s.port }}/{{ s.proto }}{% if s.app %} {{ s.app }}{% endif %}</span> {% endmacro %}
-{# First 3 services; the rest fold into a click-to-expand list so long rows stay short. Past max_services only a count is shown. #}
-{% macro services(list) %}{% for s in list[:3] %}{{ svc(s) }}{% else %}<span class="unknown">none seen</span>{% endfor %}
-{%- if list | length > 3 %}<details class="more"><summary>+{{ list[3:max_services] | length }} more</summary>{% for s in list[3:max_services] %}{{ svc(s) }}{% endfor %}</details>{% endif %}
-{%- if list | length > max_services %} <span class="muted">{{ '{:,}'.format(list | length - max_services) }} more not shown</span>{% endif %}{% endmacro %}
+{# First `limit` services; the rest fold into a click-to-expand list so long rows stay short. Past max_services only a count is shown.
+   `line`: one non-wrapping line (inventory rows); the opened list drops below it. #}
+{% macro services(list, limit=3, line=false) %}{% if line %}<div style="white-space:nowrap">{% endif %}{% for s in list[:limit] %}{{ svc(s) }}{% else %}<span class="unknown">none seen</span>{% endfor %}
+{%- if list | length > limit %}<details class="more"{% if line %} style="display:inline-block;vertical-align:top"{% endif %}><summary>+{{ list[limit:max_services] | length }} more</summary>{% if line %}<div style="white-space:normal;max-width:16rem">{% endif %}{% for s in list[limit:max_services] %}{{ svc(s) }}{% endfor %}{% if line %}{% if list | length > max_services %} <span class="muted">{{ '{:,}'.format(list | length - max_services) }} more not shown</span>{% endif %}</div>{% endif %}</details>{% endif %}
+{%- if not line and list | length > max_services %} <span class="muted">{{ '{:,}'.format(list | length - max_services) }} more not shown</span>{% endif %}{% if line %}</div>{% endif %}{% endmacro %}
 {% block content %}
 <h1>Devices</h1>
 {% if not selected %}
@@ -19,13 +20,12 @@
   {% else %}The administrator can set device types.{% endif %}
 </div>
 {% endif %}
-<nav class="section-links" aria-label="Devices sections">
-  <a href="#map">Network map</a>
-  <a href="#inventory">Internal devices</a>
-  <a href="#networks">Networks</a>
-  <a href="#external">External sources</a>
-</nav>
+{{ page_tabs("Devices sections", [("/devices", "Devices", device_rows | length, tab == "devices"),
+                                  ("/devices?tab=map", "Map", none, tab == "map"),
+                                  ("/devices?tab=networks", "Networks", networks | length, tab == "networks"),
+                                  ("/devices?tab=external", "External sources", ext_all, tab == "external")]) }}
 
+{% if tab == "map" %}
 <h2 id="map">Network map</h2>
 <div class="card netmap-card">
   <div class="row-actions" style="margin-bottom:.6rem">
@@ -40,7 +40,7 @@
   </div>
   <div class="field-hint">Coloured circles are your devices (by risk), grey circles hosts of networks found in the traffic, diamonds outside sources; red links (shown for the clicked host) carried alerts, thicker ones more data. Arrows on red links point from the alert's sender to its receiver. The sender is only where the packet came from, not necessarily the attacker.</div>
 </div>
-
+{% elif tab == "devices" %}
 <div class="table-tools"><h2 id="inventory">Internal devices</h2>{{ reset_sort("devices-table") }}</div>
 <p class="muted">Internal hosts that sent traffic or answered a connection. Values NetSeer could not observe are shown as <span class="unknown">unknown</span>.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Internal devices table">
@@ -53,7 +53,7 @@
     <td>{{ unk(d.mac) }}</td>
     <td>{{ unk(d.vendor) }}</td>
     <td>{{ unk(d.hostname) }}</td>
-    <td>{{ services(d.services) }}</td>
+    <td>{{ services(d.services, 2, true) }}</td>
     <td data-sort="{{ d.volume_sort }}">{{ d.volume or "—" }}</td>
     <td data-sort="{{ types[d.type] }}">
       {% if user.role == "admin" %}
@@ -78,7 +78,7 @@
   </tbody>
 </table>
 </div>
-
+{% elif tab == "networks" %}
 <div class="table-tools"><h2 id="networks">Networks</h2>{{ reset_sort("networks-table") }}</div>
 <p class="muted">Probable subnets and VLANs, with the evidence for each. "Looks local" means the traffic shows hosts there talking to other networks outside your LAN CIDRs, so the capture was taken inside that network; add it under Settings → NetSeer configuration → LAN CIDRs and re-analyse to score it as your own.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Networks table">
@@ -100,12 +100,13 @@
   </tbody>
 </table>
 </div>
-
+{% else %}
 <h2 id="external">External sources <span class="muted" style="font-weight:normal" id="external-count" data-live>({{ ext_total }})</span></h2>
 <p class="muted">Every address outside your network that appeared in this analysis. Hostnames come from DNS answers, TLS server names and HTTP hosts seen in the traffic.</p>
 <form method="get" action="/devices" class="filters">
+  <input type="hidden" name="tab" value="external">
   <div><label for="ext-q">Search</label>{{ search_input("ext-q", "ext_q", ext_q, ext_options, "IP or hostname") }}</div>
-  <div><button class="btn primary" type="submit">Filter</button> <a class="btn" href="/devices">Clear</a> {{ reset_sort("external-table") }}</div>
+  <div><button class="btn primary" type="submit">Filter</button> <a class="btn" href="/devices?tab=external">Clear</a> {{ reset_sort("external-table") }}</div>
 </form>
 <div class="table-wrap" tabindex="0" role="region" aria-label="External sources table">
 <table class="data sortable" id="external-table" data-server-sort>
@@ -132,10 +133,11 @@
 </div>
 {{ pager(ext_pg, ext_qs, noun="sources") }}
 {% endif %}
+{% endif %}
 {% endblock %}
 
 {% block modals %}
-{% if selected %}
+{% if selected and tab == "external" %}
 <div class="modal-backdrop" id="external-modal" role="dialog" aria-modal="true" aria-labelledby="external-modal-title">
   <div class="modal">
     <header style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1rem">
@@ -204,7 +206,7 @@
   </div>
 </div>
 {% endif %}
-{% if selected %}
+{% if selected and tab == "devices" %}
 <div class="modal-backdrop" id="device-modal" role="dialog" aria-modal="true" aria-labelledby="device-modal-title">
   <div class="modal">
     <header style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1rem">
@@ -260,6 +262,7 @@
 </div>
 {% endfor %}
 </div>
+{% elif selected and tab == "networks" %}
 <div class="modal-backdrop" id="network-modal" role="dialog" aria-modal="true" aria-labelledby="network-modal-title">
   <div class="modal">
     <header style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1rem">
@@ -291,9 +294,25 @@
 
 {% block scripts %}
 {% if selected %}
+<script>
+// Old #section links open the tab that holds the section (same path and other query parameters).
+(function () {
+  const tabOf = { inventory: "devices", map: "map", networks: "networks", external: "external" };
+  const current = {{ tab | tojson }};
+  function go() {
+    const want = tabOf[location.hash.slice(1)];
+    if (!want || want === current) return;
+    const u = new URL(location.href);
+    if (want === "devices") u.searchParams.delete("tab"); else u.searchParams.set("tab", want);
+    location.replace(u.pathname + u.search + u.hash);
+  }
+  go();
+  window.addEventListener("hashchange", go);
+})();
+</script>
+{% endif %}
+{% if selected and tab == "map" %}
 <script src="/static/vendor/cytoscape.min.js"></script>
-<script src="/static/vendor/chart.umd.min.js"></script>
-<script src="/static/js/protopies.js"></script>
 <script>
 (function () {
   const css = getComputedStyle(document.documentElement);
@@ -569,7 +588,9 @@
   document.addEventListener("keydown", e => { if (e.key === "Escape") modal.classList.remove("open"); });
 })();
 </script>
-{% if selected %}
+{% if selected and tab == "devices" %}
+<script src="/static/vendor/chart.umd.min.js"></script>
+<script src="/static/js/protopies.js"></script>
 <script>
 (function () {
   const backdrop = document.getElementById("device-modal");
@@ -657,6 +678,9 @@
     if (e.key === "Escape" && backdrop.classList.contains("open")) closeModal();
   });
 })();
+</script>
+{% elif selected and tab == "networks" %}
+<script>
 (function () {
   const backdrop = document.getElementById("network-modal");
   if (!backdrop) return;
@@ -693,6 +717,9 @@
     if (e.key === "Escape" && backdrop.classList.contains("open")) closeModal();
   });
 })();
+</script>
+{% elif selected and tab == "external" %}
+<script>
 (function () {
   const backdrop = document.getElementById("external-modal");
   if (!backdrop) return;

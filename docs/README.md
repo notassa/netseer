@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-28)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 603 passed (2026-12-28, `docs/history/build-record.md`).
+- **Last recorded full test run:** 614 passed (2026-12-28, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -31,14 +31,11 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-Redesign (owner approved 2026-12-28, spec in `docs/CONCEPTS.md` A7 and A10). Shared style, sidebar, Home and Case detail are done. A10 already describes the pages below, which are not built yet:
-1. Cases: tabs, Case status, preview. Sets the tab style the pages below reuse.
-2. Alerts: Alerts and Overview tabs, Signature column.
-3. Devices: four tabs, services on one line.
-4. Network: Traffic Source and Analyses first, bars instead of pies.
-5. AI: explanation left, First check and Prompt right.
-6. Information: highest temperature, link state once, tabs like Cases.
-7. Evaluation: collapse "How to read this".
+Redesign (owner approved 2026-12-28, spec in `docs/CONCEPTS.md` A7 and A10). Shared style, sidebar, Home, Case detail, Cases, Alerts and Devices are done. A10 already describes the pages below, which are not built yet:
+1. Network: Traffic Source and Analyses first, bars instead of pies.
+2. AI: explanation left, First check and Prompt right.
+3. Information: highest temperature, link state once, tabs like Cases.
+4. Evaluation: collapse "How to read this".
 
 Maybe later: "new since last session" for devices and signatures, only between sessions of the same network.
 
