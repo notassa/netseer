@@ -139,6 +139,45 @@ A also lowers four cases of EXE downloads by a Windows host on 22 Feb, two of th
 
 **Limits:** A and B were chosen after seeing these captures, including the held-out day, and B changes nothing on CTU, so neither is validated. That needs a new labelled capture and a source. The device AUROC comes from one capture. Not checked: whether alerts were grouped correctly, and the AI explanations.
 
+### Study: fixing `policy-violation` severity (2026-12-28, not built)
+
+For later review. Problem: the section above; harmless P2P and chat alerts fill High on UNSW. Online sources read 2026-12-28.
+
+**What the rule authors say.** Emerging Threats [category guide](https://community.emergingthreats.net/t/suricata-5-6-7-rule-categories/94):
+- P2P: "not inherently malicious". Games: "not malicious", but often unwanted by company policy.
+- Chat: "can be indicative of possible check-in activity by threat actors". So the guide supports lowering P2P and games, not chat.
+
+**What tools do**
+
+| Tool | Technique | Fit |
+|---|---|---|
+| Suricata | A rule's `priority` [overrides its class's priority](https://docs.suricata.io/en/latest/rules/meta.html) | Closest to variant B |
+| Security Onion | [Threshold or suppress a rule](https://docs.securityonion.net/en/3/main/nids/) | Per site; suppressing removes alerts |
+| Elastic | [Building block alerts](https://www.elastic.co/docs/solutions/security/detect-and-alert/about-building-block-rules): hidden by default, still counted in risk scores | Nothing is lost; worth studying |
+| Splunk | [Risk-based alerting](https://help.splunk.com/en/splunk-enterprise-security-8/user-guide/8.9/mission-control/analyze-risk-with-risk-based-alerting-in-splunk-enterprise-security): weak signals add up per entity | Similar to device risk (A5.4) |
+
+**What papers say**
+- Uetz et al. (2026, arXiv:2609.02465, preprint): over eight datasets, mean AUROC 0.72 for severity level alone and 0.92 for the best combinations of signals. Only one dataset has real company traffic.
+- Vaarandi and Guerra-Manzanares (2024, doi:10.1016/j.jisa.2023.103687): supervised models reach F1 0.91–0.93 on 1.4 million labelled Suricata alerts. This needs machine learning and labels, so it is outside NetSeer's scope. Only the abstract and preview were read.
+
+**Variants tested on UNSW (analysis 23), scratch copies, real ACP code**
+
+| Lowered to Low (`policy-violation` alerts only) | High cases, attacker / other | Case AUROC |
+|---|---|---|
+| None (now) | 237 / 592 | 0.50 |
+| A: all | 236 / 0 | 0.99 |
+| B: P2P, chat, games | 237 / 0 | 0.99 |
+| P2P and games, the part the guide supports | 237 / 257 | 0.78 |
+| ET severity Informational | 236 / 300 | 0.75 |
+
+- B needs its chat part to clear High, and that part has the weakest support.
+- ET severity falls short because the two GPL BitTorrent rules (179,836 alerts) are marked Unknown.
+- Ranking cases by number of different rules is not a fix: AUROC 0.92 on UNSW, but 0.41–0.47 on CTU.
+
+**To reopen this:** fix one rule and its pass mark in writing, then test it once on a new labelled capture with both P2P or chat traffic and attacks. Do not tune it on UNSW or CTU: every variant here was chosen after seeing them. Building it also means changing CONCEPTS A5 (class does not change a score), applying the new severity to cases, findings, flags, device risk and AI facts, and rechecking report numbers.
+
+Files: `~/netseer-data/evidence/gt-audit-2026-12-28/` (`sim*.py`, `sim_*.json`).
+
 ### ACP scan case study and checksum noise (2026-12-25)
 
 Case study on one labelled attack step, the service scan of 2022-01-24. It is not an accuracy figure. Files: `~/netseer-data/evidence/acp-scan-case/` (`scan-alerts.csv`, `compare.py`, `result-all.json`, `result-nochecksum.json`). `compare.py` reruns ACP on a copy of analysis 18. With all alerts it reproduced every stored case title, rule, count, band and score.

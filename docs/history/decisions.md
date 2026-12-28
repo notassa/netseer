@@ -14,6 +14,11 @@ Why past choices were made. Search it before changing a behaviour. `docs/CONCEPT
 - **AI page and Settings (approved 2026-12-28, queued):** Regenerate for a current answer; the keyword score on the AI page, for the administrator only and called Completeness because it does not measure correctness; Settings keeps its four tabs and only moves fields.
 - **Home, third layout (approved 2026-12-28):** act-first order, review steps closed by default, and three visuals (cases by band, alerts over time, bars in What was found). An alerts chart is back on Home. No pie charts, gauges or overall risk score. The two time charts are stacked, not side by side as proposed, because at half width only half of a day was visible.
 
+## `policy-violation` severity (owner, 2026-12-28)
+- **Kept as is:** Suricata priority 1 still means High for every class, although BitTorrent alerts fill High on UNSW-NB15. Noted as a limitation and future work.
+- **Why:** lowering the whole class also lowers suspicious EXE downloads on CTU 22 Feb; lowering only P2P, chat and games is supported by UNSW alone.
+- **Before reopening:** read "Study: fixing `policy-violation` severity" in `report/REVISION-NOTES.md`; it has the sources, tested variants and conditions.
+
 ## Decisions to confirm at the demo
 Moved from `docs/progress.md` (2026-11-18). Rules that the owner confirmed belong in CONCEPTS.md; remove them here once confirmed.
 
