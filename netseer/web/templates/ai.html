@@ -27,7 +27,7 @@
 {% set v = result.verification %}
 <p>
   {% if v.passed %}<span class="badge ok">Verified</span>{% else %}<span class="badge warn">{{ result.flags | length }} flagged</span>{% endif %}
-  <span class="muted">{{ result.row.model }} · {{ '%.0f' | format(result.row.latency_s or 0) }} s · {{ result.row.created_at[:16] | replace('T', ' ') }} UTC{% if v.schema_retry %} · reply repaired once{% endif %}</span>
+  <span class="muted">Explanation #{{ result.row.id }} · {{ result.row.model }} · {{ '%.0f' | format(result.row.latency_s or 0) }} s · {{ result.row.created_at[:16] | replace('T', ' ') }} UTC{% if v.schema_retry %} · reply repaired once{% endif %}</span>
   <button class="btn small" type="button" id="ai-regenerate" {{ 'hidden' if result.outdated }}>Regenerate</button>
   <span class="muted" id="ai-outdated-status" role="status"></span>
 </p>
@@ -252,10 +252,11 @@
 <p class="muted">{{ "The latest explanations from every analysis. Open one to read it again." if all_analyses else "Every explanation generated for this analysis is kept until cleared. Open one to read it again." }}</p>
 <div class="table-wrap">
 <table class="data">
-  <thead><tr><th>Time (UTC)</th><th>Case</th><th>Question</th><th>Model</th><th>Seconds</th><th>Check</th><th></th></tr></thead>
+  <thead><tr><th>ID</th><th>Time (UTC)</th><th>Case</th><th>Question</th><th>Model</th><th>Seconds</th><th>Check</th><th></th></tr></thead>
   <tbody>
   {% for h in history %}
   <tr>
+    <td>#{{ h.id }}</td>
     <td>{{ h.created_at[:16] | replace('T', ' ') }}</td>
     <td>{{ band_chip(h.band) }} {{ h.title }}{% if all_analyses %}<br><span class="muted">{{ h.analysis_name }}</span>{% endif %}</td>
     <td>{{ intents[h.intent][0] if h.intent in intents else h.intent }}</td>

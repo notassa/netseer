@@ -327,6 +327,22 @@ def test_saved_explanations_stay_listed_and_open_after_the_evidence_changes(case
     assert client.get("/ai?interpretation=999").status_code == 404
 
 
+def test_opened_case_below_the_top_choices_is_selected_and_ids_are_shown(case, monkeypatch):
+    client, conn, inc = case
+    monkeypatch.setattr("netseer.src.api.routers.ai.CASE_CHOICES", 1)
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(cases)") if r[1] not in ("id", "title", "score")]
+    conn.execute(f"INSERT INTO cases(title, score, {', '.join(cols)}) SELECT 'Top case', 1000, {', '.join(cols)} "
+                       "FROM cases WHERE id = ?", (inc["id"],))
+    ev = prompt_maker.build_evidence(conn, inc["id"])
+    sid = explain.generate(conn, inc["id"], "explain_simple", StubBackend([json.dumps(clean_output(ev))]))
+    page = client.get(f"/ai?interpretation={sid}").text
+    picker = page.split('id="ai-case"')[1].split("</select>")[0]
+    assert picker.count("<option") == 2 and picker.count("selected") == 1
+    assert f'value="{inc["id"]}" selected' in picker
+    assert f"Explanation #{sid} ·" in page and f"<td>#{sid}</td>" in page
+    assert client.get("/ai").text.split('id="ai-case"')[1].split("</select>")[0].count("<option") == 1
+
+
 def test_running_explanation_reports_an_estimated_percent(case, monkeypatch):
     _, conn, inc = case
     inc_id = inc["id"]

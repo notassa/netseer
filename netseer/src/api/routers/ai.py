@@ -99,6 +99,8 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db), user=D
 
     choices = conn.execute("SELECT id, title, band, score FROM cases WHERE analysis_id = ? ORDER BY score DESC, first_seen, id "
                            "LIMIT ?", (analysis_id if analysis_id is not None else -1, CASE_CHOICES)).fetchall()
+    if inc is not None and inc["id"] not in {c["id"] for c in choices}:
+        choices.append(inc)      # below the top cases: without its option the picker would name another case
 
     result = None
     completeness = None
