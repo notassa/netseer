@@ -15,6 +15,18 @@ def test_logout_form_in_topbar_not_sidebar(analysed):
     assert "Log out" in topbar
 
 
+def test_sidebar_rail_markup_and_no_stored_state(analysed):
+    client, _ = analysed
+    page = client.get("/alerts").text
+    assert 'class="rail"' in page
+    assert page.count('aria-current="page"') == 1
+    assert 'id="sidebar-toggle" type="button" aria-expanded="false"' in page
+    js = client.get("/static/js/app.js").text
+    for text in (page, js):
+        assert "netseer.sidebar" not in text and "sidebar-collapsed" not in text
+    assert client.get("/static/vendor/fonts/ibm-plex-sans-latin-400.woff2").status_code == 200
+
+
 def test_severity_chips_in_alert_table(analysed):
     client, _ = analysed
     page = client.get("/alerts").text

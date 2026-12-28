@@ -13,7 +13,11 @@ Agent rules: `AGENTS.override.md`, "dump.md: idea inbox". Reviewed keeps the fiv
 ## Up next
 Kept in step with `docs/README.md`, which has the details.
 
-Nothing queued.
+1. Redesign: Home (Cases Need Review, Case status).
+2. Redesign: Case detail (What was seen, side column).
+3. Redesign: Cases (tabs, Case status, preview).
+
+Waiting for you: layout suggestions for Alerts, Devices, Network, AI, Information and Evaluation.
 
 Maybe later: "new since last session" for devices and signatures.
 

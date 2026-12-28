@@ -4,6 +4,7 @@ Last updated: 2026-12-28
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-28] Redesign step 1: shared style (IBM Plex, calmer colours, severity chips) on every page and an icon sidebar that opens over the page; 593 tests
 - [2026-12-28] Home top row: Alerts, Cases and Devices tiles are links, case band counts moved up beside them; 592 tests
 - [2026-12-28] Ground truth page for the held-out CTU day, label check in `netseer/eval/label_check.py`, held-out prioritisation results in the report; 591 tests
 - [2026-12-28] Case review status (New / Reviewed / Closed) with a note, kept across re-analysis; 583 tests

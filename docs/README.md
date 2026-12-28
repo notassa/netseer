@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-28)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 592 passed (2026-12-28, `docs/history/build-record.md`).
+- **Last recorded full test run:** 593 passed (2026-12-28, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -31,7 +31,12 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-Nothing queued. The Home top row was finished 2026-12-28.
+Redesign (owner approved 2026-12-28, spec in `docs/CONCEPTS.md` A7 and A10). Step 1, shared style and sidebar, is done. A10 already describes the pages below, which are not built yet:
+1. Home: Cases Need Review, Case status, new order.
+2. Case detail: What was seen, side column, fixed note box.
+3. Cases: tabs, Case status, preview.
+
+Waiting for the owner: layout suggestions for Alerts, Devices, Network, AI, Information and Evaluation.
 
 Maybe later: "new since last session" for devices and signatures, only between sessions of the same network.
 

@@ -101,18 +101,18 @@ function cancelPendingPage() {
   });
 })();
 
-// Sidebar: toggle the narrow icon rail and remember it per browser.
-// Narrow screens keep their own preference so a mobile toggle never changes the desktop one.
+// Sidebar: the icon rail opens over the page; the button pins it open (html.menu-open). Nothing is stored.
 (function () {
   const btn = document.getElementById("sidebar-toggle");
   if (!btn) return;
-  const key = () => (innerWidth < 900 ? "netseer.sidebar.mobile" : "netseer.sidebar");
-  const sync = () => btn.setAttribute("aria-expanded", String(!document.documentElement.classList.contains("sidebar-collapsed")));
-  sync();
-  btn.addEventListener("click", () => {
-    const collapsed = document.documentElement.classList.toggle("sidebar-collapsed");
-    sync();
-    try { localStorage.setItem(key(), collapsed ? "collapsed" : "open"); } catch (e) { /* private mode */ }
+  const root = document.documentElement, side = btn.closest(".sidebar");
+  const close = () => { root.classList.remove("menu-open"); btn.setAttribute("aria-expanded", "false"); };
+  btn.addEventListener("click", () => btn.setAttribute("aria-expanded", String(root.classList.toggle("menu-open"))));
+  document.addEventListener("click", e => { if (!side.contains(e.target)) close(); });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if (side.contains(document.activeElement)) document.activeElement.blur();
+    close();
   });
 })();
 

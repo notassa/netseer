@@ -15,6 +15,13 @@ Put the main task within easy reach on each page. Let short cards fit their cont
 
 At 140 px wide, even the four Analyses columns would require horizontal scrolling. A 140 px height leaves little space for rows with wrapped names. Keep the card width responsive and apply the preview height to the table frame.
 
+## Shared style
+- **Source:** the tokens at the top of `netseer/web/static/css/app.css`, one set per theme. Use tokens, not hex values, in templates.
+- **Type:** IBM Plex Sans; IBM Plex Mono through `.mono`, `code` or `pre` for addresses and raw data. Both are served from `static/vendor/fonts/`.
+- **Severity chips:** High and Critical are solid, Medium and Moderate pale amber, Low an outline. They differ in lightness as well as hue and always carry the word.
+- **Tables:** sentence-case heads and one line between rows. **Buttons:** 36 px high, small 30 px, 44 px on touch screens. One primary button per task.
+- **Sidebar:** 60 px column; the open menu (208 px) covers the page and never moves it.
+
 ## Page priorities
 
 | Page | Layout and first action |

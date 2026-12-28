@@ -2,6 +2,12 @@
 
 Why past choices were made. Search it before changing a behaviour. `docs/CONCEPTS.md` wins when they disagree. Owner questions still open are listed in `docs/RAD-PLAN.md`.
 
+## Dashboard redesign (owner, 2026-12-28)
+- **Direction:** compact, light and neutral; strong colour only for severity. Compared with Security Onion, Elastic Security, Microsoft Defender and Wazuh (docs and screenshots only). Mockup: https://claude.ai/artifact/4mEhMMhg4ryrwprmpU57PT (private to the owner).
+- **Sidebar:** icons by default, opens over the page on hover or focus; clicking NetSeer pins it. The remembered collapse setting was dropped.
+- **Home:** "Do first" becomes "Cases Need Review" and now depends on review status. This reverses the earlier choice of the same day that status never changes which cases Home lists. Scores, bands and order still ignore it.
+- **Also approved:** Case status counts, Cases preview and tabs, and the code-written "What was seen" sentence.
+
 ## Decisions to confirm at the demo
 Moved from `docs/progress.md` (2026-11-18). Rules that the owner confirmed belong in CONCEPTS.md; remove them here once confirmed.
 
