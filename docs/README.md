@@ -31,7 +31,11 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-Empty: items 1–5 were finished 2026-12-27.
+1. **Home top row** (approved for the queue 2026-12-28): in `netseer/web/templates/home.html`, make the Alerts, Cases and Devices tiles in `#home-stats` link to `/alerts`, `/cases` and `/devices`, and move the band counts (links to `/cases?band=…`) from the bottom of **Do first** up beside the tiles. No schema change. Update CONCEPTS A10 (Home row). Finish check: a test for the links and the band counts, the full suite, and a browser check on a database copy, wide and narrow.
+
+Not queued, needs the owner's decision first: case status (New / Reviewed / Closed, plus a note). It needs a schema change and a CONCEPTS edit, and a check that status survives re-analysis. Maybe later: "new since last session" for devices and signatures, only between sessions of the same network.
+
+Items 1–5 of the previous list were finished 2026-12-27.
 
 Scrapped by the owner 2026-12-27, don't build: analyse only on click, a 100 GB cap, two parallel uploads.
 Earlier items 1–10 were finished 2026-12-26 and cleared 2026-12-27; results are in `report/REVISION-NOTES.md`, evidence paths in `docs/history/build-record.md`.
