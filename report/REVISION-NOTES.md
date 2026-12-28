@@ -107,6 +107,38 @@ First run against the label file, read-only on analysis 23 (`UNSW-17`, 427,987 a
 
 **Limits:** the file lists attacks only, so an unmatched case is "no labelled attack", not a proven false alarm. The time slack values are project choices. The exact match needs equal ports, so attacks on protocols without ports may be undercounted. The dataset stays preliminary: it was used to tune the factor values.
 
+### Ground truth audit: UNSW-NB15 and CTU-SME-11 (2026-12-28)
+
+Analysis 23 (UNSW, re-analysed 2026-12-28: 427,973 alerts, 843 cases) and analysis 24 (CTU-SME-11, 2023-02-20), model A5-2.2. Scripts and outputs: `~/netseer-data/evidence/gt-audit-2026-12-28/`. "Attacker" means one of the four attack sources in the UNSW label file is in the case.
+
+| UNSW-NB15 | Result |
+|---|---|
+| High cases with an attacker / without | 237 / 592 |
+| Case score, AUROC attacker against other cases (0.5 = chance) | 0.50 |
+| Attacker cases in the top 50; top 100 | 1; 5 |
+| Device risk, AUROC 14 attack devices against 22 others | 1.00 (0.09 under A5-2.1) |
+| Attack devices High / Medium; others Medium / Info | 4 / 10; 20 / 2 |
+| Address-pair coverage (±60 s), and with attack times shifted by 30 minutes | 97.4%; 97.0% |
+| Distinct labelled flows with an alert on the same ports (±5 s) | 9,165 / 68,859 (13.3%) |
+
+- **Coverage says nothing about detection.** It stays at 97% when the attack times are wrong.
+- **Use distinct flows.** 82,445 of the 159,571 label rows in range are exact duplicates, so the 5.8% above counts repeats. 13.3% measures Suricata's rules, not ACP.
+- **Why High fails on UNSW.** Suricata gives class `policy-violation` priority 1. BitTorrent alerts of that class decide all 592 High cases without an attacker.
+
+**CTU-SME-11, 20 Feb.** Analysis 24 replays the four raw captures without removing duplicate packets: 7,449 alerts, 1,516 of them exact duplicates (4,891 and 58 in the de-duplicated replay). Do not cite its alert counts. Malicious cases at Medium or above: 643 of 665 (96.7%); cases at Medium or above that are malicious: 643 of 669 (96.1%). The report keeps 95.8% and 95.6%. All these malicious cases involve one of the two honeypots, and 1,271 of 12,591 malicious flows (10.1%) raised an alert.
+
+**Known limitation and future work: `policy-violation` severity.** Tested on scratch copies with the real ACP code; not built. A lowers every `policy-violation` alert to Low. B lowers only rules named P2P, CHAT or GAMES.
+
+| High cases | Now | A | B |
+|---|---|---|---|
+| UNSW, attacker / other | 237 / 592 | 236 / 0 | 237 / 0 |
+| CTU 20 Feb, malicious / benign | 2 / 5 | 2 / 0 | 2 / 5 |
+| CTU 22 Feb, malicious / benign | 22 / 16 | 19 / 15 | 22 / 16 |
+
+A also lowers four cases of EXE downloads by a Windows host on 22 Feb, two of them labelled malicious, and the class contains ransomware and phishing rules. B avoids that, but 300 UNSW cases without an attacker stay Medium. Scoring is unchanged (owner, 2026-12-28).
+
+**Limits:** A and B were chosen after seeing these captures, including the held-out day, and B changes nothing on CTU, so neither is validated. That needs a new labelled capture and a source. The device AUROC comes from one capture. Not checked: whether alerts were grouped correctly, and the AI explanations.
+
 ### ACP scan case study and checksum noise (2026-12-25)
 
 Case study on one labelled attack step, the service scan of 2022-01-24. It is not an accuracy figure. Files: `~/netseer-data/evidence/acp-scan-case/` (`scan-alerts.csv`, `compare.py`, `result-all.json`, `result-nochecksum.json`). `compare.py` reruns ACP on a copy of analysis 18. With all alerts it reproduced every stored case title, rule, count, band and score.

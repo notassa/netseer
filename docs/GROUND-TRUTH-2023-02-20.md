@@ -1,6 +1,6 @@
 # Ground truth: CTU-SME-11, 2023-02-20 (held-out day)
 
-Reference for the Zeek flow labels of the day replayed as session 24 (three devices, no Echo) and in the four-device held-out check. **Evaluation only:** never feed these labels to scoring, prompts or case pages, and do not tune rules on this day.
+Reference for the Zeek flow labels of the day replayed as session 24 (all four devices, raw captures with duplicate packets) and in the four-device held-out check. **Evaluation only:** never feed these labels to scoring, prompts or case pages, and do not tune rules on this day.
 
 Source: Bendl et al. (2023), https://doi.org/10.5281/zenodo.7958259. Counts below were made from the files on 2026-12-28.
 
@@ -37,7 +37,7 @@ Flow start times run from 2023-02-20 00:00:05 to 2023-02-21 00:00:02 UTC.
 - **Case:** malicious or benign when more than half of its alerts carry that label, otherwise other.
 - The time slack and the majority rule are project choices. A majority label does not show that the alerts were grouped correctly, and the labels do not say which band is right.
 
-Results: `report/REVISION-NOTES.md`, "ACP sourced rules, held-out day".
+Results: `report/REVISION-NOTES.md`, "ACP sourced rules, held-out day" and "Ground truth audit".
 
 ## Files
 `~/netseer-data/ctu-sme-11-heldout-2023-02-20/`, one folder per device: pcap, `conn.log.labeled`, `labels.config`; hashes in `SHA256SUMS`. The source pcaps record almost every packet twice, so replay a merged, de-duplicated capture.
