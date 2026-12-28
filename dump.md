@@ -13,7 +13,9 @@ Agent rules: `AGENTS.override.md`, "dump.md: idea inbox". Reviewed keeps the fiv
 ## Up next
 Kept in step with `docs/README.md`, which has the details.
 
-Nothing queued. The redesign is built on every page.
+1. Network: Offline / Live tabs in the Traffic Source card.
+2. Network, Live tab: Mirror port and LAN port names, pop-up when the choice is wrong.
+3. Network: "Other (N ports)" label on the Destination port chart.
 
 Maybe later: "new since last session" for devices and signatures.
 

@@ -8,6 +8,7 @@ Why past choices were made. Search it before changing a behaviour. `docs/CONCEPT
 - **Home:** "Do first" becomes "Cases Need Review" and now depends on review status. This reverses the earlier choice of the same day that status never changes which cases Home lists. Scores, bands and order still ignore it.
 - **Also approved:** Case status counts, Cases preview and tabs, and the code-written "What was seen" sentence.
 - **Other pages (approved later the same day):** new layouts for Alerts, Devices, Network, AI, Information and Evaluation (CONCEPTS A10). The Network page uses bars because its pies had many slices near 0%; the device pop-up keeps its pies.
+- **Network, Traffic Source (approved after the redesign was built):** Offline / Live tabs replace the Network Adapter option; the pickers are called Mirror port and LAN port; a wrong choice shows a pop-up; "Other" on Destination port shows how many ports it groups. Agent's choices: which cases count as wrong, and that a Mirror port with an IP only warns (as brief §6c says).
 
 ## Decisions to confirm at the demo
 Moved from `docs/progress.md` (2026-11-18). Rules that the owner confirmed belong in CONCEPTS.md; remove them here once confirmed.
