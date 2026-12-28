@@ -109,10 +109,49 @@ def test_settings_tabs_show_their_own_content_and_saves_return_to_their_tab(scor
     assert "/settings/ai/models" in client.get("/settings?tab=ai").text   # the model-list script is on the page
     general = client.get("/settings?tab=general").text
     assert 'id="tab-theme"' in general and 'id="config-form"' in general
-    assert 'name="data_unit" form="config-form"' in general
     r = client.post("/settings/ai", data={"csrf_token": csrf(client, "/settings"), "llm_backend": "ollama",
                                           "llm_model": "llama3.2:3b", "cloud_provider": "openai", "cloud_model": ""})
     assert r.headers["location"] == "/settings?tab=ai"
+
+
+def test_general_tab_holds_devices_and_display_inside_the_config_form(scored):  # noqa: F811
+    client, _ = scored
+    page = client.get("/settings?tab=general").text
+    form = page[page.index('id="config-form"'):page.index("</form>", page.index('id="config-form"'))]
+    assert 'name="data_unit"' in form and 'name="mac_lookup_online"' in form
+    assert "<h3>Devices</h3>" in form and "<h3>Display</h3>" in form
+    assert 'id="tab-display"' not in page and "form=\"config-form\"" not in page
+
+
+def test_ai_tab_groups_keys_and_wraps_backend_fields(scored):  # noqa: F811
+    client, conn = scored
+    page = client.get("/settings?tab=ai").text
+    assert 'id="ai-local-fields"' in page and 'id="ai-cloud-fields"' in page
+    assert " hidden" not in page[page.index('id="ai-local-fields"'):page.index('id="ai-cloud-fields"') + 40]
+    cloud_h, ti_h = page.index("<h3>Cloud LLM</h3>"), page.index("<h3>Threat intelligence</h3>")
+    assert cloud_h < ti_h
+    for name in keystore.KEY_NAMES:
+        assert page.count(f'name="key_{name}"') == 1
+        pos = page.index(f'name="key_{name}"')
+        assert (cloud_h < pos < ti_h) == (name in llm_caller.PROVIDERS)
+        assert (pos > ti_h) == (name not in llm_caller.PROVIDERS)
+    r = client.post("/settings/ai", data={"csrf_token": csrf(client, "/settings"), "llm_backend": "ollama",
+                                          "llm_model": "llama3.2:3b", "cloud_provider": "deepseek",
+                                          "cloud_model": "deepseek-flash"})
+    assert r.status_code == 303
+    saved = {k: json.loads(v) for k, v in conn.execute(
+        "SELECT key, value FROM settings WHERE key IN ('cloud_provider', 'cloud_model')")}
+    assert saved == {"cloud_provider": "deepseek", "cloud_model": "deepseek-flash"}
+
+
+def test_accounts_tab_has_sessions_card_and_reset_order_only_with_two_accounts(scored):  # noqa: F811
+    client, _ = scored
+    one = client.get("/settings?tab=accounts").text
+    assert 'id="tab-sessions"' in one and 'data-reset-sort="accounts-table"' not in one
+    pw = "violet harbour lantern morning"
+    client.post("/settings/users", data={"csrf_token": csrf(client, "/settings?tab=accounts"), "username": "viewer",
+                                         "password": pw, "confirm": pw})
+    assert 'data-reset-sort="accounts-table"' in client.get("/settings?tab=accounts").text
 
 
 def test_cloud_without_model_or_key_flashes_an_error_and_stays_local(scored):  # noqa: F811

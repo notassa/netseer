@@ -4,6 +4,7 @@ Last updated: 2026-12-28
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-28] Settings: one configuration form with Devices and Display headings, only the chosen AI backend's fields shown, keys in two groups, Sessions card; 644 tests
 - [2026-12-28] AI page: Regenerate button, Completeness score for administrators, "evidence has changed" note decided by the evidence itself; 641 tests
 - [2026-12-28] Home: cases to review first, band bar, Alerts over time above Traffic Volume on one time axis, bars in What was found, steps closed; 635 tests
 - [2026-12-28] AI page Regenerate and Completeness score, and the Settings rearrangement, approved and queued (docs only)
