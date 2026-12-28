@@ -62,21 +62,23 @@ def saved_models(rows: list[dict]) -> list[dict]:
 
 
 @router.get("/evaluation")
-def evaluation_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
-    """Score the saved explanations; read the compare results from evaluation.json beside the database (none or bad is not an error)."""
-    result = None
-    error = False
+def evaluation_page(request: Request, tab: str = "", conn: sqlite3.Connection = Depends(get_db)):
+    """?tab=saved scores the saved explanations; any other value shows the compare results from evaluation.json beside the database (none or bad is not an error)."""
+    ctx = {**layout_context(request, conn, "evaluation"), "tab": "saved" if tab == "saved" else "compare",
+           "result": None, "error": False, "saved": [], "saved_models": [], "target": TARGET}
+    if ctx["tab"] == "saved":
+        ctx["saved"] = saved_rows(conn)
+        ctx["saved_models"] = saved_models(ctx["saved"])
+        return render(request, "evaluation.html", ctx)
     try:
         data = json.loads(request.app.state.db_path.with_name("evaluation.json").read_text())
     except FileNotFoundError:
         data = None
     except (OSError, ValueError):
         data = None
-        error = True
+        ctx["error"] = True
     if data is not None and not (isinstance(data, dict) and isinstance(data.get("models"), list)):
         data = None
-        error = True
-    saved = saved_rows(conn)
-    return render(request, "evaluation.html", {
-        **layout_context(request, conn, "evaluation"), "result": data, "error": error,
-        "saved": saved, "saved_models": saved_models(saved), "target": TARGET})
+        ctx["error"] = True
+    ctx["result"] = data
+    return render(request, "evaluation.html", ctx)

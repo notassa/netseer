@@ -248,6 +248,11 @@ table.data tr[aria-selected=true] td { background: color-mix(in srgb, var(--acce
 .progress > div { height: 100%; background: var(--accent); width: 40%; animation: slide 1.2s infinite ease-in-out; }
 @keyframes slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
 .progress.determinate > div { animation: none; width: 0; transition: width .4s; }
+/* Evaluation score bar: track 0..1, fill = score, marker = target */
+.score { display: flex; align-items: center; gap: .5rem; }
+.score-bar { position: relative; flex: 0 0 5rem; height: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; }
+.score-bar > i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 3px; }
+.score-bar > b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); }
 .stage-label { display: flex; justify-content: space-between; gap: .5rem; font-size: 12.5px; color: var(--muted); margin-top: .4rem; }
 th.sort-head { cursor: pointer; user-select: none; }
 th.sort-head:hover { color: var(--text); }

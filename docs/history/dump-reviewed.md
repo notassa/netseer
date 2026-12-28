@@ -3,6 +3,7 @@
 Newest first. The five newest stay in `dump.md`; move the oldest one here when a new one is added.
 
 ## Parked until the report is submitted
+- [2026-12-28] idea: ground truth of the 20 Feb CTU day as a reference file → new, approved, built: `docs/GROUND-TRUTH-2023-02-20.md`, label check moved into `netseer/eval/`, results added to report Chapters 3, 5 and 6 → this commit
 - [2026-12-28] idea: "What's new for last X minutes" on Home in live mode → new, no conflict, sources checked (first-seen signals are established, but one session is too short to be a baseline); cancelled by the owner, not built → this commit
 - [2026-12-28] review: how other tools present their dashboards → compared with Security Onion, Elastic Security, Wazuh, ntopng and EveBox (docs only); Home top row queued as item 1, not built yet; case status needs the owner's decision; maybe later: new since last session; skipped: custom dashboards, query languages, compliance and endpoint pages, Home time picker → this commit
 - [2026-12-27] idea: import eve.json → new, approved, built (one file per new session, no mixing with captures), 561 tests passed, browser check and a real 86.5 MB round trip passed; not tried on the running app → this commit

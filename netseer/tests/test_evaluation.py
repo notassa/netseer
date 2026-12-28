@@ -143,7 +143,7 @@ def test_saved_explanation_is_scored_without_results_file(case):
     client, _, _ = case
     iid, ev = save(case)
     score, missing = clean_score(ev)
-    page = client.get("/evaluation")
+    page = client.get("/evaluation?tab=saved")
     assert page.status_code == 200
     assert not eval_path(client).exists()
     assert f"{score:.2f}" in page.text
@@ -157,7 +157,7 @@ def test_unusable_reply_scores_zero_and_lowers_mean(case):
     _, ev = save(case)
     score, _ = clean_score(ev)
     add_row(conn, inc["id"], "what_to_do", json.dumps({"output": {"raw": "garbage"}, "evidence": ev}))
-    page = client.get("/evaluation")
+    page = client.get("/evaluation?tab=saved")
     assert "Unusable reply" in page.text
     assert f"{score / 2:.2f}" in page.text
 
@@ -167,12 +167,12 @@ def test_broken_saved_row_is_not_scored_and_mean_unchanged(case):
     _, ev = save(case)
     score, _ = clean_score(ev)
     add_row(conn, inc["id"], "what_to_do", "{broken", "{}")
-    page = client.get("/evaluation")
+    page = client.get("/evaluation?tab=saved")
     assert page.status_code == 200
     assert "Not scored" in page.text
     assert page.text.count("<td>Passed</td>") == 1      # the broken row is not reported as passed
     models = page.text.split("Explanations scored", 1)[1].split("</table>", 1)[0]
-    assert "<td>1</td>" in models and f"<td>{score:.2f}</td>" in models
+    assert "<td>1</td>" in models and f"<span>{score:.2f}</span>" in models
     assert f"{score:.2f}" in page.text
 
 
@@ -180,7 +180,7 @@ def test_analysis_summary_row_is_not_listed(case):
     client, conn, _ = case
     conn.execute("INSERT INTO interpretations(analysis_id, case_id, intent, model, evidence_hash, created_at, "
                  "output_json, verification_json) VALUES (1, NULL, 'summarise_analysis', 'stub', 'h', 'x', '{}', '{}')")
-    page = client.get("/evaluation")
+    page = client.get("/evaluation?tab=saved")
     assert page.status_code == 200
     assert "No saved case explanations yet." in page.text
 
@@ -189,7 +189,7 @@ def test_saved_case_title_is_escaped(case):
     client, conn, inc = case
     save(case)
     conn.execute("UPDATE cases SET title = '<script>alert(1)</script>' WHERE id = ?", (inc["id"],))
-    page = client.get("/evaluation")
+    page = client.get("/evaluation?tab=saved")
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page.text
     assert "<script>alert(1)</script>" not in page.text
 
@@ -197,10 +197,54 @@ def test_saved_case_title_is_escaped(case):
 def test_explanation_text_is_not_shown(case):
     client, _, _ = case
     save(case)
-    assert "A device may be targeted" not in client.get("/evaluation").text
+    assert "A device may be targeted" not in client.get("/evaluation?tab=saved").text
 
 
 def test_no_saved_explanations_shows_empty_state(case):
     client, _, _ = case
-    page = client.get("/evaluation")
+    page = client.get("/evaluation?tab=saved")
     assert "No saved case explanations yet." in page.text
+
+
+NOTE = "The score measures completeness, not whether the explanation is correct."
+
+
+def test_default_tab_is_comparison_without_saved_explanations(case):
+    client, _, _ = case
+    save(case)
+    write(client, json.dumps(result(model("llama3.2:3b"))))
+    page = client.get("/evaluation").text
+    assert "Scores by model" in page and ">Time (UTC)<" not in page and "Explanations scored" not in page
+
+
+def test_saved_tab_does_not_show_comparison(case):
+    client, _, _ = case
+    save(case)
+    write(client, json.dumps(result(model("llama3.2:3b"))))
+    page = client.get("/evaluation?tab=saved").text
+    assert ">Time (UTC)<" in page and "Scores by model" not in page and "Mean score by severity band" not in page
+
+
+def test_unknown_tab_falls_back_to_comparison(client):
+    do_setup(client)
+    login(client)
+    write(client, json.dumps(result(model("llama3.2:3b"))))
+    assert "Scores by model" in client.get("/evaluation?tab=nonsense").text
+
+
+def test_headline_shows_both_means_and_counts(client):
+    do_setup(client)
+    login(client)
+    m = model("llama3.2:3b")
+    m["variants"] = {"R0": variant(mean=0.41), "R3": variant(mean=0.73)}
+    write(client, json.dumps(result(m)))
+    text = client.get("/evaluation").text
+    assert "0.41 without retrieval → 0.73 with retrieval" in text
+    assert "19 better, 6 same, 5 worse of 30 cases" in text
+
+
+def test_note_appears_once_on_both_tabs(client):
+    do_setup(client)
+    login(client)
+    for url in ("/evaluation", "/evaluation?tab=saved"):
+        assert client.get(url).text.count(NOTE) == 1

@@ -1,11 +1,18 @@
 {% extends "layout.html" %}
 {% block title %}Evaluation{% endblock %}
-{% from "macros.html" import band_chip %}
+{% from "macros.html" import band_chip, page_tabs %}
+{# Score 0..1 as a bar with a marker at the target; the number is always the text beside it. #}
+{% macro score_bar(score, target) -%}
+<span class="score">{% if score is not none %}<span class="score-bar" aria-hidden="true"><i style="width:{{ ([[score, 0] | max, 1] | min) * 100 }}%"></i><b style="left:{{ ([[target, 0] | max, 1] | min) * 100 }}%"></b></span>{% endif %}<span>{% if score is none %}—{% else %}{{ '%.2f' | format(score) }}{% endif %}</span></span>
+{%- endmacro %}
 {% block content %}
 <h1>Evaluation</h1>
-<p>The score measures completeness, not whether the explanation is correct.</p>
+<p class="muted">The score measures completeness, not whether the explanation is correct.</p>
+{{ page_tabs("Evaluation tabs", [("/evaluation", "Controlled comparison", none, tab != "saved"),
+                                  ("/evaluation?tab=saved", "Saved explanations", none, tab == "saved")]) }}
 
-<section>
+{% if tab == "saved" %}
+<section class="card section">
 <h2>Saved AI explanations</h2>
 <p class="muted">Every case explanation saved in NetSeer, scored when this page loads. Deleting an explanation removes its score.</p>
 {% if not saved %}
@@ -25,7 +32,7 @@
   <tr>
     <td>{{ m.model }}</td>
     <td>{{ m.n }}</td>
-    <td>{% if m.mean is not none %}{{ '%.2f' | format(m.mean) }}{% else %}—{% endif %}</td>
+    <td>{{ score_bar(m.mean, target) }}</td>
     <td>{{ m.at_target }} of {{ m.n }}</td>
     <td>{% if m.median_latency_s is not none %}{{ '%.0f' | format(m.median_latency_s) }} s{% else %}—{% endif %}</td>
   </tr>
@@ -42,11 +49,9 @@
     <th scope="col">Question</th>
     <th scope="col">Model</th>
     <th scope="col">Score</th>
-    <th scope="col">Result</th>
     <th scope="col">Missing facts</th>
     <th scope="col">Verifier</th>
-    <th scope="col">Time taken</th>
-    <th scope="col"></th>
+    <th scope="col">Open</th>
   </tr></thead>
   <tbody>
   {% for r in saved %}
@@ -54,23 +59,22 @@
     <td>{{ r.created_at[:16] | replace('T', ' ') }}</td>
     <td>{{ band_chip(r.band) }} <a href="/cases/{{ r.case_id }}">{{ r.title }}</a><br><span class="muted">{{ r.analysis_name }}</span></td>
     <td>{{ r.question }}</td>
-    <td>{{ r.model }}</td>
-    <td>{% if r.score is none %}Not scored{% else %}{{ '%.2f' | format(r.score) }}{% endif %}</td>
-    <td>{% if r.score is none %}—{% elif not r.usable %}Unusable reply{% elif r.score >= target %}Meets target{% else %}Below target{% endif %}</td>
+    <td>{{ r.model }}<br><span class="muted">{% if r.latency_s is not none %}{{ '%.0f' | format(r.latency_s) }} s{% else %}—{% endif %}</span></td>
+    <td>{{ score_bar(r.score, target) }}<span class="muted">{% if r.score is none %}Not scored{% elif not r.usable %}Unusable reply{% elif r.score >= target %}Meets target{% else %}Below target{% endif %}</span></td>
     <td>{% if r.score is none or not r.usable %}—{% elif r.missing %}{{ r.missing | join(', ') }}{% else %}none{% endif %}</td>
     <td>{% if r.score is none %}—{% elif r.flags == 0 %}Passed{% else %}{{ r.flags }} flag{{ '' if r.flags == 1 else 's' }}{% endif %}</td>
-    <td>{% if r.latency_s is not none %}{{ '%.0f' | format(r.latency_s) }} s{% else %}—{% endif %}</td>
     <td><a class="btn small" href="/ai?interpretation={{ r.id }}" aria-label="Open the explanation for {{ r.title }}">Open</a></td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
 </div>
-<p class="muted">These explanations cover different cases and questions, and all of them use retrieval. To compare models, or retrieval with no retrieval, use the controlled comparison below.</p>
+<p class="muted">These explanations cover different cases and questions, and all of them use retrieval. To compare models, or retrieval with no retrieval, use the Controlled comparison tab.</p>
 {% endif %}
 </section>
 
-<section>
+{% else %}
+<section class="card section">
 <h2>Controlled comparison</h2>
 {% if error %}
 <p class="muted">The evaluation file could not be read. Run the compare command again.</p>
@@ -79,6 +83,9 @@
 <p><code>python -m netseer.eval.scoring_cases compare --db PATH --runs runs.json --out evaluation.json</code></p>
 <p class="muted">Save the file beside the database as evaluation.json.</p>
 {% else %}
+{% for m in result.models %}{% set e = m.r3_vs_r0 %}
+<p style="font-size:1.1rem"><strong>{{ m.model }}</strong>: mean score {{ '%.2f' | format(m.variants.R0.mean) }} without retrieval → {{ '%.2f' | format(m.variants.R3.mean) }} with retrieval · {{ e.better }} better, {{ e.same }} same, {{ e.worse }} worse of {{ e.better + e.same + e.worse }} cases</p>
+{% endfor %}
 <p class="muted">{{ result.n_cases }} cases · {% if result.intent == "what_to_do" %}question: What should I do now?{% else %}{{ result.intent }}{% endif %} · scored <time datetime="{{ result.created_at }}" title="{{ result.created_at }} UTC">{{ result.created_at[:19] | replace('T', ' ') }} UTC</time></p>
 
 <h3>Scores by model</h3>
@@ -99,7 +106,7 @@
   <tr>
     <td>{{ m.model }}</td>
     <td>{% if vk == "R0" %}Without retrieval (RAG-R0){% else %}With retrieval (RAG-R3){% endif %}</td>
-    <td>{{ '%.2f' | format(v.mean) }}</td>
+    <td>{{ score_bar(v.mean, result.target) }}</td>
     <td>{{ '%.2f' | format(v.median) }}</td>
     <td>{{ v.at_target }} of {{ v.n }}</td>
     <td>{{ '%.1f' | format(v.median_latency_s) }} s</td>
@@ -167,6 +174,7 @@
 {% endfor %}
 {% endif %}
 </section>
+{% endif %}
 
 <details class="card section">
   <summary><h2>How to read this</h2></summary>
