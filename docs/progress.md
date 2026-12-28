@@ -4,6 +4,7 @@ Last updated: 2026-12-28
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-28] Ground truth page for the held-out CTU day, label check in `netseer/eval/label_check.py`, held-out prioritisation results in the report; 591 tests
 - [2026-12-28] Case review status (New / Reviewed / Closed) with a note, kept across re-analysis; 583 tests
 - [2026-12-28] Evaluation page scores every saved case explanation live, above the controlled comparison; 572 tests
 - [2026-12-28] LLM Overall Summary removed; Home shows Do first, What was found and each device's main case, written by code; every measure in Table 3.3 checked for a source; 565 tests

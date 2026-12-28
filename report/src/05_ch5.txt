@@ -18,6 +18,17 @@ P2 qualified labels |  | Same label metrics, missed positives and unsupported in
 P3 bounded linking, if run |  | Pairwise metrics, false splits and merges, paired episode outcomes
 Risk and TI comparison |  | Factor mismatches, band changes, provenance gaps and paired cases
 @endtable
+Alert prioritisation was checked against the CTU-SME-11 flow labels of the held-out day, 20 February 2023, using the matching rule in Section 3.4.1. The check used scoring model A5-2.0, a later version than the model described in Chapter 4. Table 5.3 gives the results for 4,866 stored alerts, which formed 1,659 groups and 1,006 cases. The earlier model A5-1.2 formed 776 cases from the same alerts.
+@table Table 5.3: Cases by Severity Band and Majority Label, Held-out Day | 28,18,18,18,18
+Band | Malicious | Benign | Other | Total
+Critical | 0 | 0 | 0 | 0
+High | 2 | 5 | 0 | 7
+Medium | 609 | 11 | 12 | 632
+Low | 27 | 313 | 27 | 367
+Total | 638 | 329 | 39 | 1,006
+@endtable
+Of the 638 malicious cases, 611 (95.8%) were ranked Medium or above, and 611 of the 639 cases ranked Medium or above (95.6%) were malicious. Malicious cases made up 63.4% of all cases. The High band did not separate malicious from benign cases: two of its seven cases were malicious, compared with 12 of 14 under the earlier model. The five benign High cases were Dropbox backup alerts to which the rule set gives the highest priority. All 632 Medium cases had the same score, so the model does not order cases within that band.
+These results cover one day and the same four devices as the design day. All malicious flows on this day are labelled as discovery traffic to two honeypots, so the check does not show how other attack types are ranked. The labels do not state a correct band and do not test whether alerts were grouped correctly. The independently labelled episodes required for Table 5.2 remain pending.
 @h2 5.3 Retrieval, Generation and Guidance
 In an engineering check on case 1 of the first-rotation RUSSEL replay, all three reference methods preserved the same 19 mandatory facts and included five flow observations. Exact, BM25 and combined retrieval returned 4, 2 and 6 reference items respectively. The check used one intent and no model calls. Independent relevance and sufficiency results remain pending.
 The offline guidance prototype checks a reply that selects an operational evidence ID and a read-only review step. NetSeer renders the chosen observation from its original typed fields. It retains rejected replies for evaluation and provides a fixed review step when a reply is unavailable or rejected. The candidate's item cap and checks are engineering controls. First-action quality and evidence sufficiency require independent review.
@@ -27,7 +38,7 @@ The disputed SSDP case was used to check the first-action display across the das
 In an isolated live-tailer replay, one TCP/HTTP sample and one UDP/DNS sample from separate recordings each produced a case when its alert arrived. Both samples preserved the raw alert and produced no duplicate on the next tick. The case-alert first check is shared across modes. The richer checked-guidance export remains offline-only. This replay starts from source EVE. The physical mirror-to-dashboard measurement remains pending.
 A saved physical mirror session contained TCP, UDP, ICMP and IPv6 ICMP flow records. NetSeer reported 422,638 packets, 11,853 alerts and 36 cases. A sampled case alert matched its original EVE line and was displayed with the first check in Chromium on a cleaned copy. The historical session provides protocol coverage and evidence traceability. It contains no browser visibility timing.
 A fresh physical mirror session produced UDP and mDNS observations and a new case. With one-second polling, two alerts took 15.0 and 16.01 seconds from first sight in EVE to observation in a committed case. Chromium on a cleaned copy displayed the new case and raw alert. Capture-to-browser latency remains unmeasured.
-@table Table 5.3: Evidence and Guidance Results | 31,16,53
+@table Table 5.4: Evidence and Guidance Results | 31,16,53
 Comparison | Result | Evidence to Record
 Exact, BM25 and combined |  | Returned count, relevant IDs, precision@k, recall@k and correct empty results
 RAG-R0 through RAG-R3 and legacy |  | Post-truncation facts and sufficiency errors by intent
@@ -41,7 +52,7 @@ Participant study, if approved |  | Comprehension, time to correct action, unnec
 Five fresh process runs per variant measured ACP on copies of the pinned ingest database. P0 had a median of 14.50 s and a range of 14.45 to 14.53 s. P1 had a median of 14.57 s and a range of 14.22 to 14.71 s. Peak process RSS ranged from 517,880 to 518,268 KiB for P0 and 518,116 to 520,592 KiB for P1. These measurements cover alert aggregation, case correlation and scoring on the pinned input. The capture-to-ACP benchmark requires a separate run.
 The fixed-request local model baseline reused one 2,080-token prompt for a pinned RUSSEL case on the target CPU with llama3.2:3b. The same request ran four times in each of two sessions. The runs with the model unloaded took 168.75 s and 137.32 s. The six resident-model runs had a median of 111.44 s and ranged from 79.35 to 297.60 s. The model could reuse the prompt prefix between requests. Six of the eight replies passed the schema and verifier checks on the first attempt. The other two reached the 900-token limit, passed the schema on a retry and were flagged by the verifier for citing evidence that does not exist. The sample covers one case and one intent. Independent quality assessment and p95 latency remain pending.
 The E1 selection request took 16.02 s with the model initially unloaded. Ollama reported 215 prompt tokens and 66 reply tokens. This is a single request using the selection schema. The full explanation timing above covers a separate workload.
-@table Table 5.4: Cost and Decision Record | 30,18,52
+@table Table 5.5: Cost and Decision Record | 30,18,52
 Measure | Result | Evidence to Record
 Cold and warm stage costs |  | Host, tokens, p50 and p95, CPU, peak memory, storage and failures
 Live visibility, if measured |  | Capture and display timestamps and interval

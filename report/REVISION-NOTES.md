@@ -30,6 +30,10 @@ CTU-SME-11, 2023-02-20, same four devices, not opened before this check. Model A
 
 **Medium is not ranked.** All 632 Medium cases in "After, stored" have the same score, 47.00. The top 20 is 7 High cases plus 13 picked from that tie, so a top-20 count is not reported.
 
+**Medium and above.** From "After, stored": 611 of 638 malicious cases (95.8%) are Medium or above, and 611 of 639 cases ranked Medium or above (95.6%) are malicious. Malicious cases are 63.4% of all cases. Rerun 2026-12-28 with `python -m netseer.eval.label_check 1 --db <item3-heldout/stored.db> --labels ~/netseer-data/ctu-sme-11-heldout-2023-02-20`; same counts. Used in report Table 5.3.
+
+**Label default.** `labels.config` marks every honeypot flow malicious unless a rule marks it benign, and Windows flows Unknown by default. See `docs/GROUND-TRUTH-2023-02-20.md`.
+
 **Limits.** One day, the same four devices as the design day, so this is not an independent network. High holds 14 and 7 cases, too few for a rate. The labels mark most inbound scanning as malicious, so "malicious" does not mean a compromise; no case on this day touches traffic labelled as C2 or malware. The two replays differ by 25 alerts net: 10 old port-scan alerts are gone, the rest are Suricata alerts, mostly "ET SCAN Potential SSH Scan". The cause was not investigated; the stored column is free of it.
 
 ### ACP sourced rules, before and after (2026-12-26)

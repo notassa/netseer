@@ -3,6 +3,7 @@
 Newest first. The five newest stay in `dump.md`; move the oldest one here when a new one is added.
 
 ## Parked until the report is submitted
+- [2026-12-27] idea: important visualizations NetSeer lacks → compared with Security Onion, Malcolm/Arkime, ntopng and Wazuh (docs only); map alert direction and rarest signatures approved and queued as items 4 and 5, not built yet; skipped: ATT&CK dashboard (0 of 58,547 live alerts tagged), Sankey; maybe later: country column, activity over time → this commit
 - [2026-12-27] next: process time counter in the pop-up while an analysis runs → built for offline runs, 528 tests passed, browser check passed; not tried on the running app → this commit
 - [2026-12-27] idea: fixed-size note box that scrolls in the Analyses pop-up → new, approved, built with 4 rows; browser check passed; not tried on the running app → this commit
 - [2026-12-27] next: Analyses table shows only ID, Name, Mode, Created (UTC) → built, the rest is in the pop-up, 528 tests passed, browser check passed; not tried on the running app → this commit
