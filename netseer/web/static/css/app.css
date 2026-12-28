@@ -125,6 +125,10 @@ html.menu-open .rail .brand-mini, .rail:has(:focus-visible) .brand-mini { opacit
 .grid { display: grid; gap: 1rem; align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
 .grid > .card { margin-bottom: 0; }
 .grid + .card { margin-top: 1rem; }
+.home-split { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); margin-bottom: 1rem; }
+.home-split .card { margin-bottom: 0; }
+.home-side { display: grid; gap: 1rem; min-width: 0; }
+@media (max-width: 939px) { .home-split { grid-template-columns: minmax(0, 1fr); } }
 .muted { color: var(--muted); }
 .unknown { color: var(--muted); font-style: italic; }
 .btn {
@@ -252,6 +256,7 @@ th.sort-head[data-dir="desc"]::after { content: " ▼"; }
 .band.low { background: var(--surface); border-color: var(--border-strong); color: var(--muted); }
 .band.unknown { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
 .stats { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stat { background: var(--surface-2); border-radius: 6px; padding: .6rem .8rem; }
 .stat .value { font-size: 1.35rem; font-weight: 600; }
 .stat .label { font-size: 12px; color: var(--muted); }

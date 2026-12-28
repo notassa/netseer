@@ -25,46 +25,51 @@
   {% if analysis.error %}<p class="muted" style="margin-bottom:0">{{ analysis.error }}</p>{% endif %}
 </div>
 
-{{ traffic_card(traffic) }}
-
-<div class="grid">
-  <div class="card">
-    <h2 style="margin-top:0">Top 10 Devices at Risk</h2>
-    <ul class="list-plain" id="home-at-risk" data-live>
-    {% for d in overall.devices %}
-      <li><span class="band {{ d.label | lower }}" title="Worst case: {{ d.band }}">{{ d.label }}</span> {{ d.ip }}
-          {% if d.hostname %}<span class="muted">{{ d.hostname }}</span>{% endif %} · {{ types[d.type] }}
-          {% if d.band %}<span class="muted">Worst case: {{ d.band }}</span>{% endif %}
-          {% if d.top_case %} · main case: <a href="/cases/{{ d.top_case.id }}">{{ d.top_case.title }}</a>{% endif %}</li>
+<div class="home-split">
+  <div class="card" id="home-top-cases" data-live>
+    {% set total = overall.review_total %}
+    {% if overall.review_band %}
+    <h2>{{ '{:,}'.format(total) }} {{ overall.review_band }} Case{{ '' if total == 1 else 's' }} Need{{ 's' if total == 1 else '' }} Review</h2>
     {% else %}
-      <li class="muted">No device in a Medium, High or Critical case.</li>
-    {% endfor %}
-    </ul>
-  </div>
-  <div class="card">
-    <h2 style="margin-top:0">Do first</h2>
-    <div id="home-top-cases" data-live>
-    {% if not overall.top_cases %}
+    <h2>No Cases Need Review</h2>
+    {% endif %}
+    {% if not overall.review_band %}
       {% if counts.cases == 0 %}
       <p class="muted">No cases in this analysis.</p>
-      {% else %}
+      {% elif overall.bands | length == 1 and overall.bands[0][0] == 'Note' %}
       <p>Nothing urgent was found: no case has a scored priority. <a href="/alerts">Review the recorded alerts</a> as routine.</p>
+      {% else %}
+      <p>Every scored case is marked Reviewed or Closed. That means a person marked it, not that it is safe.</p>
       {% endif %}
     {% else %}
+    <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Case</th><th>Time (UTC)</th><th>Alerts</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for c in overall.review_cases %}
+        {% set a = (c.first_seen or '')[:16] | replace('T', ' ') %}
+        {% set b = (c.last_seen or '')[:16] | replace('T', ' ') %}
+        <tr>
+          <td><a href="/cases/{{ c.id }}#raw-alerts">{{ c.title }}</a></td>
+          <td>{% if not a and not b %}–{% elif not a or not b or a == b %}{{ a or b }}{% elif a[:10] == b[:10] %}{{ a }} to {{ b[11:] }}{% else %}{{ a }} to {{ b }}{% endif %}</td>
+          <td>{{ '{:,}'.format(c.n_alerts) }}</td>
+          <td>{{ review_chip(c.review_status, c.new_alerts) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% set rest = total - overall.review_cases | length %}
+    {% if rest > 0 %}
+    <p><a href="/cases?band={{ overall.review_band }}">{{ '{:,}'.format(rest) }} more {{ overall.review_band }} case{{ ' needs' if rest == 1 else 's need' }} review</a></p>
+    {% endif %}
     <ol>
       <li>
-        <strong>{% if overall.top_cases | length == 1 %}Triage this case first.{% else %}Triage these cases first.{% endif %}</strong> {% if overall.top_cases | length > 1 %}Check all of them quickly before you investigate one in depth.{% endif %} Do the hosts and times match activity you expect?
-        <ul>
-        {% for c in overall.top_cases %}
-          <li>{{ band_chip(c.band) }} {{ review_chip(c.review_status, c.new_alerts) }} <a href="/cases/{{ c.id }}#raw-alerts">{{ c.title }}</a> <span class="muted">{{ '{:,}'.format(c.n_alerts) }} alert{{ '' if c.n_alerts == 1 else 's' }} · {% if c.device_ip %}device risk {{ '%.0f' | format(100 * c.device_risk) }}% ({{ c.device_ip }}) · {% endif %}{{ c.n_tactics }} ATT&CK tactic{{ '' if c.n_tactics == 1 else 's' }} · {% if c.n_signatures >= 10 %}10 or more signatures{% else %}{{ c.n_signatures }} signature{{ '' if c.n_signatures == 1 else 's' }}{% endif %} · last seen {{ c.last_seen[:16] | replace('T', ' ') }} UTC</span></li>
-        {% endfor %}
-        </ul>
-        {% if overall.tied > 1 %}<p class="muted">{{ '{:,}'.format(overall.tied) }} cases share the top score. Ties are ordered by device risk, ATT&CK tactics, distinct signatures, then most recent activity.</p>{% endif %}
-        {% if overall.more %}<p><a href="/cases">{{ '{:,}'.format(overall.more) }} more scored case{{ '' if overall.more == 1 else 's' }}</a></p>{% endif %}
+        <strong>{% if overall.review_cases | length == 1 %}Triage this case first.{% else %}Triage these cases first.{% endif %}</strong> {% if overall.review_cases | length > 1 %}Check all of them quickly before you investigate one in depth.{% endif %} Do the hosts and times match activity you expect?
       </li>
       <li>
         <strong>Look for related activity.</strong>
-        {% set ip = overall.top_cases[0].device_ip %}
+        {% set ip = overall.review_cases[0].device_ip %}
         {% if ip %}Review other alerts <a href="/alerts?src_ip={{ ip | urlencode }}">from</a> and <a href="/alerts?dest_ip={{ ip | urlencode }}">to</a> {{ ip }}. Has this happened before?{% else %}Review other alerts on the hosts in the first case. Has this happened before?{% endif %}
       </li>
       <li>
@@ -77,11 +82,34 @@
       </li>
     </ol>
     {% endif %}
-    {% if counts.cases > 5 %}<p style="margin-bottom:0"><a href="/cases">All {{ counts.cases }} cases →</a></p>{% endif %}
     <p class="muted">{{ evidence_limit }}</p>
+  </div>
+  <div class="home-side">
+    <div class="card">
+      <h2>Case status</h2>
+      <div class="stats stats-3" id="home-case-status" data-live>
+        {% for s in ('New', 'Reviewed', 'Closed') %}
+        <a class="stat" href="/cases?status={{ s }}"><div class="value">{{ '{:,}'.format(overall.status_counts[s]) }}</div><div class="label">{{ s }}</div></a>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="card">
+      <h2>Top 10 Devices at Risk</h2>
+      <ul class="list-plain" id="home-at-risk" data-live>
+      {% for d in overall.devices %}
+        <li><span class="band {{ d.label | lower }}" title="Worst case: {{ d.band }}">{{ d.label }}</span> {{ d.ip }}
+            {% if d.hostname %}<span class="muted">{{ d.hostname }}</span>{% endif %} · {{ types[d.type] }}
+            {% if d.band %}<span class="muted">Worst case: {{ d.band }}</span>{% endif %}
+            {% if d.top_case %} · main case: <a href="/cases/{{ d.top_case.id }}">{{ d.top_case.title }}</a>{% endif %}</li>
+      {% else %}
+        <li class="muted">No device in a Medium, High or Critical case.</li>
+      {% endfor %}
+      </ul>
     </div>
   </div>
 </div>
+
+{{ traffic_card(traffic) }}
 
 <div id="home-found" data-live style="margin-top:16px">
 {% if overall.classes %}

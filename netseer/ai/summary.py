@@ -14,7 +14,7 @@ from netseer.src.engine.constants import BANDS
 from netseer.src.engine.contextor import SSDP_DISCOVERY_TITLE
 from netseer.src.engine.scorer import device_bands, device_levels
 
-MAX_CASES = 3
+MAX_CASES = 10
 SSDP_CLASS = "SSDP discovery"      # its rule's classtype says denial of service, which discovery alone does not show
 SSDP_MEANING = "Devices looked for other devices on the network. This alone does not show an attack."
 
@@ -137,6 +137,11 @@ def _alert_class(row: sqlite3.Row) -> str:
     return max(classtypes, key=classtypes.get) if classtypes else "unknown"
 
 
+def _needs_review(row: sqlite3.Row) -> bool:
+    """A case needs a person's look when it is New or has alerts added since it was marked."""
+    return row["review_status"] == "New" or row["new_alerts"] > 0
+
+
 def analysis_summary(conn: sqlite3.Connection, analysis_id: int) -> dict:
     """Every code-computed fact of the analysis summary, from one ranked pass over the cases."""
     ranked = ranked_cases(conn, analysis_id)
@@ -171,7 +176,9 @@ def analysis_summary(conn: sqlite3.Connection, analysis_id: int) -> dict:
                 d["top_case"] = {"id": r["id"], "title": r["title"]}
                 break
 
-    top_cases = non_note[:MAX_CASES]
+    review_band = next((b for b in BANDS if any(r["band"] == b and _needs_review(r) for r in non_note)), None)
+    in_band = [r for r in non_note if r["band"] == review_band and _needs_review(r)]
+    status_counts = {s: sum(r["review_status"] == s for r in ranked) for s in ("New", "Reviewed", "Closed")}
     return {
         "period": report_period(conn, analysis_id),
         "events": n_events["n_events"] or 0 if n_events is not None else 0,
@@ -180,8 +187,8 @@ def analysis_summary(conn: sqlite3.Connection, analysis_id: int) -> dict:
         "bands": [(b, band_counts[b]) for b in BANDS if band_counts.get(b, 0) > 0],
         "classes": classes,
         "devices": devices,
-        "top_cases": top_cases,
-        "tied": sum(1 for r in non_note if r["score"] == top_cases[0]["score"]) if top_cases else 0,
-        "top_band": top_cases[0]["band"] if top_cases else None,
-        "more": len(non_note) - len(top_cases),
+        "review_band": review_band,
+        "review_total": len(in_band),
+        "review_cases": in_band[:MAX_CASES],
+        "status_counts": status_counts,
     }

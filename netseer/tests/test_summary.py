@@ -113,8 +113,63 @@ def test_empty_analysis_summary(conn):
     conn.execute("INSERT INTO analyses(id, name, mode, status, created_at, n_events) "
                  "VALUES (2, 'Empty', 'offline', 'done', 'x', 0)")
     s = analysis_summary(conn, 2)
-    assert s["classes"] == [] and s["top_cases"] == []
-    assert s["tied"] == 0 and s["more"] == 0 and s["top_band"] is None
+    assert s["classes"] == [] and s["review_cases"] == []
+    assert s["review_total"] == 0 and s["review_band"] is None
+    assert s["status_counts"] == {"New": 0, "Reviewed": 0, "Closed": 0}
+
+
+def _mark(conn, cid, status="Reviewed", n_alerts=None):
+    """Write a case_reviews row for case `cid`; n_alerts defaults to the case's current count."""
+    c = conn.execute("SELECT * FROM cases WHERE id = ?", (cid,)).fetchone()
+    conn.execute("INSERT INTO case_reviews(analysis_id, src_ips_json, dest_ips_json, first_seen, status, n_alerts, "
+                 "updated_at) VALUES (?, ?, ?, ?, ?, ?, 'x')",
+                 (c["analysis_id"], c["src_ips_json"], c["dest_ips_json"], c["first_seen"], status,
+                  c["n_alerts"] if n_alerts is None else n_alerts))
+
+
+def test_review_band_is_worst_band_with_open_cases(conn):
+    crit = add_case(conn, 1, "crit", "10.0.0.1", score=95, band="Critical")
+    add_case(conn, 1, "high", "10.0.0.2", score=70, band="High")
+    s = analysis_summary(conn, 1)
+    assert s["review_band"] == "Critical" and s["review_total"] == 1
+    assert [c["title"] for c in s["review_cases"]] == ["crit"]
+
+    _mark(conn, crit, "Closed")       # an all-handled band gives way to the next one
+    s = analysis_summary(conn, 1)
+    assert s["review_band"] == "High" and [c["title"] for c in s["review_cases"]] == ["high"]
+
+
+def test_reviewed_case_with_new_alerts_needs_review_again(conn):
+    cid = add_case(conn, 1, "grown", "10.0.0.1", score=70, band="High", n_alerts=2)
+    _mark(conn, cid, "Reviewed", n_alerts=2)
+    assert analysis_summary(conn, 1)["review_band"] is None
+    conn.execute("UPDATE cases SET n_alerts = 5 WHERE id = ?", (cid,))
+    s = analysis_summary(conn, 1)
+    assert s["review_band"] == "High" and s["review_cases"][0]["new_alerts"] == 3
+
+
+def test_note_never_listed_and_status_counts_include_note(conn):
+    add_case(conn, 1, "note", "10.0.0.1", score=0, band="Note")
+    done = add_case(conn, 1, "done", "10.0.0.2", score=70, band="High")
+    _mark(conn, done, "Reviewed")
+    add_case(conn, 1, "open", "10.0.0.3", score=60, band="Medium")
+    s = analysis_summary(conn, 1)
+    assert s["review_band"] == "Medium" and [c["title"] for c in s["review_cases"]] == ["open"]
+    assert s["status_counts"] == {"New": 2, "Reviewed": 1, "Closed": 0}
+
+
+def test_twelve_open_cases_list_ten_total_twelve(conn):
+    for i in range(12):
+        add_case(conn, 1, f"c{i}", f"10.0.0.{i}", score=70 - i, band="High")
+    s = analysis_summary(conn, 1)
+    assert len(s["review_cases"]) == 10 and s["review_total"] == 12
+
+
+def test_summary_cases_ignores_review_status(conn):
+    top = add_case(conn, 1, "top", "10.0.0.1", score=90, band="High")
+    add_case(conn, 1, "next", "10.0.0.2", score=50, band="High")
+    _mark(conn, top, "Reviewed")
+    assert summary_cases(conn, 1)[0]["id"] == top
 
 
 def test_report_period_with_overlapping_capture_files(conn):

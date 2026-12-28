@@ -259,7 +259,7 @@ The links below distinguish research precedent from project-specific decisions. 
 12. [AIT Log Data Set V2.1](https://doi.org/10.5281/zenodo.19483937). Line-level attack labels used as reference for the scan case study.
 13. [Landauer et al., CSET 2024](https://doi.org/10.1145/3675741.3675748) and the [AIT Alert Data Set](https://doi.org/10.5281/zenodo.8263181). Attack phase times in `labels.csv`.
 14. [CTU-SME-11](https://doi.org/10.5281/zenodo.7958259). Primary replay, with per-flow labels.
-15. [NIST SP 800-61r3, 2025](https://doi.org/10.6028/NIST.SP.800-61r3). Verify, prioritise, contain, eradicate and restore. Basis of Home's **Do first** steps, adapted.
+15. [NIST SP 800-61r3, 2025](https://doi.org/10.6028/NIST.SP.800-61r3). Verify, prioritise, contain, eradicate and restore. Basis of the steps under Home's **Cases Need Review**, adapted.
 16. [Kramer et al., SOUPS 2025](https://www.usenix.org/conference/soups2025/presentation/kramer). Unaided LLM incident summaries omitted critical details in 35% of cases and had factual errors in 42%. Motivates code-written numbers and steps. Abstract read only.
 17. [Redmiles et al., USENIX Security 2020](https://www.usenix.org/conference/usenixsecurity20/presentation/redmiles). Readers struggle to prioritise long advice lists. Motivates a short list; sets no number. Abstract read only.
 18. [Elastic, Triage Attack Discovery findings](https://www.elastic.co/docs/solutions/security/ai/attack-discovery/triage-attack-discovery-findings). Entity risk and alert diversity as triage signals. Vendor documentation, not research.

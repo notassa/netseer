@@ -39,11 +39,11 @@ def test_cases_page_builds_and_shows_left_out_checksum(scored):
     assert client.get("/cases?rule=pair").text.count('data-href="/cases/') == 3
 
 
-def test_home_shows_do_first_and_devices(scored):
+def test_home_shows_review_card_and_devices(scored):
     client, conn = scored
     page = client.get("/")
     assert page.status_code == 200
-    assert "Do first" in page.text and "Top 10 Devices at Risk" in page.text
+    assert "Review</h2>" in page.text and "Do first" not in page.text and "Top 10 Devices at Risk" in page.text
     assert "Worst case:" in page.text
 
 
@@ -527,12 +527,14 @@ def test_alerts_that_arrive_before_saving_count_as_new(scored):
     assert conn.execute("SELECT n_alerts FROM case_reviews").fetchone()[0] == 2
 
 
-def test_home_do_first_shows_status(scored):
+def test_home_review_card_hides_closed_case(scored):
     client, conn = scored
     client.get("/cases")
     top = conn.execute("SELECT id FROM cases WHERE band = 'High' ORDER BY score DESC LIMIT 1").fetchone()["id"]
-    _review(client, top, "Closed")
-    assert '<span class="badge ok">Closed</span>' in client.get("/").text.split("Do first", 1)[1]
+    _review(client, top, "Closed", seen=2)
+    text = client.get("/").text
+    assert f'href="/cases/{top}#raw-alerts"' not in text
+    assert '<a class="stat" href="/cases?status=Closed"><div class="value">1</div>' in text
 
 
 def test_new_with_empty_note_removes_row_and_analysis_delete_cascades(scored):
