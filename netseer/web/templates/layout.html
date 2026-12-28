@@ -6,6 +6,7 @@
   ("cases", "/cases", "Cases", false, "M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"),
   ("devices", "/devices", "Devices", false, "M3 5h18v11H3zM8 20h8M12 16v4"),
   ("ai", "/ai", "AI", true, "M12 3a7 7 0 0 0-4 12.7V19h8v-3.3A7 7 0 0 0 12 3zM9 22h6"),
+  ("evaluation", "/evaluation", "Evaluation", false, "M4 20V10M10 20V4M16 20v-7M22 20H2"),
   ("information", "/information", "Information", false, "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 11v6M12 7h.01"),
   ("settings", "/settings", "Settings", false, "M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4"),
 ] %}
@@ -15,14 +16,14 @@
   <aside class="sidebar">
     <button class="brand" id="sidebar-toggle" type="button" aria-label="Show or hide the menu" title="Show or hide the menu"><span class="label">Net<span>Seer</span></span><span class="brand-mini" aria-hidden="true">N<span>S</span></span></button>
     <nav class="nav">
-      {% for key, href, label, later, d in nav if key != "information" or user.role == "admin" %}
+      {% for key, href, label, later, d in nav if key not in ("information", "evaluation") or user.role == "admin" %}
       <a href="{{ href }}" class="{{ 'active' if active == key }}{{ ' later' if later }}" title="{{ label }}">{{ icon(d) }}<span class="label">{{ label }}</span></a>
       {% endfor %}
     </nav>
   </aside>
   <div class="main">
     <header class="topbar">
-      {% if active not in ("settings", "information") %}
+      {% if active not in ("settings", "information", "evaluation") %}
       <form method="post" action="/analyses/select" id="analysis-select-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="next" value="{{ request.url.path }}">

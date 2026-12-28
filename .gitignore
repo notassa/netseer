@@ -22,6 +22,7 @@ netseer.log*
 *.db
 *.db-wal
 *.db-shm
+netseer/src/database/evaluation.json
 netseer/src/database/pcaps/*
 netseer/src/database/eves/*
 !netseer/src/database/pcaps/.gitkeep

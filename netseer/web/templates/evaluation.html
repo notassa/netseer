@@ -1,0 +1,108 @@
+{% extends "layout.html" %}
+{% block title %}Evaluation{% endblock %}
+{% block content %}
+<h1>Evaluation</h1>
+{% if error %}
+<p class="muted">The evaluation file could not be read. Run the compare command again.</p>
+{% elif not result %}
+<p class="muted">No evaluation yet.</p>
+<p><code>python -m netseer.eval.scoring_cases compare --db PATH --runs runs.json --out evaluation.json</code></p>
+<p class="muted">Save the file beside the database as evaluation.json.</p>
+{% else %}
+<p class="muted">{{ result.n_cases }} cases · {% if result.intent == "what_to_do" %}question: What should I do now?{% else %}{{ result.intent }}{% endif %} · scored <time datetime="{{ result.created_at }}" title="{{ result.created_at }} UTC">{{ result.created_at[:19] | replace('T', ' ') }} UTC</time></p>
+
+<h2>Scores by model</h2>
+<div class="table-wrap">
+<table class="data">
+  <thead><tr>
+    <th scope="col">Model</th>
+    <th scope="col">Version</th>
+    <th scope="col">Mean score</th>
+    <th scope="col">Median score</th>
+    <th scope="col">At or above {{ '%.2f' | format(result.target) }}</th>
+    <th scope="col">Median time</th>
+    <th scope="col">Verifier flags</th>
+    <th scope="col">Unusable</th>
+  </tr></thead>
+  <tbody>
+  {% for m in result.models %}{% for vk in ("R0", "R3") %}{% set v = m.variants[vk] %}
+  <tr>
+    <td>{{ m.model }}</td>
+    <td>{% if vk == "R0" %}Without retrieval (RAG-R0){% else %}With retrieval (RAG-R3){% endif %}</td>
+    <td>{{ '%.2f' | format(v.mean) }}</td>
+    <td>{{ '%.2f' | format(v.median) }}</td>
+    <td>{{ v.at_target }} of {{ v.n }}</td>
+    <td>{{ '%.1f' | format(v.median_latency_s) }} s</td>
+    <td>{{ v.flagged }}</td>
+    <td>{{ v.n - v.usable }}</td>
+  </tr>
+  {% endfor %}{% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2>Mean score by severity band</h2>
+<div class="table-wrap">
+<table class="data">
+  <thead><tr>
+    <th scope="col">Model</th>
+    <th scope="col">Version</th>
+    <th scope="col">Critical</th>
+    <th scope="col">High</th>
+    <th scope="col">Medium</th>
+    <th scope="col">Low</th>
+  </tr></thead>
+  <tbody>
+  {% for m in result.models %}{% for vk in ("R0", "R3") %}{% set v = m.variants[vk] %}
+  <tr>
+    <td>{{ m.model }}</td>
+    <td>{% if vk == "R0" %}Without retrieval (RAG-R0){% else %}With retrieval (RAG-R3){% endif %}</td>
+    <td>{% if "Critical" in v.by_band %}{{ '%.2f' | format(v.by_band.Critical) }}{% else %}—{% endif %}</td>
+    <td>{% if "High" in v.by_band %}{{ '%.2f' | format(v.by_band.High) }}{% else %}—{% endif %}</td>
+    <td>{% if "Medium" in v.by_band %}{{ '%.2f' | format(v.by_band.Medium) }}{% else %}—{% endif %}</td>
+    <td>{% if "Low" in v.by_band %}{{ '%.2f' | format(v.by_band.Low) }}{% else %}—{% endif %}</td>
+  </tr>
+  {% endfor %}{% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2>Effect of retrieval, case by case</h2>
+<div class="table-wrap">
+<table class="data">
+  <thead><tr>
+    <th scope="col">Model</th>
+    <th scope="col">Better</th>
+    <th scope="col">Same</th>
+    <th scope="col">Worse</th>
+    <th scope="col">No-degradation rate</th>
+  </tr></thead>
+  <tbody>
+  {% for m in result.models %}{% set e = m.r3_vs_r0 %}{% set total = e.better + e.same + e.worse %}
+  <tr>
+    <td>{{ m.model }}</td>
+    <td>{{ e.better }}</td>
+    <td>{{ e.same }}</td>
+    <td>{{ e.worse }}</td>
+    <td>{% if total %}{{ ((100 * (e.better + e.same) / total) | round | int) }}%{% else %}—{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">No-degradation rate: share of cases where the score with retrieval is at least as good as without it.</p>
+
+{% for m in result.models if m.different_evidence > 0 %}
+<p class="muted">{{ m.model }}: {{ m.different_evidence }} replies used different case evidence from the first model, so compare with care.</p>
+{% endfor %}
+
+<div class="card">
+  <h2 style="margin-top:0">How to read this</h2>
+  <p>The score is the share of required case facts that the explanation mentions: severity band, alert count, source, destination, port and rule. 1.00 means all of them.</p>
+  <p>It measures completeness, not whether the explanation is correct.</p>
+  <p>{{ '%.2f' | format(result.target) }} is a project target, set after the first run. It is not a published pass mark.</p>
+  <p>An unusable reply scores 0.</p>
+  <p>Without retrieval, the model still gets the case facts from the database. With retrieval, it also gets knowledge base text and, where available, related network records.</p>
+</div>
+{% endif %}
+{% endblock %}

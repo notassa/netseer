@@ -518,6 +518,16 @@ RAG-R3 scored higher in 19 cases, lower in 5 and the same in 6.
 
 **Limits.** The score measures completeness, not correctness. One model and one question. The 0.8 target is the owner's project target, set after these replies existed and without a literature source. Keep these numbers from the lecturer until the blind rating is finished.
 
+### RAG evaluation sources (2026-12-28)
+
+Table 3.3 now names what RAG-R0 and RAG-R3 receive, the no-degradation rate and the status of the 0.80 target:
+- **Keyword score:** the ratio follows nugget recall, Pradeep et al. (2025). They match by meaning; NetSeer matches exact text.
+- **With and without retrieval:** Islam and Saha (2026) keep the prompt and leave the retrieved text empty.
+- **No-degradation rate:** Cao et al. (2026). For the 30 cases above: 25/30, 83%.
+- **0.80 target:** Sarmah et al. (2024) support choosing a threshold from risk tolerance and labelled data. They do not support the value 0.80.
+
+Islam and Saha, and Sarmah et al., are preprints. Check for published versions before submission.
+
 ### Overall Summary over all cases (2026-12-27)
 
 The earlier summary gave the model at most five cases. In analysis 19 those held 146 of 49,575 alerts and 3 of 11 alert classes. The rebuilt summary counts every case in code; the model only adds prose.

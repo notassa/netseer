@@ -26,6 +26,7 @@ At 140 px wide, even the four Analyses columns would require horizontal scrollin
 | Devices | Place the compact, expandable map above the internal inventory. Keep Networks and External sources available with nearby section links. Keep server-side paging for External sources. |
 | AI | Keep the selected case, summary and generation actions first. Let the result grow with its content. Put prompt and evidence details behind their existing disclosures, with saved explanations easy to jump to. |
 | Information | Keep the current tabs. Let System and Usage fit their content. Keep paging for activity and process logs. |
+| Evaluation | Put the scores table first, then the band and case-by-case tables, then how to read them. Let every table fit its content. |
 | Settings | Keep the existing closed-by-default sections and full-width forms. Break up long forms with headings where needed, and keep save controls close to the settings they affect. |
 | Sign-in and setup | Let the form fit its content. Allow page scroll on short screens and keep the fields and submit action reachable with the keyboard open. |
 
