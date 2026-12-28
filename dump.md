@@ -15,8 +15,12 @@ Kept in step with `docs/README.md`, which has the details.
 
 1. Redesign: Case detail (What was seen, side column).
 2. Redesign: Cases (tabs, Case status, preview).
-
-Waiting for you: layout suggestions for Alerts, Devices, Network, AI, Information and Evaluation.
+3. Redesign: Alerts (tabs, Signature column).
+4. Redesign: Devices (four tabs, services on one line).
+5. Redesign: Network (Traffic Source first, bars instead of pies).
+6. Redesign: AI (explanation left, First check and Prompt right).
+7. Redesign: Information (highest temperature, link state once).
+8. Redesign: Evaluation (collapse "How to read this").
 
 Maybe later: "new since last session" for devices and signatures.
 

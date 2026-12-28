@@ -33,9 +33,13 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 Redesign (owner approved 2026-12-28, spec in `docs/CONCEPTS.md` A7 and A10). Shared style, sidebar and Home are done. A10 already describes the pages below, which are not built yet:
 1. Case detail: What was seen, side column, fixed note box.
-2. Cases: tabs, Case status, preview.
-
-Waiting for the owner: layout suggestions for Alerts, Devices, Network, AI, Information and Evaluation.
+2. Cases: tabs, Case status, preview. Sets the tab style the pages below reuse.
+3. Alerts: Alerts and Overview tabs, Signature column.
+4. Devices: four tabs, services on one line.
+5. Network: Traffic Source and Analyses first, bars instead of pies.
+6. AI: explanation left, First check and Prompt right.
+7. Information: highest temperature, link state once, tabs like Cases.
+8. Evaluation: collapse "How to read this".
 
 Maybe later: "new since last session" for devices and signatures, only between sessions of the same network.
 

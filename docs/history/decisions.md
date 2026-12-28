@@ -7,6 +7,7 @@ Why past choices were made. Search it before changing a behaviour. `docs/CONCEPT
 - **Sidebar:** icons by default, opens over the page on hover or focus; clicking NetSeer pins it. The remembered collapse setting was dropped.
 - **Home:** "Do first" becomes "Cases Need Review" and now depends on review status. This reverses the earlier choice of the same day that status never changes which cases Home lists. Scores, bands and order still ignore it.
 - **Also approved:** Case status counts, Cases preview and tabs, and the code-written "What was seen" sentence.
+- **Other pages (approved later the same day):** new layouts for Alerts, Devices, Network, AI, Information and Evaluation (CONCEPTS A10). The Network page uses bars because its pies had many slices near 0%; the device pop-up keeps its pies.
 
 ## Decisions to confirm at the demo
 Moved from `docs/progress.md` (2026-11-18). Rules that the owner confirmed belong in CONCEPTS.md; remove them here once confirmed.
