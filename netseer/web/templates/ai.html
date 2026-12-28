@@ -26,7 +26,7 @@
 <div id="ai-result-badge">
 {% set v = result.verification %}
 <p>
-  {% if v.passed %}<span class="badge ok">Verified</span>{% else %}<span class="badge warn">{{ result.flags | length }} flagged</span>{% endif %}
+  {% if v.passed %}<span class="badge ok">Checks passed</span>{% else %}<span class="badge warn">{{ result.flags | length }} flagged</span>{% endif %}
   <span class="muted">Explanation #{{ result.row.id }} · {{ result.row.model }} · {{ '%.0f' | format(result.row.latency_s or 0) }} s · {{ result.row.created_at[:16] | replace('T', ' ') }} UTC{% if v.schema_retry %} · reply repaired once{% endif %}</span>
   <button class="btn small" type="button" id="ai-regenerate" {{ 'hidden' if result.outdated }}>Regenerate</button>
   <span class="muted" id="ai-outdated-status" role="status"></span>
@@ -262,7 +262,7 @@
     <td>{{ intents[h.intent][0] if h.intent in intents else h.intent }}</td>
     <td>{{ h.model }}</td>
     <td>{{ '%.0f' | format(h.latency_s or 0) }}</td>
-    <td>{% if h.flags %}<span class="badge warn">{{ h.flags }} flagged</span>{% else %}<span class="badge ok">Verified</span>{% endif %}</td>
+    <td>{% if h.flags %}<span class="badge warn">{{ h.flags }} flagged</span>{% else %}<span class="badge ok">Checks passed</span>{% endif %}</td>
     <td><a class="btn small" href="/ai?interpretation={{ h.id }}">Open</a></td>
   </tr>
   {% endfor %}

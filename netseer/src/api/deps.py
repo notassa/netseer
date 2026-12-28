@@ -51,7 +51,7 @@ COLUMN_HELP = {
     "Victim (destination)": "Address that received that traffic, as Suricata saw it",
     "Band": "Highest alert severity in the case; Note = no scored alert",
     "By": "Account that did it",
-    "Check": "Verifier result: Verified, or how many claims were flagged",
+    "Check": "Automatic checks: passed, or how many claims were flagged. Passing does not prove the text is true",
     "Class": "Attack category (Suricata classtype); ET SCAN rules are read as attempted-recon",
     "Confidence": "How sure the network discovery is: certain (VLAN/DHCP) > strong (broadcast/gateway) > probable (/24 guess)",
     "Created": "When it was created",

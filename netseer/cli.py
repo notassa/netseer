@@ -104,7 +104,7 @@ def cmd_pregen(args: argparse.Namespace) -> int:
                 return 1
             flags = json.loads(row["verification_json"])["flags"]
             print(f"case {subject_id}: {row['latency_s']:.0f} s, "
-                  + ("verified" if not flags else f"{len(flags)} flagged ({', '.join(f['check'] for f in flags)})"))
+                  + ("checks passed" if not flags else f"{len(flags)} flagged ({', '.join(f['check'] for f in flags)})"))
     finally:
         conn.close()
     return 0

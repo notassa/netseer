@@ -323,7 +323,7 @@ def test_saved_explanations_stay_listed_and_open_after_the_evidence_changes(case
     assert "Saved explanations" in page and page.count('href="/ai?interpretation=') == 2
     conn.execute("UPDATE devices SET type = 'guest' WHERE ip = ?", (WORKSTATION,))     # evidence changes
     old = client.get(f"/ai?interpretation={first}")
-    assert old.status_code == 200 and "evidence has changed since" in old.text and "Verified" in old.text
+    assert old.status_code == 200 and "evidence has changed since" in old.text and "Checks passed" in old.text
     assert client.get("/ai?interpretation=999").status_code == 404
 
 
@@ -586,7 +586,7 @@ def test_status_while_running_or_failed_with_a_saved_answer(case, monkeypatch):
     monkeypatch.setitem(explain.JOBS, key, {"state": "failed", "error": "boom"})
     assert explain.status(conn, inc["id"], "explain_simple") == {"state": "done", "interpretation": saved, "error": "boom"}
     page = client.get(f"/ai?case={inc['id']}&intent=explain_simple").text
-    assert "The last run failed: boom" in page and "Verified" in page
+    assert "The last run failed: boom" in page and "Checks passed" in page
 
 
 def test_explain_post_only_forces_with_again(case, monkeypatch):

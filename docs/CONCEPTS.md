@@ -177,7 +177,7 @@ Score: **0** no knowledge retrieved · **1** knowledge retrieved, but none of th
 5. Risk consistency for case explanations: the stated band equals ACP's band.
 6. Faithfulness score (RAGAS-style, Es et al. 2024), run in evaluation only.
 
-The UI shows "Verified" or "N flagged claims" and highlights flagged sentences.
+The UI shows "Checks passed" (the automatic checks found nothing; not proof that the text is true) or "N flagged claims" and highlights flagged sentences.
 
 G1 checks the selected observation against the items admitted to that request and tests prerequisites for the selected step. Reference matches alone cannot authorize guidance. Candidate sufficiency is 1 with case facts alone and 2 with eligible operational context after the item cap. The current reference KB cannot establish the applicability required for level 3. The candidate records checks for evaluation in private export files.
 
