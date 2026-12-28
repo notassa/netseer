@@ -469,11 +469,13 @@ def test_devices_table_has_data_column(analysed):
     assert 'id="devices-rows" data-live' in page
 
 
-def test_network_has_protocol_pies(analysed):
+def test_network_has_protocol_bars(analysed):
     client, _ = analysed
     page = client.get("/network").text
     assert 'id="network-protos"' in page
     assert "/static/js/protopies.js" in page
+    assert (page.index("Traffic Source</h2>") < page.index('id="network-protos"')
+            < page.index("Traffic Volume"))
 
 
 def _clickable_rows(page: str) -> list[str]:

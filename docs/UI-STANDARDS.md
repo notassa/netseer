@@ -27,13 +27,13 @@ At 140 px wide, even the four Analyses columns would require horizontal scrollin
 | Page | Layout and first action |
 | --- | --- |
 | Home | Keep analysis counts and PDF export first. Then **Cases Need Review** beside **Case status** and the highest-risk devices, then Traffic Volume, then What was found. |
-| Network | Keep Traffic Source and Analyses side by side when both are usable. Let the source form fit its content and bound only the Analyses table. Stack on narrow screens. Put Protocols and Traffic Volume above Traffic Source and Analyses. |
+| Network | Keep Traffic Source and Analyses side by side when both are usable. Let the source form fit its content and bound only the Analyses table. Stack on narrow screens. Put Protocols (bars) and Traffic Volume below them. |
 | Alerts | Two tabs. Alerts opens first, with the filters open above the paginated table; Overview holds the charts. Every page shows a cancellable dialog for slow in-app navigation. |
 | Cases and case detail | Keep case filters and results near the top, with a preview of the selected case beside the table on wide screens and Findings in its own tab. In a case, show the band and What was seen first, then First check and Timeline above the evidence tables, with the AI explanation, score and review status in a side column. Provide section links to Timeline, Why this score, Alert groups and Raw alerts. Keep detailed evidence available. |
 | Devices | Four tabs: Devices, Map, Networks, External sources. Old section links open their tab. The attribution pop-up opens by itself only on the Devices tab; its button is on every tab. Keep services on one line and server-side paging for External sources. |
-| AI | Keep the selected case and generation actions first. Let the result grow with its content. Put prompt and evidence details behind their existing disclosures, with saved explanations easy to jump to. |
+| AI | Keep the selected case and question buttons first, then the explanation on the left with First check and Prompt on the right. Let the result grow with its content. Put prompt and evidence details behind their existing disclosures, with saved explanations easy to jump to. |
 | Information | Keep the current tabs. Let System and Usage fit their content. Keep paging for activity and process logs. |
-| Evaluation | Put the saved explanations first, then the controlled comparison (scores, band and case-by-case tables), then how to read them. Let every table fit its content. |
+| Evaluation | Put the saved explanations first, then the controlled comparison (scores, band and case-by-case tables), then how to read them, collapsed. Keep the note that the score measures completeness visible. Let every table fit its content. |
 | Settings | Keep the existing closed-by-default sections and full-width forms. Break up long forms with headings where needed, and keep save controls close to the settings they affect. |
 | Sign-in and setup | Let the form fit its content. Allow page scroll on short screens and keep the fields and submit action reachable with the keyboard open. |
 

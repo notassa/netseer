@@ -45,7 +45,7 @@
 </details>
 {%- endmacro %}
 {% macro prompt_section() -%}
-<details id="prompt-section" style="margin-top:.75rem">
+<details id="prompt-section">
   <summary>Prompt</summary>
   <label for="prompt-text">Prompt sent to the AI for this button</label>
   <textarea id="prompt-text" data-live readonly rows="12" style="width:100%;box-sizing:border-box">{{ prompt_text }}</textarea>
@@ -164,13 +164,9 @@
     <a class="btn small {{ 'primary' if key == intent }}" href="/ai?case={{ inc.id }}&intent={{ key }}">{{ label }}</a>
     {% endfor %}
   </div>
-  {{ prompt_section() }}
 </div>
 
-{% set panel_case = inc %}
-{% set panel_raw_href = '/cases/' ~ inc.id ~ '#raw-alerts' %}
-{% include "_first_check.html" %}
-
+<div class="home-split"><div class="home-side">
 {% if result %}
 <div class="card">
   {{ result_badge() }}
@@ -194,6 +190,14 @@
 {% else %}
 {{ job_card() }}
 {% endif %}
+</div>
+<div class="home-side">
+{% set panel_case = inc %}
+{% set panel_raw_href = '/cases/' ~ inc.id ~ '#raw-alerts' %}
+{% include "_first_check.html" %}
+<div class="card">{{ prompt_section() }}</div>
+</div>
+</div>
 {% endif %}
 
 <div id="ai-history" data-live>

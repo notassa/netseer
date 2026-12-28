@@ -1,14 +1,12 @@
 {% extends "layout.html" %}
-{% from "macros.html" import search_input, reset_sort, pager %}
+{% from "macros.html" import search_input, reset_sort, pager, page_tabs %}
 {% block title %}Information{% endblock %}
 {% macro unk(v) %}{% if v is none or v == "" %}<span class="unknown">unknown</span>{% else %}{{ v }}{% endif %}{% endmacro %}
 {% block content %}
 <h1>Information</h1>
-<div class="row-actions" style="margin-bottom:1rem">
-  <a class="btn {{ 'primary' if tab == 'details' }}" href="/information?tab=details">NetSeer details</a>
-  <a class="btn {{ 'primary' if tab == 'account' }}" href="/information?tab=account">Account activity</a>
-  <a class="btn {{ 'primary' if tab == 'process' }}" href="/information?tab=process">Process log</a>
-</div>
+{{ page_tabs("Information tabs", [("/information?tab=details", "NetSeer details", none, tab == "details"),
+  ("/information?tab=account", "Account activity", none, tab == "account"),
+  ("/information?tab=process", "Process log", none, tab == "process")]) }}
 {% if tab == "details" %}
 {% macro gb(n) %}{{ '%.1f' | format(n / 1073741824) }} GB{% endmacro %}
 {% macro usage(used, total) %}{{ gb(used) }} of {{ gb(total) }}{% if total %} ({{ (100 * used / total) | round | int }}%){% endif %}{% endmacro %}
@@ -34,7 +32,7 @@
       <tr><th>Load (1/5/15 min)</th><td id="u-load">{{ sys.usage.load | join(' / ') }}</td></tr>
       <tr><th>Memory</th><td id="u-mem">{{ usage(sys.usage.memory.used, sys.usage.memory.total) }}</td></tr>
       <tr><th>Disk (data)</th><td id="u-disk">{{ usage(sys.usage.disk.used, sys.usage.disk.total) }}</td></tr>
-      <tr><th>Temperatures</th><td id="u-temp">{% for t in sys.usage.temperatures %}{{ t.sensor }} {{ t.label }}: {{ '%.0f' | format(t.celsius) }} °C{{ '<br>' | safe if not loop.last }}{% else %}<span class="unknown">no sensors</span>{% endfor %}</td></tr>
+      <tr><th>Highest temperature</th><td id="u-temp">{% if sys.usage.temperatures %}{% set top = sys.usage.temperatures | max(attribute="celsius") %}<span>{{ '%.0f' | format(top.celsius) }} °C · {{ top.sensor }} {{ top.label }}</span> <details class="more"><summary>All sensors</summary><div>{% for t in sys.usage.temperatures %}{{ t.sensor }} {{ t.label }}: {{ '%.0f' | format(t.celsius) }} °C{{ '<br>' | safe if not loop.last }}{% endfor %}</div></details>{% else %}<span class="unknown">no sensors</span>{% endif %}</td></tr>
     </table>
   </div>
 </div>
@@ -44,7 +42,7 @@
   <thead><tr><th>Interface</th><th>State</th><th>MAC</th><th>Addresses</th><th>Received packets</th></tr></thead>
   <tbody>
   {% for n in sys.nics %}
-  <tr><td>{{ n.name }}</td><td><span class="badge {{ 'ok' if n.carrier else 'warn' }}">{{ 'link up' if n.carrier else 'no link' }}</span> {{ n.operstate }}</td>
+  <tr><td>{{ n.name }}</td><td><span class="badge {{ 'ok' if n.carrier else 'warn' }}">{{ 'link up' if n.carrier else 'no link' }}</span></td>
       <td>{{ unk(n.mac) }}</td><td>{{ n.addresses | join(', ') or '—' }}</td><td>{{ '{:,}'.format(n.rx_packets) }}</td></tr>
   {% endfor %}
   </tbody>
@@ -121,8 +119,17 @@
       document.getElementById("u-load").textContent = u.load.join(" / ");
       document.getElementById("u-mem").textContent = usage(u.memory.used, u.memory.total);
       document.getElementById("u-disk").textContent = usage(u.disk.used, u.disk.total);
-      document.getElementById("u-temp").innerHTML = u.temperatures.map(t =>
-        `${esc(t.sensor)} ${esc(t.label)}: ${t.celsius.toFixed(0)} °C`).join("<br>") || "no sensors";
+      const cell = document.getElementById("u-temp");
+      if (!u.temperatures.length) cell.innerHTML = '<span class="unknown">no sensors</span>';
+      else {
+        const top = u.temperatures.reduce((a, b) => b.celsius > a.celsius ? b : a);
+        // Update the existing <details> in place so an expanded list stays open and keeps focus.
+        if (!cell.querySelector("details"))
+          cell.innerHTML = '<span></span> <details class="more"><summary>All sensors</summary><div></div></details>';
+        cell.querySelector("span").innerHTML = `${top.celsius.toFixed(0)} °C · ${esc(top.sensor)} ${esc(top.label)}`;
+        cell.querySelector("div").innerHTML = u.temperatures.map(t =>
+          `${esc(t.sensor)} ${esc(t.label)}: ${t.celsius.toFixed(0)} °C`).join("<br>");
+      }
     } catch (e) { /* try again next time */ }
   }, 5000);
 })();

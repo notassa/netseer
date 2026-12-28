@@ -1,9 +1,10 @@
-// Protocol / App protocol / Destination port pie charts (Devices pop-up + Network "Protocols" card), one shared implementation.
+// Protocol / App protocol / Destination port charts, one shared implementation:
+// pies for one device (Devices pop-up), horizontal bars for the whole network (Network "Protocols" card).
 "use strict";
 
 /**
- * Render pie charts (transport protocol, app protocol, and destination port when the server
- * returns port rows) into `container`.
+ * Render charts (transport protocol, app protocol, and destination port when the server
+ * returns port rows) into `container`: pies when `ip` is a device, bars when `ip` is ''.
  * `analysisId` scopes the query; `ip` is '' for the whole network; `dataUnit` is "packet", "bit" or "byte".
  * Returns { destroy() } to tear the charts down.
  */
@@ -63,12 +64,37 @@ window.protoPies = function (container, analysisId, ip, dataUnit) {
     });
   }
 
+  // Whole network: one horizontal bar per slice, labelled "name share%", in the theme accent colour.
+  function makeBars(canvas, data) {
+    const total = data.reduce((s, r) => s + r.value, 0);
+    const pct = v => total ? (v / total * 100).toFixed(1) : "0.0";
+    const short = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    return new Chart(canvas, {
+      type: "bar",
+      data: { labels: data.map(r => `${r.name} ${pct(r.value)}%`),
+              datasets: [{ data: data.map(r => r.value), backgroundColor: accent }] },
+      options: { indexAxis: "y", maintainAspectRatio: false,
+                 plugins: { legend: { display: false },
+                            tooltip: { callbacks: {
+                              title: items => items.length ? items[0].label : "",
+                              label: ctx => ` ${fmt(ctx.parsed.x)} (${pct(ctx.parsed.x)}%) · ${data[ctx.dataIndex].flows} flows`,
+                            } } },
+                 scales: { x: { beginAtZero: true, ticks: { maxTicksLimit: 4, callback: v => fmt(v) } },
+                           y: { ticks: { autoSkip: false, callback: function (v) {
+                             const i = Number(v);
+                             return `${short(data[i].name, 18)} ${pct(data[i].value)}%`;
+                           } } } } },
+    });
+  }
+
   function render(proto, app, port) {
     const grid = document.createElement("div");
     grid.className = "grid";
     container.replaceChildren(grid);   // attach first so Chart.js can size the canvases
     const pies = [["Protocol", proto, slices], ["App protocol", app, slices]];
     if (port && port.length) pies.push(["Destination port", port, portSlices]);
+    const draw = ip === "" ? makeBars : makeChart;
     for (const [title, list, toSlices] of pies) {
       const part = document.createElement("div");
       const h = document.createElement("h3");
@@ -79,7 +105,7 @@ window.protoPies = function (container, analysisId, ip, dataUnit) {
       box.appendChild(canvas);
       part.append(h, box);
       grid.appendChild(part);
-      charts.push(makeChart(canvas, toSlices(list)));
+      charts.push(draw(canvas, toSlices(list)));
     }
   }
 
@@ -96,7 +122,7 @@ window.protoPies = function (container, analysisId, ip, dataUnit) {
     if (ip === "" && !res.port.length) {
       const p = document.createElement("p");
       p.className = "muted";
-      p.textContent = "Re-analyse this session to see the destination port pie.";
+      p.textContent = "Re-analyse this session to see the destination port chart.";
       container.appendChild(p);
     }
   }).catch(e => {

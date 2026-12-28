@@ -3,6 +3,7 @@
 {% from "macros.html" import band_chip %}
 {% block content %}
 <h1>Evaluation</h1>
+<p>The score measures completeness, not whether the explanation is correct.</p>
 
 <section>
 <h2>Saved AI explanations</h2>
@@ -167,10 +168,9 @@
 {% endif %}
 </section>
 
-<div class="card">
-  <h2 style="margin-top:0">How to read this</h2>
+<details class="card section">
+  <summary><h2>How to read this</h2></summary>
   <p>The score is the share of required case facts that the explanation mentions: severity band, alert count, source, destination, port and rule. 1.00 means all of them.</p>
-  <p>It measures completeness, not whether the explanation is correct.</p>
   <p>{{ '%.2f' | format(target) }} is a project target, set after the first run. It is not a published pass mark.</p>
   <p>An unusable reply scores 0.</p>
   <p>Without retrieval, the model still gets the case facts from the database. With retrieval, it also gets knowledge base text and, where available, related network records.</p>
@@ -183,5 +183,5 @@
     <li>Choosing a target: Sarmah et al. (2024) describe how to set one. They do not give the value {{ '%.2f' | format(target) }}.</li>
     <li>NetSeer's own choices: the six required facts, the {{ '%.2f' | format(target) }} target, an unusable reply scoring 0, and the verifier flags.</li>
   </ul>
-</div>
+</details>
 {% endblock %}

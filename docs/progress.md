@@ -4,6 +4,7 @@ Last updated: 2026-12-28
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-28] Redesign, Network (sources first, protocol bars), AI (explanation left, First check and Prompt right), Information (tabs, highest temperature) and Evaluation (How to read this collapsed); 619 tests
 - [2026-12-28] Redesign, Cases (tabs, Case status, preview), Alerts (tabs, Signature column) and Devices (four tabs, services on one line); 614 tests
 - [2026-12-28] Redesign, Case detail: What was seen written by code, evidence left, AI, score and review status in a side column; 603 tests
 - [2026-12-28] Redesign spec: layouts for Alerts, Devices, Network, AI, Information and Evaluation approved and queued (docs only)

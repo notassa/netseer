@@ -130,6 +130,36 @@ def test_every_audited_action_has_a_label():
     assert used and used <= set(EVENTS), used - set(EVENTS)
 
 
+def test_information_tabs_mark_the_open_one(client):
+    do_setup(client)
+    login(client)
+    for tab, text in (("details", "NetSeer details"), ("account", "Account activity")):
+        page = client.get(f"/information?tab={tab}").text
+        assert re.findall(r'<a href="[^"]*" aria-current="page">([^<]*)', page) == [text]
+
+
+def test_highest_temperature_expands_to_every_sensor(client, monkeypatch):
+    do_setup(client)
+    login(client)
+    temps = [{"sensor": "coretemp", "label": "Core 0", "celsius": 41.0},
+             {"sensor": "nvme", "label": "Composite", "celsius": 67.0}]
+    monkeypatch.setattr(sysinfo, "temperatures", lambda: temps)
+    page = client.get("/information?tab=details").text
+    assert "Highest temperature" in page and "<span>67 °C · nvme Composite</span>" in page
+    assert "coretemp Core 0: 41 °C" in page and "nvme Composite: 67 °C" in page
+    monkeypatch.setattr(sysinfo, "temperatures", lambda: [])
+    page = client.get("/information?tab=details").text
+    assert "no sensors" in page and "<summary>" not in page.split("<script>")[0]
+
+
+def test_interface_state_shown_once_as_badge(client):
+    do_setup(client)
+    login(client)
+    page = client.get("/information?tab=details").text
+    assert re.search(r'(link up|no link)</span></td>', page)
+    assert not re.search(r'(link up|no link)</span> \w+', page)
+
+
 def test_netseer_details_tab_and_parsers(client, tmp_path):
     (tmp_path / "meminfo").write_text("MemTotal:  16000 kB\nMemAvailable:  4000 kB\n")
     assert sysinfo.memory(tmp_path) == {"total": 16000 * 1024, "used": 12000 * 1024}

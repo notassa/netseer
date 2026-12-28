@@ -44,6 +44,21 @@ def test_no_file_shows_empty_state(client):
     assert "No evaluation yet" in page.text
 
 
+def test_completeness_note_is_visible_and_guide_collapsed(client):
+    do_setup(client)
+    login(client)
+    note = "The score measures completeness, not whether the explanation is correct."
+    empty = client.get("/evaluation").text
+    write(client, json.dumps(result(model("llama3.2:3b"))))
+    full = client.get("/evaluation").text
+    for text in (empty, full):
+        assert text.count(note) == 1
+        assert text.index(note) < text.index("How to read this")
+    start = full.index('<details class="card section"')
+    assert "open" not in full[start:full.index(">", start)].split()
+    assert "project target" in full[start:full.index("</details>", start)]
+
+
 def test_valid_file_shows_scores(client):
     do_setup(client)
     login(client)

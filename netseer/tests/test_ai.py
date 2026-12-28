@@ -445,6 +445,19 @@ def test_case_explanation_and_evidence_start_collapsed(case, monkeypatch):
     assert page.index("<summary>Model explanation and evidence") < page.index("<summary>Evidence package")
 
 
+def test_ai_page_splits_explanation_from_first_check_and_prompt(case, monkeypatch):
+    client, conn, inc = case
+    ev = explain.evidence_for(conn, inc["id"], "explain_simple")
+    stub = StubBackend([json.dumps(clean_output(ev))])
+    monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
+    explain.generate(conn, inc["id"], "explain_simple", stub)
+    page = client.get(f"/ai?case={inc['id']}&intent=explain_simple").text
+    assert 'class="home-split"' in page
+    assert page.count('id="prompt-section"') == 1
+    assert (page.index("Model explanation and evidence") < page.index("First check")
+            < page.index('id="prompt-section"') < page.index('id="ai-history"'))
+
+
 def test_ai_page_has_no_generate_overall_summary(case):
     client, conn, inc = case
     page = client.get(f"/ai?case={inc['id']}&intent=explain_simple")
