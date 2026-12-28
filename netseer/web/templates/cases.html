@@ -1,15 +1,29 @@
 {% extends "layout.html" %}
-{% from "macros.html" import search_input, reset_sort, band_chip, review_chip %}
+{% from "macros.html" import search_input, reset_sort, band_chip, review_chip, page_tabs %}
 {% block title %}Cases{% endblock %}
 {% block content %}
-<h1>Cases</h1>
 {% if not selected %}
+<h1>Cases</h1>
 <div class="card">Choose an analysis in the header, or upload a capture on the <a href="/network">Network</a> page.</div>
 {% else %}
-<p class="muted" id="cases-intro" data-live>Cases: alerts between the same source and destination within {{ case_window_h }} hours, ranked by their highest alert severity.
-  {{ n_alerts }} alerts → {{ n_groups }} alert groups → {{ total }} cases. Fewer rows means less to read, not fewer threats.{% if left_out %} {{ '{:,}'.format(left_out) }} "invalid checksum" alerts left out of cases.{% endif %}</p>
+<div style="display:flex;flex-wrap:wrap;gap:1rem 2rem;justify-content:space-between;align-items:flex-start">
+  <div style="flex:1 1 24rem;min-width:0">
+    <h1>Cases</h1>
+    <p class="muted" id="cases-intro" data-live>Cases: alerts between the same source and destination within {{ case_window_h }} hours, ranked by their highest alert severity.
+      {{ n_alerts }} alerts → {{ n_groups }} alert groups → {{ total }} cases. Fewer rows means less to read, not fewer threats.{% if left_out %} {{ '{:,}'.format(left_out) }} "invalid checksum" alerts left out of cases.{% endif %}</p>
+  </div>
+  <section aria-labelledby="cases-status-h" style="flex:0 1 22rem">
+    <h2 id="cases-status-h">Case status</h2>
+    <div class="stats stats-3" id="cases-status" data-live>
+      {% for s in statuses %}
+      <a class="stat" href="/cases?status={{ s }}"><div class="value">{{ '{:,}'.format(status_counts[s]) }}</div><div class="label">{{ s }}</div></a>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{{ page_tabs("Cases page", [("/cases", "Cases", total, tab == "cases")] + ([("?tab=findings", "Findings", total_findings, tab == "findings")] if total_findings else [])) }}
 <div id="findings" data-live>
-{% if findings %}
+{% if tab == 'findings' and findings %}
 <h2>Findings <span class="muted" style="font-weight:normal">({{ total_findings }})</span></h2>
 <p class="muted">Related alerts on one of your devices, linked across cases. A finding does not mean one attack or one attacker.</p>
 <div class="table-wrap">
@@ -69,46 +83,124 @@
 </details>
 {% endif %}
 </div>
-<h2>Cases <span class="muted" style="font-weight:normal" id="cases-count" data-live>({{ rows | length }} matching)</span></h2>
-<form method="get" action="/cases" class="filters">
-  <div><label for="f-q">Search</label>{{ search_input("f-q", "q", params.q, options, "title or IP") }}</div>
-  <div><label for="f-band">Band</label>
-    <select id="f-band" name="band"><option value="">any</option>
-      {% for b in bands %}<option {{ 'selected' if params.band == b }}>{{ b }}</option>{% endfor %}
-    </select></div>
-  <div><label for="f-status">Status</label>
-    <select id="f-status" name="status"><option value="">any</option>
-      {% for s in statuses %}<option {{ 'selected' if params.status == s }}>{{ s }}</option>{% endfor %}
-    </select></div>
-  <div><label for="f-rule">Rule</label>
-    <select id="f-rule" name="rule"><option value="">any</option>
-      {% for r in rules %}<option value="{{ r.id }}" {{ 'selected' if params.rule == r.id }}>{{ r.name }}</option>{% endfor %}
-    </select></div>
-  <div><button class="btn primary" type="submit">Filter</button> <a class="btn" href="/cases">Clear</a> {{ reset_sort("cases-table") }}</div>
-</form>
-<div class="table-wrap">
-<table class="data sortable" id="cases-table">
-  <thead><tr><th data-key="id">Case ID</th><th data-key="band">Band</th><th data-key="score">Score</th><th data-key="title">Title</th><th data-key="rule">Rule</th><th data-key="hosts">Hosts</th><th data-key="span">Span (UTC)</th><th data-key="alerts">Alerts</th><th data-key="status">Status</th></tr></thead>
-  <tbody id="cases-rows" data-live>
-  {% for i in rows %}
-  <tr class="clickable" data-href="/cases/{{ i.id }}">
-    <td>{{ i.id }}</td>
-    <td data-sort="{{ i.band_rank }}">{{ band_chip(i.band) }}</td>
-    <td data-sort="{{ i.score if i.score is not none else -1 }}">{{ i.score | int if i.score is not none else '—' }}</td>
-    <td><a href="/cases/{{ i.id }}">{{ i.title }}</a>{% if i.title == ssdp_title %}<br><span class="muted">{{ evidence_limit }}</span>{% endif %}</td>
-    <td>{% for r in i.rule.split(',') %}{{ rule_names.get(r, r) }}{{ ', ' if not loop.last }}{% endfor %}</td>
-    <td>{{ i.src_ips[:3] | join(', ') }}{% if i.src_ips | length > 3 %} +{{ i.src_ips | length - 3 }}{% endif %}
-        → {{ i.dest_ips[:3] | join(', ') }}{% if i.dest_ips | length > 3 %} +{{ i.dest_ips | length - 3 }}{% endif %}</td>
-    <td data-sort="{{ i.first_seen }}">{{ i.first_seen[:19] | replace('T', ' ') }}<br><span class="muted">to {{ i.last_seen[:19] | replace('T', ' ') }}</span></td>
-    <td>{{ i.n_alerts }}</td>
-    <td data-sort="{{ i.review_status }}">{{ review_chip(i.review_status, i.new_alerts) }}</td>
-  </tr>
-  {% else %}
-  <tr><td colspan="9" class="muted">{% if total %}No cases match.{% else %}No cases in this analysis.{% endif %}</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+{% if tab == 'cases' %}
+<div class="home-split">
+  <div style="min-width:0">
+    <h2>Cases <span class="muted" style="font-weight:normal" id="cases-count" data-live>({{ rows | length }} matching)</span></h2>
+    <form method="get" action="/cases" class="filters">
+      <div><label for="f-q">Search</label>{{ search_input("f-q", "q", params.q, options, "title or IP") }}</div>
+      <div><label for="f-band">Band</label>
+        <select id="f-band" name="band"><option value="">any</option>
+          {% for b in bands %}<option {{ 'selected' if params.band == b }}>{{ b }}</option>{% endfor %}
+        </select></div>
+      <div><label for="f-status">Status</label>
+        <select id="f-status" name="status"><option value="">any</option>
+          {% for s in statuses %}<option {{ 'selected' if params.status == s }}>{{ s }}</option>{% endfor %}
+        </select></div>
+      <div><label for="f-rule">Rule</label>
+        <select id="f-rule" name="rule"><option value="">any</option>
+          {% for r in rules %}<option value="{{ r.id }}" {{ 'selected' if params.rule == r.id }}>{{ r.name }}</option>{% endfor %}
+        </select></div>
+      <div><button class="btn primary" type="submit">Filter</button> <a class="btn" href="/cases">Clear</a> {{ reset_sort("cases-table") }}</div>
+    </form>
+    <div class="table-wrap">
+    <table class="data sortable" id="cases-table">
+      <thead><tr><th data-key="id">Case ID</th><th data-key="band">Band</th><th data-key="score">Score</th><th data-key="title">Title</th><th data-key="rule">Rule</th><th data-key="hosts">Hosts</th><th data-key="span">Span (UTC)</th><th data-key="alerts">Alerts</th><th data-key="status">Status</th></tr></thead>
+      <tbody id="cases-rows" data-live>
+      {% for i in rows %}
+      <tr class="clickable" data-href="/cases/{{ i.id }}" data-id="{{ i.id }}" tabindex="0" aria-selected="false"
+          data-src="{{ i.src_end[0] }}" data-src-tag="{{ i.src_end[1] }}" data-dest="{{ i.dest_end[0] }}" data-dest-tag="{{ i.dest_end[1] }}"
+          data-first="{{ i.first_seen[:19] | replace('T', ' ') }}" data-last="{{ i.last_seen[:19] | replace('T', ' ') }}">
+        <td>{{ i.id }}</td>
+        <td data-sort="{{ i.band_rank }}">{{ band_chip(i.band) }}</td>
+        <td data-sort="{{ i.score if i.score is not none else -1 }}">{{ i.score | int if i.score is not none else '—' }}</td>
+        <td><a href="/cases/{{ i.id }}">{{ i.title }}</a>{% if i.title == ssdp_title %}<br><span class="muted">{{ evidence_limit }}</span>{% endif %}</td>
+        <td style="font-size:12.5px">{% for r in i.rule.split(',') %}{{ rule_names.get(r, r) }}{{ ', ' if not loop.last }}{% endfor %}</td>
+        <td style="font-size:12.5px">{{ i.src_ips[:3] | join(', ') }}{% if i.src_ips | length > 3 %} +{{ i.src_ips | length - 3 }}{% endif %}<br>
+            → {{ i.dest_ips[:3] | join(', ') }}{% if i.dest_ips | length > 3 %} +{{ i.dest_ips | length - 3 }}{% endif %}</td>
+        <td data-sort="{{ i.first_seen }}" style="font-size:12.5px;white-space:nowrap">{{ i.first_seen[:19] | replace('T', ' ') }}<br><span class="muted">to {{ i.last_seen[:19] | replace('T', ' ') }}</span></td>
+        <td>{{ i.n_alerts }}</td>
+        <td data-sort="{{ i.review_status }}">{{ review_chip(i.review_status, i.new_alerts) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="muted">{% if total %}No cases match.{% else %}No cases in this analysis.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="field-hint">Sorted by band, then score (0–100). Click a row to preview it; open the title for the case and its alerts.</div>
+  </div>
+  <aside id="case-preview" aria-label="Selected case" class="card" hidden style="position:sticky;top:1rem;align-self:start">
+    <div><span data-f="band"></span> <span class="muted" data-f="score"></span> <span class="muted">· Case <span data-f="id"></span></span></div>
+    <h2 data-f="title" style="margin:.5rem 0"></h2>
+    <table class="kv">
+      <tr><th scope="row">Source</th><td><div data-f="src"></div><div class="muted" data-f="src-tag"></div></td></tr>
+      <tr><th scope="row">Destination</th><td><div data-f="dest"></div><div class="muted" data-f="dest-tag"></div></td></tr>
+      <tr><th scope="row">First alert</th><td data-f="first"></td></tr>
+      <tr><th scope="row">Last alert</th><td data-f="last"></td></tr>
+      <tr><th scope="row">Linked by</th><td data-f="rule"></td></tr>
+    </table>
+    <h3>First check</h3>
+    <p>{{ first_check.expected_finding }}</p>
+    <p><a class="btn" data-f="open">Open case</a> <a class="btn primary" data-f="ai">Explain with AI</a></p>
+  </aside>
 </div>
-<div class="field-hint">Sorted by band, then score (0–100). Click a row for the case and its alerts.</div>
+{% endif %}
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if selected and tab == 'cases' %}
+<script>
+(function () {
+  const table = document.getElementById("cases-table"), tbody = document.getElementById("cases-rows");
+  const prev = document.getElementById("case-preview");
+  const wide = matchMedia("(min-width: 940px)");
+  const f = k => prev.querySelector(`[data-f="${k}"]`);
+  const rows = () => [...tbody.querySelectorAll("tr[data-id]")];
+  let current = null;
+  const fill = row => {
+    const d = row.dataset, c = row.cells;
+    f("band").replaceChildren(c[1].firstElementChild.cloneNode(true));
+    const score = c[2].textContent.trim();
+    f("score").textContent = score === "—" ? "Score —" : `Score ${score} of 100`;
+    f("id").textContent = d.id;
+    f("title").textContent = c[3].querySelector("a").textContent;
+    for (const k of ["src", "dest"]) {
+      f(k).textContent = d[k];
+      f(k + "-tag").textContent = d[k + "Tag"];
+      f(k + "-tag").hidden = !d[k + "Tag"];
+    }
+    f("first").textContent = d.first;
+    f("last").textContent = d.last;
+    f("rule").textContent = c[4].textContent.trim();
+    f("open").href = d.href;
+    f("ai").href = "/ai?case=" + encodeURIComponent(d.id);
+  };
+  const select = row => {
+    rows().forEach(r => r.setAttribute("aria-selected", r === row ? "true" : "false"));
+    current = row.dataset.id;
+    fill(row);
+  };
+  const sync = () => {
+    const all = rows();
+    prev.hidden = !wide.matches || !all.length;
+    if (all.length) select(all.find(r => r.dataset.id === current) || all[0]);
+  };
+  // Capture phase on the table runs before the document handler in app.js that opens data-href.
+  table.addEventListener("click", e => {
+    const row = e.target.closest("tr[data-id]");
+    if (!wide.matches || !row || e.target.closest("a, button, input, select")) return;
+    e.stopPropagation();
+    select(row);
+  }, true);
+  table.addEventListener("keydown", e => {
+    const row = e.target.closest("tr[data-id]");
+    if (row && e.target === row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); row.click(); }
+  });
+  wide.addEventListener("change", sync);
+  document.addEventListener("live:updated", sync);
+  sync();
+})();
+</script>
 {% endif %}
 {% endblock %}

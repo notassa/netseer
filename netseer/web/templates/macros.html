@@ -58,3 +58,10 @@
 </div>
 {% endif %}
 {%- endmacro %}
+
+{# Page tabs as plain links (?tab=…), so Back, reload and live refresh keep the open tab. items: (href, text, count or none, open?). #}
+{% macro page_tabs(label, items) -%}
+<nav class="tabs" id="page-tabs" data-live aria-label="{{ label }}">
+  {% for href, text, count, open in items %}<a href="{{ href }}"{% if open %} aria-current="page"{% endif %}>{{ text }}{% if count is not none %} <span class="muted">{{ '{:,}'.format(count) }}</span>{% endif %}</a>{% endfor %}
+</nav>
+{%- endmacro %}

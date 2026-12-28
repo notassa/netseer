@@ -131,6 +131,10 @@ html.menu-open .rail .brand-mini, .rail:has(:focus-visible) .brand-mini { opacit
 .home-side > h2 { margin: .5rem 0 0; }
 .home-side > div:not(.card) > h2:first-child { margin: .5rem 0 .75rem; }
 @media (max-width: 939px) { .home-split { grid-template-columns: minmax(0, 1fr); } }
+.tabs { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
+.tabs a { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .9rem; border-bottom: 3px solid transparent; margin-bottom: -1px; color: var(--muted); font-weight: 600; text-decoration: none; }
+.tabs a:hover { color: var(--text); }
+.tabs a[aria-current] { color: var(--text); border-bottom-color: var(--accent); }
 .muted { color: var(--muted); }
 .unknown { color: var(--muted); font-style: italic; }
 .btn {
@@ -162,6 +166,7 @@ table.data th { font-size: 12px; font-weight: 600; color: var(--muted); backgrou
 table.data tbody tr:last-child td { border-bottom: 0; }
 table.data tr.clickable { cursor: pointer; }
 table.data tr.clickable:hover td { background: var(--surface-2); }
+table.data tr[aria-selected=true] td { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
 .table-preview { overflow-y: auto; max-height: clamp(200px, 38dvh, 320px); }
 .table-preview thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }

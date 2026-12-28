@@ -383,13 +383,14 @@ def test_findings_pager_ten_and_eleven(scored):
     client.get("/cases")                         # run ACP first so the inserted rows survive
     for i in range(10):
         _finding(conn, host=f"10.0.0.{i + 1}")
-    page = client.get("/cases")
+    page = client.get("/cases?tab=findings")
     assert page.status_code == 200
     assert "Previous" not in page.text and "Next" not in page.text and "Page 1 of" not in page.text
     _finding(conn, host="10.0.0.11")
-    page1 = client.get("/cases")
+    page1 = client.get("/cases?tab=findings")
     assert "Page 1 of 2" in page1.text and "Next" in page1.text and "Previous" not in page1.text
-    page2 = client.get("/cases", params={"findings_page": "2"})
+    assert "tab=findings&amp;findings_page=2#findings" in page1.text or "tab=findings&findings_page=2#findings" in page1.text
+    page2 = client.get("/cases", params={"tab": "findings", "findings_page": "2"})
     assert "Page 2 of 2" in page2.text and "Previous" in page2.text and "Next" not in page2.text
     assert page2.text.count('aria-label="Why ') == 1
 
@@ -401,7 +402,7 @@ def test_findings_order(scored):
     _finding(conn, host="10.0.0.2", band="High", n_signatures=3, first_seen="2026-10-21T09:00:00")
     _finding(conn, host="10.0.0.3", band="High", n_signatures=7, first_seen="2026-10-21T10:00:00")
     _finding(conn, host="10.0.0.4", band="High", n_signatures=3, first_seen="2026-10-21T12:00:00")
-    page = client.get("/cases").text
+    page = client.get("/cases?tab=findings").text
     hosts = [m.split()[0] for m in re.findall(r'aria-label="Why ([^"]+)"', page)]
     assert hosts == ["10.0.0.3", "10.0.0.4", "10.0.0.2", "10.0.0.1"]
 
@@ -411,7 +412,7 @@ def test_findings_pager_keeps_filters(scored):
     client.get("/cases")
     for i in range(11):
         _finding(conn, host=f"10.0.0.{i + 1}")
-    page = client.get("/cases", params={"q": "foo", "band": "High"}).text
+    page = client.get("/cases", params={"tab": "findings", "q": "foo", "band": "High"}).text
     assert "findings_page=2#findings" in page
     assert "q=foo" in page and "band=High" in page
 
@@ -422,7 +423,7 @@ def test_findings_page_parameter_is_safe(scored):
     for i in range(11):
         _finding(conn, host=f"10.0.0.{i + 1}")
     for value, expected in (("abc", 1), ("0", 1), ("-1", 1), ("999", 2), ("²", 1), ("9" * 5000, 2)):
-        page = client.get("/cases", params={"findings_page": value})
+        page = client.get("/cases", params={"tab": "findings", "findings_page": value})
         assert page.status_code == 200
         assert f"Page {expected} of 2" in page.text
 
@@ -431,7 +432,7 @@ def test_findings_escape_category(scored):
     client, conn = scored
     client.get("/cases")
     _finding(conn, host="10.0.0.9", category="<script>alert(1)</script>")
-    page = client.get("/cases").text
+    page = client.get("/cases?tab=findings").text
     assert "<script>alert(1)</script>" not in page
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
 
@@ -441,7 +442,7 @@ def test_findings_linked_case_and_how_sources(scored):
     client.get("/cases")
     cid = conn.execute("SELECT id FROM cases WHERE analysis_id = 1 LIMIT 1").fetchone()["id"]
     _finding(conn, host="10.0.0.9", case_ids=(cid,))
-    page = client.get("/cases").text
+    page = client.get("/cases?tab=findings").text
     region = page.split('aria-label="Linked cases"', 1)[1].split("</div>", 1)[0]
     assert f'href="/cases/{cid}"' in region
     assert "Microsoft Sentinel, Scheduled analytics rules" in page
@@ -451,6 +452,53 @@ def test_findings_column_heads_have_help():
     from netseer.src.api.deps import COLUMN_HELP
     for head in ("Band", "Host", "Host role", "Category", "Signatures", "Peers", "Cases", "Span (UTC)"):
         assert head in COLUMN_HELP
+
+
+def test_tabs_default_and_findings_only_on_findings_tab(scored):
+    client, conn = scored
+    client.get("/cases")
+    page = client.get("/cases?tab=findings").text          # no findings: no tab, Cases tab shown
+    assert "tab=findings" not in page and 'id="case-preview"' in page
+    _finding(conn, host="10.0.0.5")
+    default, findings = client.get("/cases").text, client.get("/cases?tab=findings").text
+    assert 'href="?tab=findings"' in default and 'aria-current="page">Cases' in default
+    assert 'aria-label="Why ' not in default and 'id="case-preview"' in default
+    assert client.get("/cases?tab=bogus").text.count('data-href="/cases/') == 3
+    assert 'aria-label="Why 10.0.0.5' in findings and 'id="case-preview"' not in findings
+    assert 'data-href="/cases/' not in findings and 'id="findings" data-live' in findings
+
+
+def test_findings_pager_keeps_tab(scored):
+    client, conn = scored
+    client.get("/cases")
+    for i in range(11):
+        _finding(conn, host=f"10.0.0.{i + 1}")
+    assert "tab=findings&findings_page=2#findings" in client.get("/cases?tab=findings").text
+
+
+def test_status_tiles_count_whole_analysis_not_filters(scored):
+    client, conn = scored
+    cid = _case(client, conn)
+    assert _review(client, cid, "Closed").status_code in (200, 303)
+    page = client.get("/cases?band=High").text
+    tiles = re.search(r'id="cases-status" data-live>(.*?)</div>\s*</section>', page, re.S).group(1)
+    counts = dict(re.findall(r'<div class="value">(\d+)</div><div class="label">(\w+)</div>', tiles))
+    assert counts == {"3": "New", "0": "Reviewed", "1": "Closed"}
+    assert 'href="/cases?status=Closed"' in tiles
+
+
+def test_preview_data_for_outside_and_named_host(scored):
+    client, conn = scored
+    client.get("/cases")
+    conn.execute("UPDATE devices SET hostname = '<b>evil</b>' WHERE ip = ?", (WORKSTATION,))
+    conn.commit()
+    cid = conn.execute("SELECT id FROM cases WHERE rule = 'pair,multi-tactic'").fetchone()["id"]
+    page = client.get("/cases").text
+    row = re.search(rf'<tr class="clickable" data-href="/cases/{cid}".*?>', page, re.S).group(0)
+    assert 'tabindex="0"' in row and f'data-id="{cid}"' in row
+    assert 'data-dest-tag="&lt;b&gt;evil&lt;/b&gt;"' in row and "<b>evil</b>" not in page
+    assert 'data-src-tag="outside the LAN"' in row
+    assert 'aria-label="Selected case"' in page and "Explain with AI" in page
 
 
 # ---- case review status ----

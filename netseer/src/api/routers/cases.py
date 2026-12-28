@@ -183,6 +183,16 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         clauses.append("(',' || rule || ',') LIKE ?")
         args.append(f"%,{params['rule']},%")
     rows = case_rows(conn, selected["id"], "".join(f" AND {c}" for c in clauses), tuple(args))
+    devices = {d["ip"]: d for d in conn.execute("SELECT ip, hostname FROM devices WHERE analysis_id = ?",
+                                                (selected["id"],))}
+    nets = parse_networks(analysis_lan(conn, selected["id"]))
+    for r in rows:
+        r["src_end"] = _end_parts(r["src_ips"], "source", devices, nets)
+        r["dest_end"] = _end_parts(r["dest_ips"], "destination", devices, nets)
+    # Whole-analysis status counts: the filters above never apply to them.
+    status_counts = dict.fromkeys(STATUSES, 0) | dict(conn.execute(
+        f"SELECT COALESCE(r.status, 'New'), COUNT(*) FROM cases c {REVIEW_JOIN} WHERE c.analysis_id = ? "
+        f"GROUP BY 1", (selected["id"],)).fetchall())
     total = conn.execute("SELECT COUNT(*) FROM cases WHERE analysis_id = ?", (selected["id"],)).fetchone()[0]
     n_alerts = conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (selected["id"],)).fetchone()[0]
     n_groups = conn.execute("SELECT COUNT(*) FROM alert_groups WHERE analysis_id = ?", (selected["id"],)).fetchone()[0]
@@ -191,9 +201,11 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     total_findings = conn.execute("SELECT COUNT(*) FROM findings WHERE analysis_id = ?", (selected["id"],)).fetchone()[0]
     finding_pages = max(1, -(-total_findings // FINDINGS_PAGE))
     findings_page = _findings_page(params.get("findings_page"), finding_pages)
+    tab = "findings" if params.get("tab") == "findings" and total_findings else "cases"
     findings = [dict(f) for f in conn.execute(
         f"SELECT * FROM findings WHERE analysis_id = ? ORDER BY {BAND_RANK}, n_signatures DESC, first_seen DESC, id "
-        f"LIMIT ? OFFSET ?", (selected["id"], FINDINGS_PAGE, (findings_page - 1) * FINDINGS_PAGE))]
+        f"LIMIT ? OFFSET ?", (selected["id"], FINDINGS_PAGE, (findings_page - 1) * FINDINGS_PAGE))] \
+        if tab == "findings" else []
     linked: dict[int, list[dict]] = defaultdict(list)
     if findings:
         placeholders = ",".join("?" * len(findings))
@@ -207,6 +219,7 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     shared_host = RULE_DEFS["shared-host"]
     return render(request, "cases.html", {
         **ctx, "rows": rows, "total": total, "n_alerts": n_alerts, "n_groups": n_groups, "params": params,
+        "tab": tab, "status_counts": status_counts, "first_check": guidance.case_alert_check(),
         "findings": findings, "total_findings": total_findings, "findings_page": findings_page,
         "finding_pages": finding_pages, "findings_qs": page_qs(params, "findings_page"),
         "shared_host": shared_host, "shared_host_sources": _rule_sources(shared_host),
@@ -222,20 +235,29 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     })
 
 
+def _end_parts(ips: list[str], noun: str, devices: dict, nets: list) -> tuple[str, str]:
+    """One end of a case as (IP or count, tag): the device hostname, "outside the LAN", or ""."""
+    if not ips:
+        return f"an unknown {noun}", ""
+    if len(ips) > 1:
+        return f"{len(ips)} {noun}s", ""
+    dev = devices.get(ips[0])
+    return ips[0], (dev["hostname"] if dev else None) or ("outside the LAN" if is_external(ips[0], nets) else "")
+
+
+def _end(ips: list[str], noun: str, devices: dict, nets: list) -> str:
+    """`_end_parts` as one phrase: ``IP (tag)``."""
+    head, tag = _end_parts(ips, noun, devices, nets)
+    return f"{head} ({tag})" if tag else head
+
+
 def _what_was_seen(n_alerts: int, srcs: list[str], dests: list[str], n_sigs: int,
                    devices: dict, nets: list) -> str:
     """One plain sentence on who sent what to whom. It names no attack, cause or result."""
-    def end(ips: list[str], noun: str) -> str:
-        if not ips:
-            return f"an unknown {noun}"
-        if len(ips) > 1:
-            return f"{len(ips)} {noun}s"
-        dev = devices.get(ips[0])
-        tag = (dev["hostname"] if dev else None) or ("outside the LAN" if is_external(ips[0], nets) else "")
-        return f"{ips[0]} ({tag})" if tag else ips[0]
     one = n_alerts == 1
-    return (f"Suricata raised {n_alerts:,} alert{'' if one else 's'} on traffic from {end(srcs, 'source')} to "
-            f"{end(dests, 'destination')}. {'It' if one else 'They'} came from {n_sigs:,} "
+    return (f"Suricata raised {n_alerts:,} alert{'' if one else 's'} on traffic from "
+            f"{_end(srcs, 'source', devices, nets)} to {_end(dests, 'destination', devices, nets)}. "
+            f"{'It' if one else 'They'} came from {n_sigs:,} "
             f"signature{'' if n_sigs == 1 else 's'}.")
 
 
