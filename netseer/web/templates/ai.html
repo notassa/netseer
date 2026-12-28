@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% from "macros.html" import band_chip %}
+{% from "macros.html" import band_chip, page_tabs %}
 {% block title %}AI{% endblock %}
 {% macro refs(ids) -%}
 {% for r in ids %}<details class="ref"><summary>{{ r }}</summary><span>{{ result.facts.get(r, 'This ID is not in the evidence.') }}</span></details>{% endfor %}
@@ -12,6 +12,10 @@
   {% endfor %}
 </ol>
 {%- endmacro %}
+{% macro section_block(key, heading, big=false) -%}
+<h2>{{ heading }}</h2>
+<p{% if big %} style="font-size:1.1rem"{% endif %}>{{ marked(result.out[key], result.flags) }}</p>
+{%- endmacro %}
 {% macro claims_block() -%}
 <h2>Claims and their evidence</h2>
 <ul>
@@ -19,9 +23,8 @@
 </ul>
 {%- endmacro %}
 {% macro result_badge() -%}
-<div id="ai-result-badge" data-live>
+<div id="ai-result-badge">
 {% set v = result.verification %}
-{% if result.outdated %}<p class="flash info" style="margin-top:0">Saved explanation. The evidence has changed since it was written (re-scored, new device type or rebuilt knowledge base); ask again for a fresh one.</p>{% endif %}
 <p>
   {% if v.passed %}<span class="badge ok">Verified</span>{% else %}<span class="badge warn">{{ result.flags | length }} flagged</span>{% endif %}
   <span class="muted">{{ result.row.model }} · {{ '%.0f' | format(result.row.latency_s or 0) }} s · {{ result.row.created_at[:16] | replace('T', ' ') }} UTC{% if v.schema_retry %} · reply repaired once{% endif %}</span>
@@ -35,18 +38,22 @@
 {% endif %}
 {%- endmacro %}
 {% macro evidence_block() -%}
-<details>
-  <summary>Evidence package ({{ result.evidence.facts | length }} facts, {{ result.evidence.knowledge | length }} knowledge items)</summary>
+<div>
+  <h2>Evidence package ({{ result.evidence.facts | length }} facts, {{ result.evidence.knowledge | length }} knowledge items)</h2>
   <ul>
     {% for f in result.evidence.facts %}<li><strong>{{ f.id }}</strong> {{ f.text }}{% if result.evidence.operational is defined and f.id in result.evidence.operational.lines %} <span class="muted">(eve.json line {{ result.evidence.operational.lines[f.id] }})</span>{% endif %}</li>{% endfor %}
     {% for k in result.evidence.knowledge %}<li><strong>{{ k.id }}</strong> {{ k.title }}: {{ k.text }}{% if k.url %} <a href="{{ k.url }}" rel="noopener noreferrer" target="_blank">source</a>{% endif %}</li>{% endfor %}
   </ul>
   {% if result.evidence.unknowns %}<p class="muted">Unknown: {{ result.evidence.unknowns | join(' ') }}</p>{% endif %}
-</details>
+</div>
 {%- endmacro %}
 {% macro prompt_section() -%}
-<details id="prompt-section">
-  <summary>Prompt</summary>
+<details id="prompt-section" class="card">
+  <summary>Evidence and prompt</summary>
+  {% if result %}
+  {% if result.out.raw is not defined %}{{ claims_block() }}{% endif %}
+  {{ evidence_block() }}
+  {% endif %}
   <label for="prompt-text">Prompt sent to the AI for this button</label>
   <textarea id="prompt-text" data-live readonly rows="12" style="width:100%;box-sizing:border-box">{{ prompt_text }}</textarea>
   <div class="field-hint">Contains IP addresses and hostnames from this analysis. Pasting it into an outside AI service sends them off this network.</div>
@@ -158,34 +165,55 @@
     <input type="hidden" name="intent" value="{{ intent }}">
     <noscript><button class="btn small" type="submit">Open</button></noscript>
   </form>
-  <p id="ai-case-head" data-live style="margin:.6rem 0">{{ band_chip(inc.band) }} <a href="/cases/{{ inc.id }}">{{ inc.title }}</a></p>
-  <div class="row-actions" aria-label="Prompt Maker">
-    {% for key, (label, _) in intents.items() %}
-    <a class="btn small {{ 'primary' if key == intent }}" href="/ai?case={{ inc.id }}&intent={{ key }}">{{ label }}</a>
-    {% endfor %}
-  </div>
+  <p id="ai-case-head" data-live style="margin:.6rem 0">{{ band_chip(inc.band) }} <a href="/cases/{{ inc.id }}">Open case</a></p>
+  {% set tabs = [] %}
+  {% for key, (label, _) in intents.items() %}{% set _ = tabs.append(("/ai?case=" ~ inc.id ~ "&intent=" ~ key, label, none, key == intent)) %}{% endfor %}
+  {{ page_tabs("Questions", tabs) }}
 </div>
 
 <div class="home-split"><div class="home-side">
 {% if result %}
 <div class="card">
+  <div id="ai-outdated" data-case="{{ inc.id }}" data-intent="{{ intent }}" {{ 'hidden' if not result.outdated }}>
+    <p class="flash info" style="margin-top:0">Saved explanation. The evidence has changed since it was written (re-scored, new device type or rebuilt knowledge base); ask again for a fresh one.</p>
+    <p class="row-actions" style="align-items:center"><button class="btn small primary" type="button" id="ai-outdated-btn">Explain again</button> <span class="muted" id="ai-outdated-status" role="status"></span></p>
+  </div>
+  <script>
+  (function () {
+    const box = document.getElementById("ai-outdated");
+    const btn = document.getElementById("ai-outdated-btn");
+    const status = document.getElementById("ai-outdated-status");
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      status.textContent = "";
+      const body = new FormData();
+      body.append("intent", box.dataset.intent);
+      body.append("csrf_token", csrfToken());
+      try {
+        const r = await fetch(`/api/cases/${box.dataset.case}/explain`, { method: "POST", body });
+        if (r.ok) return location.assign(`/ai?case=${box.dataset.case}&intent=${encodeURIComponent(box.dataset.intent)}`);
+        status.textContent = `Could not start: ${r.status}`;
+      } catch (e) {
+        status.textContent = "Could not start.";
+      }
+      btn.disabled = false;
+    });
+  })();
+  </script>
   {{ result_badge() }}
-  <details data-pause-live>
-  <summary>Model explanation and evidence</summary>
+  {{ verifier_flags() }}
   {% if result.out.raw is defined %}
   <p>The model's reply could not be read as an explanation, even after one retry.</p>
   <pre class="raw">{{ result.out.raw }}</pre>
+  {% elif intent == 'what_to_do' %}
+  {{ actions_block() }}
+  {% for key, heading in sections %}{{ section_block(key, heading) }}{% endfor %}
   {% else %}
   {% for key, heading in sections %}
-  <h2>{{ heading }}</h2>
-  <p>{{ marked(result.out[key], result.flags) }}</p>
+  {{ section_block(key, heading, key == 'summary') }}
+  {% if loop.first %}{{ actions_block() }}{% endif %}
   {% endfor %}
-  {{ actions_block() }}
-  {{ claims_block() }}
   {% endif %}
-  {{ verifier_flags() }}
-  {{ evidence_block() }}
-  </details>
 </div>
 {% else %}
 {{ job_card() }}
@@ -195,20 +223,20 @@
 {% set panel_case = inc %}
 {% set panel_raw_href = '/cases/' ~ inc.id ~ '#raw-alerts' %}
 {% include "_first_check.html" %}
-<div class="card">{{ prompt_section() }}</div>
 </div>
 </div>
+{{ prompt_section() }}
 {% endif %}
 
 <div id="ai-history" data-live>
 {% if history %}
-<div class="table-tools"><h2 id="saved-explanations">Saved explanations</h2>
-{% if user.role == "admin" and history_is_selected %}
+<div class="table-tools"><h2 id="saved-explanations">{{ "Recent saved explanations" if all_analyses else "Saved explanations" }}</h2>
+{% if user.role == "admin" and history_is_selected and not all_analyses %}
 <form method="post" action="/ai/history/clear" onsubmit="return confirm('Delete every saved explanation of this analysis?')">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <button class="btn small danger" type="submit">Clear saved explanations</button>
 </form>{% endif %}</div>
-<p class="muted">Every explanation generated for this analysis is kept until cleared. Open one to read it again.</p>
+<p class="muted">{{ "The latest explanations from every analysis. Open one to read it again." if all_analyses else "Every explanation generated for this analysis is kept until cleared. Open one to read it again." }}</p>
 <div class="table-wrap">
 <table class="data">
   <thead><tr><th>Time (UTC)</th><th>Case</th><th>Question</th><th>Model</th><th>Seconds</th><th>Check</th><th></th></tr></thead>
@@ -216,7 +244,7 @@
   {% for h in history %}
   <tr>
     <td>{{ h.created_at[:16] | replace('T', ' ') }}</td>
-    <td>{{ band_chip(h.band) }} {{ h.title }}</td>
+    <td>{{ band_chip(h.band) }} {{ h.title }}{% if all_analyses %}<br><span class="muted">{{ h.analysis_name }}</span>{% endif %}</td>
     <td>{{ intents[h.intent][0] if h.intent in intents else h.intent }}</td>
     <td>{{ h.model }}</td>
     <td>{{ '%.0f' | format(h.latency_s or 0) }}</td>
@@ -233,11 +261,17 @@
 
 {% block scripts %}
 <script>
-// Structural changes (subject, intent, result, state) cannot be swapped in place: reload.
+// Structural changes (subject, intent, result, state) cannot be swapped in place: reload, unless an explanation is on screen.
 document.addEventListener("live:updated", e => {
   const fresh = e.detail.doc.getElementById("ai-view");
   const view = document.getElementById("ai-view");
-  if (fresh && view && fresh.getAttribute("data-view") !== view.getAttribute("data-view")) location.reload();
+  const outdated = document.getElementById("ai-outdated");
+  const freshOutdated = e.detail.doc.getElementById("ai-outdated");
+  if (outdated && freshOutdated && !freshOutdated.hidden) outdated.hidden = false;
+  if (fresh && view && fresh.getAttribute("data-view") !== view.getAttribute("data-view")) {
+    if (outdated) outdated.hidden = false;      // keep the explanation being read; offer a fresh one
+    else location.reload();
+  }
 });
 </script>
 {% endblock %}

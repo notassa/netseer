@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 
@@ -434,15 +435,54 @@ def test_first_check_panel_shows_without_generation(case):
     assert conn.execute("SELECT COUNT(*) FROM interpretations").fetchone()[0] == before   # GET never generates
 
 
-def test_case_explanation_and_evidence_start_collapsed(case, monkeypatch):
-    client, conn, inc = case
-    ev = explain.evidence_for(conn, inc["id"], "explain_simple")
+def _generate(conn, inc, intent, monkeypatch):
+    ev = explain.evidence_for(conn, inc["id"], intent)
     stub = StubBackend([json.dumps(clean_output(ev))])
     monkeypatch.setattr(explain, "backend_for", lambda conn: stub)
-    explain.generate(conn, inc["id"], "explain_simple", stub)
+    return explain.generate(conn, inc["id"], intent, stub)
+
+
+def test_case_explanation_is_visible_and_prompt_section_starts_closed(case, monkeypatch):
+    client, conn, inc = case
+    _generate(conn, inc, "explain_simple", monkeypatch)
     page = client.get(f"/ai?case={inc['id']}&intent=explain_simple").text
-    assert "<details data-pause-live>" in page
-    assert page.index("<summary>Model explanation and evidence") < page.index("<summary>Evidence package")
+    assert "data-pause-live" not in page
+    assert page.index("<h2>Summary</h2>") < page.index('<details id="prompt-section"')
+    assert re.search(r'<details id="prompt-section"[^>]*>', page).group(0).count("open") == 0
+    assert "<summary>Evidence and prompt</summary>" in page and "Evidence package (" in page
+
+
+def test_intent_decides_whether_what_to_do_or_summary_comes_first(case, monkeypatch):
+    client, conn, inc = case
+    for intent in ("what_to_do", "explain_simple"):
+        _generate(conn, inc, intent, monkeypatch)
+    page = client.get(f"/ai?case={inc['id']}&intent=what_to_do").text
+    assert page.index("<h2>What to do</h2>") < page.index("<h2>Summary</h2>")
+    page = client.get(f"/ai?case={inc['id']}&intent=explain_simple").text
+    assert page.index("<h2>Summary</h2>") < page.index("<h2>What to do</h2>")
+
+
+def test_outdated_block_is_hidden_until_the_evidence_changes(case, monkeypatch):
+    client, conn, inc = case
+    first = _generate(conn, inc, "explain_simple", monkeypatch)
+    block = lambda p: re.search(r'<div id="ai-outdated"[^>]*>', p).group(0)
+    assert "hidden" in block(client.get(f"/ai?case={inc['id']}&intent=explain_simple").text)
+    conn.execute("UPDATE devices SET type = 'guest' WHERE ip = ?", (WORKSTATION,))
+    assert "hidden" not in block(client.get(f"/ai?interpretation={first}").text)
+
+
+def test_no_analysis_selected_lists_recent_explanations_of_every_analysis(case, monkeypatch):
+    client, conn, inc = case
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'second-run', 'offline', 'done', 'x')")
+    conn.execute("INSERT INTO cases(id, analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts) "
+                 "VALUES (999, 2, 'other case', 'single', '[]', '[]', 1)")
+    conn.executemany("INSERT INTO interpretations(case_id, intent, model, evidence_hash, created_at, verification_json) "
+                     "VALUES (?, 'explain_simple', 'm', 'h', '2026-01-01T00:00:00', '{\"flags\": []}')",
+                     [(inc["id"],), (999,)])
+    client.cookies.delete("netseer_analysis")
+    page = client.get("/ai").text
+    assert "Recent saved explanations" in page and page.count('href="/ai?interpretation=') == 2
+    assert "second-run" in page and "Clear saved explanations" not in page
 
 
 def test_ai_page_splits_explanation_from_first_check_and_prompt(case, monkeypatch):
@@ -454,7 +494,7 @@ def test_ai_page_splits_explanation_from_first_check_and_prompt(case, monkeypatc
     page = client.get(f"/ai?case={inc['id']}&intent=explain_simple").text
     assert 'class="home-split"' in page
     assert page.count('id="prompt-section"') == 1
-    assert (page.index("Model explanation and evidence") < page.index("First check")
+    assert (page.index("<h2>Summary</h2>") < page.index("First check")
             < page.index('id="prompt-section"') < page.index('id="ai-history"'))
 
 

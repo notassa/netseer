@@ -21,6 +21,7 @@ router = APIRouter(dependencies=[Depends(require_user)])
 
 CASE_CHOICES = 50
 HISTORY = 100                # saved explanations listed per analysis
+RECENT_HISTORY = 10          # saved explanations listed when no analysis is selected (all analyses)
 SECTIONS = (("summary", "Summary"), ("what_happened", "What happened"), ("why_it_matters", "Why it matters"),
             ("risk_explanation", "Risk"), ("uncertainty", "What we don't know"))
 CHECK_NAMES = {"schema": "Schema", "citation": "Missing or wrong reference", "entity": "Not in the evidence",
@@ -119,13 +120,20 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
                       "verification": verification, "flags": verification["flags"],
                       "outdated": state.get("interpretation") != row["id"]}
 
-    history = conn.execute(
-        "SELECT p.id, p.intent, p.model, p.created_at, p.latency_s, p.verification_json, "
-        "i.id AS case_id, i.title, i.band "
-        "FROM interpretations p LEFT JOIN cases i ON i.id = p.case_id "
-        "WHERE p.case_id IN (SELECT id FROM cases WHERE analysis_id = ?) "
-        "ORDER BY p.id DESC LIMIT ?",
-        (analysis_id if analysis_id is not None else -1, HISTORY)).fetchall()
+    all_analyses = analysis_id is None
+    if all_analyses:
+        history = conn.execute(
+            "SELECT p.id, p.intent, p.model, p.created_at, p.latency_s, p.verification_json, "
+            "i.id AS case_id, i.title, i.band, a.name AS analysis_name "
+            "FROM interpretations p JOIN cases i ON i.id = p.case_id LEFT JOIN analyses a ON a.id = i.analysis_id "
+            "ORDER BY p.id DESC LIMIT ?", (RECENT_HISTORY,)).fetchall()
+    else:
+        history = conn.execute(
+            "SELECT p.id, p.intent, p.model, p.created_at, p.latency_s, p.verification_json, "
+            "i.id AS case_id, i.title, i.band "
+            "FROM interpretations p LEFT JOIN cases i ON i.id = p.case_id "
+            "WHERE p.case_id IN (SELECT id FROM cases WHERE analysis_id = ?) "
+            "ORDER BY p.id DESC LIMIT ?", (analysis_id, HISTORY)).fetchall()
     history = [dict(h) | {"flags": len(json.loads(h["verification_json"])["flags"])} for h in history]
     ssdp_rows = [h for h in history if h["title"] == SSDP_DISCOVERY_TITLE]
     if ssdp_rows:
@@ -141,7 +149,7 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     return render(request, "ai.html", {
         **ctx, "inc": inc, "intent": intent, "intents": INTENTS, "choices": choices, "state": state,
         "result": result, "history": history, "sections": SECTIONS, "marked": marked, "check_names": CHECK_NAMES,
-        "prompt_text": prompt_text,
+        "prompt_text": prompt_text, "all_analyses": all_analyses,
         "history_is_selected": selected is not None and selected["id"] == analysis_id,
         "first_check": guidance.case_alert_check(),
         "evidence_limit": guidance.EVIDENCE_LIMIT, "alerts_review": guidance.ALERTS_REVIEW,
