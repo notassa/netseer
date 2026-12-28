@@ -496,6 +496,13 @@ The first amplification-scan wording appears in the sensor signature. ACP formed
 
 The targeted correction gives a single-group case matching SID 2019102 on UDP destination port 1900 an observation title. Startup corrects the legacy title. The copied case kept its Medium band, score, group membership and raw evidence. The detail and PDF show the observation title. The case prompt preserves the sensor evidence and asks for read-only checks. The current verifier flags the saved interpretation's unsupported overload claim and blocking advice when opened. The history badge reflects those checks without altering the saved answer. The checks match specific wording patterns. No new model output was generated for this check.
 
+### ACP evaluation sources (2026-12-28)
+
+Table 3.3 now names a source for each ACP measure:
+- **Reduction:** adapted from Landauer et al. (2022), who relate the number of meta-alerts to the number of alert groups. NetSeer uses output count over valid input alerts.
+- **Grouping:** pairwise precision and recall, Binette et al. (2024). Their field is entity resolution, not security alerts.
+- **Severity bands:** Uetz et al. (2026) compare risk scores with true and false alert labels using AUROC. NetSeer's band shares are a descriptive adaptation; AUROC has not been calculated. The paper is an arXiv preprint, so check for a published version before submission.
+
 ### Overall Summary over all cases (2026-12-27)
 
 The earlier summary gave the model at most five cases. In analysis 19 those held 146 of 49,575 alerts and 3 of 11 alert classes. The rebuilt summary counts every case in code; the model only adds prose.

@@ -51,6 +51,7 @@ Sorodoc, I. T., Ribeiro, L. F. R., Blloshmi, R., Davis, C., & de Gispert, A. (20
 Tahir, M., Wahyuningsih, U., Pratama, M. I. P., & Effindi, M. A. (2024). Development of network security using a Suricata-based intrusion prevention system against distributed denial of service. Innovation in Research of Informatics (INNOVATICS), 6(2), 41–48.
 Temoshok, D., Fenton, J. L., Choong, Y.-Y., Lefkovitz, N., Regenscheid, A., Galluzzo, R., & Richer, J. P. (2025). Digital identity guidelines: Authentication and authenticator management (NIST Special Publication 800-63B-4). National Institute of Standards and Technology. https://doi.org/10.6028/NIST.SP.800-63b-4
 Tetteh, A. K. (2024). Cybersecurity needs for SMEs. Issues in Information Systems, 25(1), 235–246. https://doi.org/10.48009/1_iis_2024_120
+Uetz, R., Bönninghausen, P., Hackländer-Jansen, L., & Henze, M. (2026). Can risk-based alerting mitigate cybersecurity alert fatigue? arXiv. https://doi.org/10.48550/arXiv.2609.02465
 van Heusden, R., Kamps, J., & Marx, M. (2024). Bcubed revisited: Elements like me. Discover Computing, 27, Article 5. https://doi.org/10.1007/s10791-024-09436-7
 Waleed, A., Jamali, A. F., & Masood, A. (2022). Which open-source IDS? Snort, Suricata or Zeek. Computer Networks, 213, 109116. https://doi.org/10.1016/j.comnet.2022.109116
 Wazuh Inc. (2024). Wazuh documentation: Getting started with Wazuh. https://documentation.wazuh.com/current/getting-started/index.html
