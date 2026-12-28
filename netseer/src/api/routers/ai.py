@@ -51,7 +51,7 @@ def _intent(intent: str) -> str:
     return intent
 
 
-def _recheck_ssdp(stored: dict, verification: dict) -> None:
+def recheck_ssdp(stored: dict, verification: dict) -> None:
     """Merge the SSDP-only verifier guard's flags into a stored case verification, in place."""
     if "ssdp_discovery_only" in stored["evidence"] or "raw" in stored["output"]:
         return
@@ -112,7 +112,7 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
             stored = json.loads(row["output_json"])
             verification = json.loads(row["verification_json"])
             if inc is not None and inc["title"] == SSDP_DISCOVERY_TITLE:
-                _recheck_ssdp(stored, verification)
+                recheck_ssdp(stored, verification)
             facts = {f["id"]: f["text"] for f in stored["evidence"]["facts"]}
             facts |= {k["id"]: f"{k['title']}: {k['text']}" for k in stored["evidence"]["knowledge"]}
             result = {"row": row, "out": stored["output"], "evidence": stored["evidence"], "facts": facts,
@@ -136,7 +136,7 @@ def ai_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
             stored = stored_by_id.get(h["id"])
             if stored is not None:
                 verification = json.loads(h["verification_json"])
-                _recheck_ssdp(stored, verification)
+                recheck_ssdp(stored, verification)
                 h["flags"] = len(verification["flags"])
     return render(request, "ai.html", {
         **ctx, "inc": inc, "intent": intent, "intents": INTENTS, "choices": choices, "state": state,

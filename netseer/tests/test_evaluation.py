@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import json
 
-from netseer.tests.test_auth import USER_PW, csrf, do_setup, login
+from netseer.ai import explain, prompt_maker
+from netseer.ai.schemas import ExplainOutput
+from netseer.eval.ai_eval import keyword_score
+from netseer.tests.test_ai import StubBackend, case, clean_output  # noqa: F401 - fixture
+from netseer.tests.test_auth import USER_PW, admin_client, csrf, do_setup, login  # noqa: F401 - fixture
+from netseer.tests.test_cases import scored  # noqa: F401 - fixture
 
 
 def eval_path(client):
@@ -99,3 +104,88 @@ def test_different_evidence_shows_note(client):
     page = client.get("/evaluation")
     assert page.status_code == 200
     assert "llama3.2:3b: 3 replies used different case evidence from the first model, so compare with care." in page.text
+
+
+def save(case):
+    """Save one explanation for the case through explain.generate with a stub model; returns (id, evidence)."""
+    _, conn, inc = case
+    ev = prompt_maker.build_evidence(conn, inc["id"])
+    stub = StubBackend([json.dumps(clean_output(ev))])
+    return explain.generate(conn, inc["id"], "explain_simple", stub), ev
+
+
+def clean_score(ev):
+    return keyword_score(ExplainOutput.model_validate(clean_output(ev)), ev)
+
+
+def add_row(conn, case_id, intent, output_json, verification_json='{"passed": true, "flags": []}'):
+    conn.execute("INSERT INTO interpretations(case_id, intent, model, evidence_hash, created_at, output_json, "
+                 "verification_json) VALUES (?, ?, 'stub', 'h', '2026-12-01T00:00:00', ?, ?)",
+                 (case_id, intent, output_json, verification_json))
+
+
+def test_saved_explanation_is_scored_without_results_file(case):
+    client, _, _ = case
+    iid, ev = save(case)
+    score, missing = clean_score(ev)
+    page = client.get("/evaluation")
+    assert page.status_code == 200
+    assert not eval_path(client).exists()
+    assert f"{score:.2f}" in page.text
+    assert ("Meets target" if score >= 0.8 else "Below target") in page.text
+    assert all(name in page.text for name in missing)
+    assert f'href="/ai?interpretation={iid}"' in page.text
+
+
+def test_unusable_reply_scores_zero_and_lowers_mean(case):
+    client, conn, inc = case
+    _, ev = save(case)
+    score, _ = clean_score(ev)
+    add_row(conn, inc["id"], "what_to_do", json.dumps({"output": {"raw": "garbage"}, "evidence": ev}))
+    page = client.get("/evaluation")
+    assert "Unusable reply" in page.text
+    assert f"{score / 2:.2f}" in page.text
+
+
+def test_broken_saved_row_is_not_scored_and_mean_unchanged(case):
+    client, conn, inc = case
+    _, ev = save(case)
+    score, _ = clean_score(ev)
+    add_row(conn, inc["id"], "what_to_do", "{broken", "{}")
+    page = client.get("/evaluation")
+    assert page.status_code == 200
+    assert "Not scored" in page.text
+    assert page.text.count("<td>Passed</td>") == 1      # the broken row is not reported as passed
+    models = page.text.split("Explanations scored", 1)[1].split("</table>", 1)[0]
+    assert "<td>1</td>" in models and f"<td>{score:.2f}</td>" in models
+    assert f"{score:.2f}" in page.text
+
+
+def test_analysis_summary_row_is_not_listed(case):
+    client, conn, _ = case
+    conn.execute("INSERT INTO interpretations(analysis_id, case_id, intent, model, evidence_hash, created_at, "
+                 "output_json, verification_json) VALUES (1, NULL, 'summarise_analysis', 'stub', 'h', 'x', '{}', '{}')")
+    page = client.get("/evaluation")
+    assert page.status_code == 200
+    assert "No saved case explanations yet." in page.text
+
+
+def test_saved_case_title_is_escaped(case):
+    client, conn, inc = case
+    save(case)
+    conn.execute("UPDATE cases SET title = '<script>alert(1)</script>' WHERE id = ?", (inc["id"],))
+    page = client.get("/evaluation")
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page.text
+    assert "<script>alert(1)</script>" not in page.text
+
+
+def test_explanation_text_is_not_shown(case):
+    client, _, _ = case
+    save(case)
+    assert "A device may be targeted" not in client.get("/evaluation").text
+
+
+def test_no_saved_explanations_shows_empty_state(case):
+    client, _, _ = case
+    page = client.get("/evaluation")
+    assert "No saved case explanations yet." in page.text

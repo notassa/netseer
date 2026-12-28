@@ -1,7 +1,76 @@
 {% extends "layout.html" %}
 {% block title %}Evaluation{% endblock %}
+{% from "macros.html" import band_chip %}
 {% block content %}
 <h1>Evaluation</h1>
+
+<section>
+<h2>Saved AI explanations</h2>
+<p class="muted">Every case explanation saved in NetSeer, scored when this page loads. Deleting an explanation removes its score.</p>
+{% if not saved %}
+<p class="muted">No saved case explanations yet.</p>
+{% else %}
+<div class="table-wrap">
+<table class="data">
+  <thead><tr>
+    <th scope="col">Model</th>
+    <th scope="col">Explanations scored</th>
+    <th scope="col">Mean score</th>
+    <th scope="col">At or above {{ '%.2f' | format(target) }}</th>
+    <th scope="col">Median time</th>
+  </tr></thead>
+  <tbody>
+  {% for m in saved_models %}
+  <tr>
+    <td>{{ m.model }}</td>
+    <td>{{ m.n }}</td>
+    <td>{% if m.mean is not none %}{{ '%.2f' | format(m.mean) }}{% else %}—{% endif %}</td>
+    <td>{{ m.at_target }} of {{ m.n }}</td>
+    <td>{% if m.median_latency_s is not none %}{{ '%.0f' | format(m.median_latency_s) }} s{% else %}—{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<div class="table-wrap" style="margin-top:1rem">
+<table class="data">
+  <thead><tr>
+    <th scope="col">Time (UTC)</th>
+    <th scope="col">Case</th>
+    <th scope="col">Question</th>
+    <th scope="col">Model</th>
+    <th scope="col">Score</th>
+    <th scope="col">Result</th>
+    <th scope="col">Missing facts</th>
+    <th scope="col">Verifier</th>
+    <th scope="col">Time taken</th>
+    <th scope="col"></th>
+  </tr></thead>
+  <tbody>
+  {% for r in saved %}
+  <tr>
+    <td>{{ r.created_at[:16] | replace('T', ' ') }}</td>
+    <td>{{ band_chip(r.band) }} <a href="/cases/{{ r.case_id }}">{{ r.title }}</a><br><span class="muted">{{ r.analysis_name }}</span></td>
+    <td>{{ r.question }}</td>
+    <td>{{ r.model }}</td>
+    <td>{% if r.score is none %}Not scored{% else %}{{ '%.2f' | format(r.score) }}{% endif %}</td>
+    <td>{% if r.score is none %}—{% elif not r.usable %}Unusable reply{% elif r.score >= target %}Meets target{% else %}Below target{% endif %}</td>
+    <td>{% if r.score is none or not r.usable %}—{% elif r.missing %}{{ r.missing | join(', ') }}{% else %}none{% endif %}</td>
+    <td>{% if r.score is none %}—{% elif r.flags == 0 %}Passed{% else %}{{ r.flags }} flag{{ '' if r.flags == 1 else 's' }}{% endif %}</td>
+    <td>{% if r.latency_s is not none %}{{ '%.0f' | format(r.latency_s) }} s{% else %}—{% endif %}</td>
+    <td><a class="btn small" href="/ai?interpretation={{ r.id }}" aria-label="Open the explanation for {{ r.title }}">Open</a></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">These explanations cover different cases and questions, and all of them use retrieval. To compare models, or retrieval with no retrieval, use the controlled comparison below.</p>
+{% endif %}
+</section>
+
+<section>
+<h2>Controlled comparison</h2>
 {% if error %}
 <p class="muted">The evaluation file could not be read. Run the compare command again.</p>
 {% elif not result %}
@@ -11,7 +80,7 @@
 {% else %}
 <p class="muted">{{ result.n_cases }} cases · {% if result.intent == "what_to_do" %}question: What should I do now?{% else %}{{ result.intent }}{% endif %} · scored <time datetime="{{ result.created_at }}" title="{{ result.created_at }} UTC">{{ result.created_at[:19] | replace('T', ' ') }} UTC</time></p>
 
-<h2>Scores by model</h2>
+<h3>Scores by model</h3>
 <div class="table-wrap">
 <table class="data">
   <thead><tr>
@@ -41,7 +110,7 @@
 </table>
 </div>
 
-<h2>Mean score by severity band</h2>
+<h3>Mean score by severity band</h3>
 <div class="table-wrap">
 <table class="data">
   <thead><tr>
@@ -67,7 +136,7 @@
 </table>
 </div>
 
-<h2>Effect of retrieval, case by case</h2>
+<h3>Effect of retrieval, case by case</h3>
 <div class="table-wrap">
 <table class="data">
   <thead><tr>
@@ -95,12 +164,14 @@
 {% for m in result.models if m.different_evidence > 0 %}
 <p class="muted">{{ m.model }}: {{ m.different_evidence }} replies used different case evidence from the first model, so compare with care.</p>
 {% endfor %}
+{% endif %}
+</section>
 
 <div class="card">
   <h2 style="margin-top:0">How to read this</h2>
   <p>The score is the share of required case facts that the explanation mentions: severity band, alert count, source, destination, port and rule. 1.00 means all of them.</p>
   <p>It measures completeness, not whether the explanation is correct.</p>
-  <p>{{ '%.2f' | format(result.target) }} is a project target, set after the first run. It is not a published pass mark.</p>
+  <p>{{ '%.2f' | format(target) }} is a project target, set after the first run. It is not a published pass mark.</p>
   <p>An unusable reply scores 0.</p>
   <p>Without retrieval, the model still gets the case facts from the database. With retrieval, it also gets knowledge base text and, where available, related network records.</p>
   <h3>Where the methods come from</h3>
@@ -109,9 +180,8 @@
     <li>Same model with and without retrieval: Islam and Saha (2026).</li>
     <li>No-degradation rate: Cao et al. (2026).</li>
     <li>Equal random sample of cases per severity band: Baltes and Ralph (2022).</li>
-    <li>Choosing a target: Sarmah et al. (2024) describe how to set one. They do not give the value {{ '%.2f' | format(result.target) }}.</li>
-    <li>NetSeer's own choices: the six required facts, the {{ '%.2f' | format(result.target) }} target, an unusable reply scoring 0, and the verifier flags.</li>
+    <li>Choosing a target: Sarmah et al. (2024) describe how to set one. They do not give the value {{ '%.2f' | format(target) }}.</li>
+    <li>NetSeer's own choices: the six required facts, the {{ '%.2f' | format(target) }} target, an unusable reply scoring 0, and the verifier flags.</li>
   </ul>
 </div>
-{% endif %}
 {% endblock %}

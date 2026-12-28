@@ -25,7 +25,6 @@ from pathlib import Path
 
 from netseer.ai import explain, prompt_maker
 from netseer.ai.llm_caller import CloudBackend, OllamaBackend, PROVIDERS
-from netseer.ai.schemas import ExplainOutput
 from netseer.eval import ai_eval
 from netseer.src.config import DEFAULT_DB_PATH
 from netseer.src.database import db
@@ -270,12 +269,8 @@ def _compare(args: argparse.Namespace) -> int:
     models: list[dict] = []
     for f in files:
         for r in f["rows"]:
-            r["raw"] = "raw" in r["output"]
-            if r["raw"]:
-                r["score"], r["missing"] = 0.0, []
-            else:
-                out = ExplainOutput.model_validate(r["output"])
-                r["score"], r["missing"] = ai_eval.keyword_score(out, r["evidence"])
+            r["score"], r["missing"], usable = ai_eval.score_saved(r)
+            r["raw"] = not usable
         variants: dict[str, dict] = {}
         for variant in VARIANTS:
             vrows = [r for r in f["rows"] if r["variant"] == variant]

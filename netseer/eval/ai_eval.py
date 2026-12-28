@@ -92,6 +92,14 @@ def keyword_score(out: ExplainOutput, evidence: dict) -> tuple[float, list[str]]
     return (len(kws) - len(missing)) / len(kws), missing
 
 
+def score_saved(data: dict) -> tuple[float | None, list[str], bool]:
+    """(score, missing names, usable) for one saved output_json; a raw reply scores 0 and is not usable."""
+    if "raw" in data["output"]:
+        return 0.0, [], False
+    score, missing = keyword_score(ExplainOutput.model_validate(data["output"]), data["evidence"])
+    return score, missing, True
+
+
 def _rewrite(copy: ExplainOutput, handle) -> str | None:
     for field in _ORDER:
         sentences = SENTENCE.split(getattr(copy, field))
