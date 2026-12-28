@@ -127,18 +127,18 @@ function cancelPendingPage() {
     const secs = Math.max(0, Math.round((expires - Date.now()) / 1000));
     left.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
     timer.classList.toggle("low", secs < 60);
-    if (Date.now() > expires + 1500) location.href = "/login";
+    if (Date.now() > expires + 1500) { window.sessionExpired = true; location.href = "/login"; }
   };
   const set = data => { expires = Date.now() + data.remaining_s * 1000; tick(); };
   document.getElementById("session-extend").addEventListener("click", async () => {
     const r = await fetch("/api/session/extend", { method: "POST", headers: { "X-CSRF-Token": csrfToken() } });
-    if (r.ok) set(await r.json()); else location.href = "/login";
+    if (r.ok) set(await r.json()); else { window.sessionExpired = true; location.href = "/login"; }
   });
   // Another tab may have extended the session: re-read it when this tab comes back into view.
   document.addEventListener("visibilitychange", async () => {
     if (document.visibilityState !== "visible") return;
     const r = await fetch("/api/session", { headers: { Accept: "application/json" } });
-    if (r.ok) set(await r.json()); else location.href = "/login";
+    if (r.ok) set(await r.json()); else { window.sessionExpired = true; location.href = "/login"; }
   });
   tick();
   setInterval(tick, 1000);

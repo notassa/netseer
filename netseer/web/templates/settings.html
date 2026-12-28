@@ -84,7 +84,7 @@
   <form method="post" action="/settings/auto-logout" class="row-actions" style="align-items:center;margin-bottom:.75rem">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label style="font-weight:normal"><input type="checkbox" name="enabled" {{ 'checked' if auto_logout }}
-           onchange="this.form.submit()"> Auto-logout</label>
+           onchange="this.form.requestSubmit()"> Auto-logout</label>
     <span class="muted">{{ "On: sessions end after 10 minutes unless extended." if auto_logout
                            else "Off: sessions last until sign-out, at most 12 hours." }}</span>
     <noscript><button class="btn small" type="submit">Save</button></noscript>
@@ -219,9 +219,78 @@
 {% endblock %}
 
 {% block scripts %}
+{% set is_admin = user.role == "admin" %}
+{% if is_admin %}
+<dialog id="unsaved-dialog" class="loading-dialog" aria-labelledby="unsaved-title" aria-describedby="unsaved-text">
+  <form method="dialog" class="modal">
+    <h2 id="unsaved-title">You have unsaved changes</h2>
+    <p id="unsaved-text">Leave this page and lose them?</p>
+    <button class="btn" type="submit" value="stay" autofocus>Stay</button>
+    <button class="btn danger" type="submit" value="leave">Leave without saving</button>
+  </form>
+</dialog>
+{% endif %}
 <script>
 // Format epoch timestamps.
 document.querySelectorAll("time[data-epoch]").forEach(t => { t.textContent = new Date(t.dataset.epoch * 1000).toLocaleString(); });
+{% if is_admin %}
+// Warn before leaving the page with unsaved changes in a Settings form.
+(function () {
+  const dialog = document.getElementById("unsaved-dialog");
+  const skip = ["/settings/detonate", "/settings/auto-logout", "/settings/theme"];
+  const forms = [...document.querySelectorAll("main form")].filter(f => !skip.includes(f.getAttribute("action")));
+  const val = el => (el.type === "checkbox" || el.type === "radio") ? el.checked : el.value;
+  const fields = f => [...f.elements].filter(el => el.name && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)
+    && !["hidden", "submit", "button", "reset", "image"].includes(el.type));
+  const initial = new Map();
+  forms.forEach(f => fields(f).forEach(el => initial.set(el, val(el))));
+  const touched = new Set();
+  const touch = e => {
+    const el = e.target;
+    if (!initial.has(el)) return;
+    if (el.type === "radio") fields(el.form).filter(r => r.name === el.name).forEach(r => touched.add(r));
+    else touched.add(el);
+  };
+  document.addEventListener("input", touch);
+  document.addEventListener("change", touch);
+  const dirty = except => forms.some(f => f !== except
+    && fields(f).some(el => touched.has(el) && val(el) !== initial.get(el)));
+  let bypass = false, proceed = null, cancel = null;
+  const ask = (go, back) => { proceed = go; cancel = back; dialog.returnValue = ""; dialog.showModal(); };
+  dialog.addEventListener("close", () => {
+    const go = dialog.returnValue === "leave" ? proceed : cancel;
+    proceed = cancel = null;
+    if (go) go();
+  });
+
+  document.addEventListener("click", e => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || bypass || !dirty()) return;
+    const a = e.target.closest("a[href]");
+    if (!a || a.getAttribute("href").startsWith("#") || (a.target && a.target !== "_self")
+        || a.hasAttribute("download")) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    ask(() => { bypass = true; a.click(); }, null);
+  }, true);
+
+  document.addEventListener("submit", e => {
+    const form = e.target;
+    if (form.method === "dialog" || bypass || !dirty(form)) return;   // the pop-up's own buttons
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    // A programmatic submit (auto-logout checkbox) has no submitter: show the saved state again on Stay.
+    ask(() => { bypass = true; form.requestSubmit(e.submitter || undefined); }, e.submitter ? null : () => form.reset());
+  }, true);
+  document.addEventListener("submit", e => { if (e.target.method !== "dialog") bypass = !e.defaultPrevented; });   // a real save, or a confirm() answered No
+
+  window.addEventListener("beforeunload", e => {
+    if (!bypass && !window.sessionExpired && dirty()) e.preventDefault();
+  });
+  const loading = document.getElementById("loading-page-dialog");
+  if (loading) loading.addEventListener("close", () => { bypass = false; });
+  window.addEventListener("pageshow", e => { if (e.persisted) bypass = false; });
+})();
+{% endif %}
 {% if is_admin and tab == "ai" %}
 // Rebuild the cloud model list for the chosen provider; the live list needs the provider's key.
 (function () {

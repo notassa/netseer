@@ -106,6 +106,7 @@ def test_settings_tabs_show_their_own_content_and_saves_return_to_their_tab(scor
         assert mark in page and 'id="page-tabs"' in page and '<details class="card section"' not in page
         assert all(other not in page for t, other in marks.items() if t != tab)
     assert client.get("/settings?tab=nope").text == client.get("/settings").text
+    assert "/settings/ai/models" in client.get("/settings?tab=ai").text   # the model-list script is on the page
     general = client.get("/settings?tab=general").text
     assert 'id="tab-theme"' in general and 'id="config-form"' in general
     assert 'name="data_unit" form="config-form"' in general
@@ -344,3 +345,14 @@ def test_ti_endpoint_rejects_bad_ip(scored):  # noqa: F811
 def test_ti_endpoint_needs_csrf(scored):  # noqa: F811
     client, _ = scored
     assert client.post("/api/ti/198.51.100.66").status_code == 400
+
+
+def test_settings_unsaved_changes_dialog_is_admin_only(admin_client):  # noqa: F811
+    from netseer.tests.test_auth import USER_PW, login
+    assert 'id="unsaved-dialog"' in admin_client.get("/settings").text
+    token = csrf(admin_client, "/settings")
+    admin_client.post("/settings/users", data={"csrf_token": token, "username": "viewer",
+                                               "password": USER_PW, "confirm": USER_PW})
+    admin_client.post("/logout", data={"csrf_token": token})
+    assert login(admin_client, "viewer", USER_PW).status_code == 303
+    assert 'id="unsaved-dialog"' not in admin_client.get("/settings").text
