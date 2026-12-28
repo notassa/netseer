@@ -63,4 +63,4 @@ def test_user_cannot_detonate(loaded):
     client.post("/logout", data={"csrf_token": csrf(client, "/settings")})
     login(client, "viewer", USER_PW)
     assert detonate(client, password=USER_PW).status_code == 403
-    assert "Detonate" not in client.get("/settings").text
+    assert "Detonate" not in client.get("/settings?tab=maintenance").text

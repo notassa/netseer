@@ -125,4 +125,4 @@ def test_settings_rebuilds_the_kb_in_the_background(admin_client, monkeypatch): 
             break
         time.sleep(0.05)
     assert row["detail"] == "kb_rules 7"
-    assert "AI knowledge base" in admin_client.get("/settings").text
+    assert "AI knowledge base" in admin_client.get("/settings?tab=maintenance").text

@@ -106,7 +106,7 @@ def test_user_gets_403_on_admin_routes(admin_client):
     assert r.status_code == 403
     admin_id = conn_of(admin_client).execute("SELECT id FROM users WHERE role='admin'").fetchone()[0]
     assert admin_client.post(f"/settings/users/{admin_id}/delete", data={"csrf_token": token}).status_code == 403
-    assert "Create the user account" not in admin_client.get("/settings").text
+    assert "Create the user account" not in admin_client.get("/settings?tab=accounts").text
 
 
 def test_admin_account_cannot_be_deleted(admin_client):
@@ -234,7 +234,7 @@ def test_auto_logout_off_keeps_sessions_up_to_twelve_hours(admin_client):
     conn = conn_of(client)
     ago = lambda **kw: (datetime.now(timezone.utc) - timedelta(**kw)).isoformat(timespec="seconds")  # noqa: E731
     conn.execute("UPDATE sessions SET expires_at = ?, created_at = ?", (ago(minutes=1), ago(hours=2)))
-    page = client.get("/settings")
+    page = client.get("/settings?tab=accounts")
     assert page.status_code == 200 and 'id="session-timer"' not in page.text and "at most 12 hours" in page.text
     conn.execute("UPDATE sessions SET created_at = ?", (ago(hours=13),))
     client.get("/settings")

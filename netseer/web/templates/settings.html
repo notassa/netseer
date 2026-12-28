@@ -1,64 +1,84 @@
 {% extends "layout.html" %}
-{% from "macros.html" import reset_sort %}
+{% from "macros.html" import reset_sort, page_tabs %}
 {% block title %}Settings{% endblock %}
 {% block content %}
 <h1>Settings</h1>
-{% if user.role == "admin" %}
-<details class="card section" id="tab-config">
-  <summary><h2>NetSeer configuration</h2></summary>
-  <p class="muted">LAN CIDRs apply to the next analysis or a re-analyse.</p>
-  <form method="post" action="/settings/config" style="max-width:520px">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    {% for key, (label, kind, low, high, unit) in config_fields.items() %}
-    <label for="cfg-{{ key }}">{{ label }} ({{ unit }})</label>
-    <input id="cfg-{{ key }}" name="{{ key }}" type="number" min="{{ low }}" max="{{ high }}" step="1"
-           value="{{ config[key] }}" required style="width:10rem">
-    {% endfor %}
-    <label for="cfg-lan">LAN CIDRs (one per line)</label>
-    <textarea id="cfg-lan" name="lan_cidrs" rows="3" style="width:100%">{{ config.lan_cidrs | join('\n') }}</textarea>
-    <div class="field-hint">Live sessions use the LAN adapter's subnet automatically{% if lan_detected %} (detected: {{ lan_detected | join(', ', attribute='subnet') }} on {{ lan_detected | join(', ', attribute='name') }}){% endif %}. Offline captures use this list. Change this list to override both.</div>
-    <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="inside_rules" {{ 'checked' if config.inside_rules }}>
-      Detect attacks from inside the LAN</label>
-    <div class="field-hint">Lets rules written for outside attackers fire for LAN hosts too (Suricata EXTERNAL_NET = any).
-      Turn it off for testbed captures such as UNSW-NB15, where it floods the analysis with LAN policy alerts.
-      Applies to the next analysis or Re-analyse.</div>
-    <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="live_discovery_scan" {{ 'checked' if config.live_discovery_scan }}>
-      Scan the LAN when a live session starts</label>
-    <div class="field-hint">Runs arp-scan and nmap (top 100 TCP ports) once from the LAN adapter to find devices that stay quiet. NetSeer's own scan alerts are dropped. Turn it off where active scanning is not allowed.</div>
-    <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="mac_lookup_online" {{ 'checked' if config.mac_lookup_online }}>
-      Look up unknown MAC vendors online</label>
-    <div class="field-hint">When the local vendor lists have no entry, ask maclookup.app. Only the first 6 hex digits
-      (the vendor part) are sent; answers are cached until Detonate. Randomised MACs are never sent.</div>
-    <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="ignore_own_traffic" {{ 'checked' if config.ignore_own_traffic }}>
-      Ignore NetSeer and Tailscale alerts (development)</label>
-    <div class="field-hint">Live sessions skip alerts from connections this machine started and Tailscale traffic to or from it.
-      Attacks from other hosts toward NetSeer still alert. Traffic and eve.json are kept: use Reprocess to apply a change to a stopped session.
-      Keep this off for evaluation results.</div>
-    <h3>Data Representation</h3>
-    <label for="cfg-data-unit">Traffic Volume unit</label>
-    <select id="cfg-data-unit" name="data_unit" style="width:10rem">
-      {% for key, label in data_units.items() %}<option value="{{ key }}" {{ 'selected' if config.data_unit == key }}>{{ label }}</option>{% endfor %}
-    </select>
-    <div class="field-hint">Applies to the Traffic Volume chart on Home.</div>
-    <p><button class="btn primary" type="submit">Save configuration</button></p>
-  </form>
-  <p class="muted" style="margin-bottom:0">Still to come: data retention (cutover). Rules update is under Rules &amp; knowledge base.</p>
-</details>
+{% set is_admin = user.role == "admin" %}
+{% if is_admin %}
+{{ page_tabs("Settings tabs", [("/settings?tab=general", "General", none, tab == "general"),
+  ("/settings?tab=accounts", "Accounts", none, tab == "accounts"),
+  ("/settings?tab=ai", "AI & keys", none, tab == "ai"),
+  ("/settings?tab=maintenance", "Maintenance", none, tab == "maintenance")]) }}
 {% endif %}
 
-<details class="card section" id="tab-theme">
-  <summary><h2>Theme</h2></summary>
-  <form method="post" action="/settings/theme" class="row-actions">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    {% for t in ["white", "black"] %}
-    <button class="btn {{ 'primary' if user.theme == t }}" name="theme" value="{{ t }}" type="submit">{{ t | capitalize }}</button>
-    {% endfor %}
-  </form>
-</details>
+{% if not is_admin or tab == "general" %}
+<div class="grid">
+  {% if is_admin %}
+  <div>
+    <div class="card section" id="tab-config">
+      <h2>NetSeer configuration</h2>
+      <p class="muted">LAN CIDRs apply to the next analysis or a re-analyse.</p>
+      <form id="config-form" method="post" action="/settings/config">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <h3>Capture</h3>
+        {% for key, (label, kind, low, high, unit) in config_fields.items() %}
+        <label for="cfg-{{ key }}">{{ label }} ({{ unit }})</label>
+        <input id="cfg-{{ key }}" name="{{ key }}" type="number" min="{{ low }}" max="{{ high }}" step="1"
+               value="{{ config[key] }}" required style="width:10rem">
+        {% endfor %}
+        <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="live_discovery_scan" {{ 'checked' if config.live_discovery_scan }}>
+          Scan the LAN when a live session starts</label>
+        <div class="field-hint">Runs arp-scan and nmap (top 100 TCP ports) once from the LAN adapter to find devices that stay quiet. NetSeer's own scan alerts are dropped. Turn it off where active scanning is not allowed.</div>
+        <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="ignore_own_traffic" {{ 'checked' if config.ignore_own_traffic }}>
+          Ignore NetSeer and Tailscale alerts (development)</label>
+        <div class="field-hint">Live sessions skip alerts from connections this machine started and Tailscale traffic to or from it.
+          Attacks from other hosts toward NetSeer still alert. Traffic and eve.json are kept: use Reprocess to apply a change to a stopped session.
+          Keep this off for evaluation results.</div>
+        <h3>Detection</h3>
+        <label for="cfg-lan">LAN CIDRs (one per line)</label>
+        <textarea id="cfg-lan" name="lan_cidrs" rows="3" style="width:100%">{{ config.lan_cidrs | join('\n') }}</textarea>
+        <div class="field-hint">Live sessions use the LAN adapter's subnet automatically{% if lan_detected %} (detected: {{ lan_detected | join(', ', attribute='subnet') }} on {{ lan_detected | join(', ', attribute='name') }}){% endif %}. Offline captures use this list. Change this list to override both.</div>
+        <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="inside_rules" {{ 'checked' if config.inside_rules }}>
+          Detect attacks from inside the LAN</label>
+        <div class="field-hint">Lets rules written for outside attackers fire for LAN hosts too (Suricata EXTERNAL_NET = any).
+          Turn it off for testbed captures such as UNSW-NB15, where it floods the analysis with LAN policy alerts.
+          Applies to the next analysis or Re-analyse.</div>
+        <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="mac_lookup_online" {{ 'checked' if config.mac_lookup_online }}>
+          Look up unknown MAC vendors online</label>
+        <div class="field-hint">When the local vendor lists have no entry, ask maclookup.app. Only the first 6 hex digits
+          (the vendor part) are sent; answers are cached until Detonate. Randomised MACs are never sent.</div>
+        <p><button class="btn primary" type="submit">Save configuration</button></p>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+  <div>
+    {% if is_admin %}
+    <div class="card section" id="tab-display">
+      <h2>Display</h2>
+      <label for="cfg-data-unit">Traffic Volume unit</label>
+      <select id="cfg-data-unit" name="data_unit" form="config-form">
+        {% for key, label in data_units.items() %}<option value="{{ key }}" {{ 'selected' if config.data_unit == key }}>{{ label }}</option>{% endfor %}
+      </select>
+      <div class="field-hint">Applies to the Traffic Volume chart on Home. Saved with "Save configuration".</div>
+    </div>
+    {% endif %}
+    <div class="card section" id="tab-theme">
+      <h2>Theme</h2>
+      <form method="post" action="/settings/theme" class="row-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% for t in ["white", "black"] %}
+        <button class="btn {{ 'primary' if user.theme == t }}" name="theme" value="{{ t }}" type="submit">{{ t | capitalize }}</button>
+        {% endfor %}
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
 
-{% if user.role == "admin" %}
-<details class="card section" id="tab-accounts">
-  <summary><h2>Accounts</h2></summary>
+{% if is_admin and tab == "accounts" %}
+<div class="card section" id="tab-accounts">
+  <h2>Accounts</h2>
   <div class="table-tools" style="margin-top:0">{{ reset_sort("accounts-table") }}</div>
   <p class="muted">NetSeer has one administrator (view and manage) and at most one user (view only).</p>
   <form method="post" action="/settings/auto-logout" class="row-actions" style="align-items:center;margin-bottom:.75rem">
@@ -113,88 +133,52 @@
     <p><button class="btn primary" type="submit">Create user</button></p>
   </form>
   {% endif %}
-</details>
+</div>
+{% endif %}
 
-<details class="card section" id="tab-ai">
-  <summary><h2>AI backend and API keys</h2></summary>
+{% if is_admin and tab == "ai" %}
+<div class="card section" id="tab-ai">
+  <h2>AI backend and API keys</h2>
   <p class="muted">The local model runs on this machine. The cloud LLM, AbuseIPDB and VirusTotal are optional and use your own keys: with the cloud LLM the evidence package is sent to that service, and threat intelligence sends the outside IP addresses of cases. Keys are stored encrypted and never shown again.</p>
-  <form method="post" action="/settings/ai" style="max-width:520px">
+  <form method="post" action="/settings/ai">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <fieldset style="border:0;padding:0;margin:0">
-      <legend>LLM backend</legend>
-      <label><input type="radio" name="llm_backend" value="ollama" {{ 'checked' if ai.llm_backend != 'cloud' }}> Local (Ollama)</label>
-      <label><input type="radio" name="llm_backend" value="cloud" {{ 'checked' if ai.llm_backend == 'cloud' }}> Cloud (OpenAI-compatible API: OpenAI, Claude or DeepSeek)</label>
-    </fieldset>
-    <label for="ai-model">Local model</label>
-    <input id="ai-model" name="llm_model" value="{{ ai.llm_model }}" required style="width:100%">
-    <label for="ai-cloud-provider">LLM provider</label>
-    <select id="ai-cloud-provider" name="cloud_provider" style="width:100%">
-      {% for key, p in providers.items() %}<option value="{{ key }}" {{ 'selected' if ai.cloud_provider == key }}>{{ p.label }}</option>{% endfor %}
-    </select>
-    <label for="ai-cloud-model">Cloud model</label>
-    <select id="ai-cloud-model" name="cloud_model" style="width:100%">
-      {% set builtin = providers[ai.cloud_provider].models if ai.cloud_provider in providers else [] %}
-      {% for m in builtin %}<option value="{{ m }}" {{ 'selected' if ai.cloud_model == m }}>{{ m }}</option>{% endfor %}
-      {% if ai.cloud_model and ai.cloud_model not in builtin %}<option value="{{ ai.cloud_model }}" selected>{{ ai.cloud_model }}</option>{% endif %}
-    </select>
-    <p class="muted" id="ai-cloud-models-note">Models: built-in list (save the provider's key for the live list)</p>
-    {% for name, label in key_names.items() %}
-    <label for="key-{{ name }}">{{ label }} key {% if name in keys_set %}<span class="badge ok">set</span>{% else %}<span class="badge">not set</span>{% endif %}</label>
-    <input id="key-{{ name }}" name="key_{{ name }}" type="password" autocomplete="off" placeholder="{{ 'leave blank to keep' if name in keys_set else 'paste a key to enable' }}" style="width:100%">
-    {% if name in keys_set %}<label class="muted"><input type="checkbox" name="remove_{{ name }}" value="1"> Remove this key</label>{% endif %}
-    {% endfor %}
+    <div class="grid">
+      <div>
+        <fieldset style="border:0;padding:0;margin:0">
+          <legend>LLM backend</legend>
+          <label><input type="radio" name="llm_backend" value="ollama" {{ 'checked' if ai.llm_backend != 'cloud' }}> Local (Ollama)</label>
+          <label><input type="radio" name="llm_backend" value="cloud" {{ 'checked' if ai.llm_backend == 'cloud' }}> Cloud (OpenAI-compatible API: OpenAI, Claude or DeepSeek)</label>
+        </fieldset>
+        <label for="ai-model">Local model</label>
+        <input id="ai-model" name="llm_model" type="text" value="{{ ai.llm_model }}" required style="width:100%">
+        <label for="ai-cloud-provider">LLM provider</label>
+        <select id="ai-cloud-provider" name="cloud_provider" style="width:100%">
+          {% for key, p in providers.items() %}<option value="{{ key }}" {{ 'selected' if ai.cloud_provider == key }}>{{ p.label }}</option>{% endfor %}
+        </select>
+        <label for="ai-cloud-model">Cloud model</label>
+        <select id="ai-cloud-model" name="cloud_model" style="width:100%">
+          {% set builtin = providers[ai.cloud_provider].models if ai.cloud_provider in providers else [] %}
+          {% for m in builtin %}<option value="{{ m }}" {{ 'selected' if ai.cloud_model == m }}>{{ m }}</option>{% endfor %}
+          {% if ai.cloud_model and ai.cloud_model not in builtin %}<option value="{{ ai.cloud_model }}" selected>{{ ai.cloud_model }}</option>{% endif %}
+        </select>
+        <p class="muted" id="ai-cloud-models-note">Models: built-in list (save the provider's key for the live list)</p>
+      </div>
+      <div>
+        {% for name, label in key_names.items() %}
+        <label for="key-{{ name }}">{{ label }} key {% if name in keys_set %}<span class="badge ok">set</span>{% else %}<span class="badge">not set</span>{% endif %}</label>
+        <input id="key-{{ name }}" name="key_{{ name }}" type="password" autocomplete="off" placeholder="{{ 'leave blank to keep' if name in keys_set else 'paste a key to enable' }}" style="width:100%">
+        {% if name in keys_set %}<label class="muted"><input type="checkbox" name="remove_{{ name }}" value="1"> Remove this key</label>{% endif %}
+        {% endfor %}
+      </div>
+    </div>
     <p><button class="btn primary" type="submit">Save AI settings</button></p>
   </form>
-  <script>
-  // Rebuild the cloud model list for the chosen provider; the live list needs the provider's key.
-  (function () {
-    const providerSel = document.getElementById("ai-cloud-provider");
-    const modelSel = document.getElementById("ai-cloud-model");
-    const note = document.getElementById("ai-cloud-models-note");
-    if (!providerSel || !modelSel || !note) return;
-    const saved = { provider: providerSel.value, model: modelSel.value };
-    function render(models, source) {
-      const current = providerSel.value === saved.provider ? saved.model : "";
-      modelSel.textContent = "";
-      if (!models.length) {
-        const opt = document.createElement("option");
-        opt.disabled = true;
-        opt.textContent = "Save the API key to load models";
-        modelSel.appendChild(opt);
-      } else {
-        for (const m of models) {
-          const opt = document.createElement("option");
-          opt.value = m;
-          opt.textContent = m;
-          if (m === current) opt.selected = true;
-          modelSel.appendChild(opt);
-        }
-        if (current && !models.includes(current)) {   // a saved model that this list does not offer
-          const opt = document.createElement("option");
-          opt.value = current;
-          opt.textContent = current;
-          opt.selected = true;
-          modelSel.appendChild(opt);
-        }
-      }
-      note.textContent = source === "live" ? "Models: live list"
-        : "Models: built-in list (save the provider's key for the live list)";
-    }
-    async function load() {
-      try {
-        const r = await fetch("/settings/ai/models?provider=" + encodeURIComponent(providerSel.value));
-        const data = await r.json();
-        render(data.models, data.source);
-      } catch (e) { /* keep the server-rendered options */ }
-    }
-    providerSel.addEventListener("change", load);
-    load();
-  })();
-  </script>
-</details>
+</div>
+{% endif %}
 
-<details class="card section" id="tab-kb">
-  <summary><h2>Suricata rules and AI knowledge base</h2></summary>
+{% if is_admin and tab == "maintenance" %}
+<div class="card section" id="tab-kb">
+  <h2>Suricata rules and AI knowledge base</h2>
   <p class="muted">Rules, MITRE ATT&amp;CK, classtypes and playbooks the AI explanations draw on (built offline).
     {% if kb.building %}<strong>Rebuilding now…</strong>{% elif kb.built %}Built {{ kb.built }}.{% else %}<strong>Not built yet.</strong>{% endif %}</p>
   <form method="post" action="/settings/kb-rebuild" class="row-actions">
@@ -203,10 +187,10 @@
     <button class="btn" type="submit" formaction="/settings/rules-update" {% if kb.building %}disabled{% endif %}
             title="Runs suricata-update (ET Open + abuse.ch), then rebuilds the knowledge base">Update Suricata rules</button>
   </form>
-</details>
+</div>
 
-<details class="card section" id="tab-oui">
-  <summary><h2>MAC vendor list</h2></summary>
+<div class="card section" id="tab-oui">
+  <h2>MAC vendor list</h2>
   <p class="muted">Device vendors come from Wireshark's MAC vendor list (it also knows the smaller 28 and 36-bit blocks); until it is downloaded, the IEEE list installed on this machine is used. Wireshark refreshes the list about once a week.</p>
   <table class="kv">
     <tr><th>Source</th><td>{% if oui.entries %}Wireshark manuf ({{ '{:,}'.format(oui.entries) }} entries){% else %}IEEE list (ieee-data package){% endif %}</td></tr>
@@ -216,10 +200,10 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button class="btn" type="submit" {% if oui.updating %}disabled{% endif %}>{{ 'Updating…' if oui.updating else 'Update to the latest version' }}</button>
   </form>
-</details>
+</div>
 
-<details class="card section" id="tab-detonate" style="border-color:var(--danger)">
-  <summary><h2 style="color:var(--danger)">Danger zone — Detonate</h2></summary>
+<div class="card section" id="tab-detonate" style="border-color:var(--danger)">
+  <h2 style="color:var(--danger)">Danger zone — Detonate</h2>
   <p>Returns NetSeer to its clean, first-launch state. This permanently deletes <strong>every analysis and its stored pcap and eve files, both accounts, all settings, API keys and logs</strong>. It cannot be undone. Afterwards NetSeer asks you to create a new administrator.</p>
   <form method="post" action="/settings/detonate" style="max-width:420px"
         onsubmit="return confirm('Detonate NetSeer? Everything will be deleted permanently.')">
@@ -230,17 +214,59 @@
     <input id="det-confirm" name="confirm" type="text" required pattern="DETONATE" autocomplete="off" style="width:100%">
     <p><button class="btn danger" type="submit">Detonate</button></p>
   </form>
-</details>
+</div>
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script>
-// Open the section a redirect names, then format epoch timestamps.
+// Format epoch timestamps.
+document.querySelectorAll("time[data-epoch]").forEach(t => { t.textContent = new Date(t.dataset.epoch * 1000).toLocaleString(); });
+{% if is_admin and tab == "ai" %}
+// Rebuild the cloud model list for the chosen provider; the live list needs the provider's key.
 (function () {
-  const target = location.hash ? document.getElementById(location.hash.slice(1)) : null;
-  if (target) { target.open = true; target.scrollIntoView(); }
-  document.querySelectorAll("time[data-epoch]").forEach(t => { t.textContent = new Date(t.dataset.epoch * 1000).toLocaleString(); });
+  const providerSel = document.getElementById("ai-cloud-provider");
+  const modelSel = document.getElementById("ai-cloud-model");
+  const note = document.getElementById("ai-cloud-models-note");
+  if (!providerSel || !modelSel || !note) return;
+  const saved = { provider: providerSel.value, model: modelSel.value };
+  function render(models, source) {
+    const current = providerSel.value === saved.provider ? saved.model : "";
+    modelSel.textContent = "";
+    if (!models.length) {
+      const opt = document.createElement("option");
+      opt.disabled = true;
+      opt.textContent = "Save the API key to load models";
+      modelSel.appendChild(opt);
+    } else {
+      for (const m of models) {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = m;
+        if (m === current) opt.selected = true;
+        modelSel.appendChild(opt);
+      }
+      if (current && !models.includes(current)) {   // a saved model that this list does not offer
+        const opt = document.createElement("option");
+        opt.value = current;
+        opt.textContent = current;
+        opt.selected = true;
+        modelSel.appendChild(opt);
+      }
+    }
+    note.textContent = source === "live" ? "Models: live list"
+      : "Models: built-in list (save the provider's key for the live list)";
+  }
+  async function load() {
+    try {
+      const r = await fetch("/settings/ai/models?provider=" + encodeURIComponent(providerSel.value));
+      const data = await r.json();
+      render(data.models, data.source);
+    } catch (e) { /* keep the server-rendered options */ }
+  }
+  providerSel.addEventListener("change", load);
+  load();
 })();
+{% endif %}
 </script>
 {% endblock %}

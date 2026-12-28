@@ -31,6 +31,7 @@ CONFIG_FIELDS = {
     "max_upload_mb": ("Max pcap upload size (per file)", int, 1, 2048, "MB"),
     "live_interval_s": ("Live processing interval", int, 5, 3600, "seconds"),
 }
+TABS = ("general", "accounts", "ai", "maintenance")
 AI_FIELDS = ("llm_backend", "llm_model", "cloud_provider", "cloud_model")
 DATA_UNITS = {"bit": "bit (b, kb, Mb, Gb)", "byte": "byte (B, KB, MB, GB)", "packet": "packet (pkt)"}
 _kb_lock = threading.Lock()      # one knowledge-base rebuild at a time
@@ -44,11 +45,13 @@ def _kb_status() -> dict:
 
 
 @router.get("")
-def settings_page(request: Request, user=Depends(require_user), conn: sqlite3.Connection = Depends(get_db)):
-    """Theme selector, plus account management for the administrator."""
+def settings_page(request: Request, tab: str = "general", user=Depends(require_user),
+                  conn: sqlite3.Connection = Depends(get_db)):
+    """Theme selector, plus four tabs (general, accounts, ai, maintenance) for the administrator."""
     accounts = conn.execute("SELECT id, username, role, created_at FROM users ORDER BY role").fetchall()
     return render(request, "settings.html", {
         **layout_context(request, conn, "settings"),
+        "tab": tab if tab in TABS else "general",
         "accounts": accounts if user["role"] == "admin" else [],
         "has_user": any(a["role"] == "user" for a in accounts),
         "config_fields": CONFIG_FIELDS,
@@ -101,14 +104,14 @@ async def save_config(request: Request, admin=Depends(require_admin), conn: sqli
     try:
         values = _parse_config(await request.form(), conn)
     except ValueError as exc:
-        return redirect("/settings#tab-config", "error", str(exc))
+        return redirect("/settings?tab=general", "error", str(exc))
     changed = [k for k, v in values.items() if v != get_setting(conn, k)]
     if not changed:
-        return redirect("/settings#tab-config", "info", "Nothing changed.")
+        return redirect("/settings?tab=general", "info", "Nothing changed.")
     for key in changed:
         set_setting(conn, key, values[key])
     audit(conn, admin["id"], "config_changed", ", ".join(f"{k} = {values[k]}" for k in changed))
-    return redirect("/settings#tab-config", "ok", "Configuration saved.")
+    return redirect("/settings?tab=general", "ok", "Configuration saved.")
 
 
 @router.post("/ai", dependencies=[Depends(verify_csrf)])
@@ -117,11 +120,11 @@ async def save_ai(request: Request, admin=Depends(require_admin), conn: sqlite3.
     form = await request.form()
     values = {key: str(form.get(key, "")).strip() for key in AI_FIELDS}
     if values["llm_backend"] not in ("ollama", "cloud"):
-        return redirect("/settings#tab-ai", "error", "Pick the local or the cloud LLM.")
+        return redirect("/settings?tab=ai", "error", "Pick the local or the cloud LLM.")
     if not values["llm_model"]:
-        return redirect("/settings#tab-ai", "error", "Give the local model name.")
+        return redirect("/settings?tab=ai", "error", "Give the local model name.")
     if values["cloud_provider"] not in llm_caller.PROVIDERS:
-        return redirect("/settings#tab-ai", "error", "Pick an LLM provider.")
+        return redirect("/settings?tab=ai", "error", "Pick an LLM provider.")
     changed = [k for k, v in values.items() if v != get_setting(conn, k)]
     for key in changed:
         set_setting(conn, key, values[key])
@@ -132,15 +135,19 @@ async def save_ai(request: Request, admin=Depends(require_admin), conn: sqlite3.
         elif value := str(form.get(f"key_{name}", "")).strip():
             keystore.set_key(conn, name, value)
             changed.append(f"{name} key set")
-    if values["llm_backend"] == "cloud" and not (values["cloud_model"] and
-                                                  values["cloud_provider"] in keystore.key_names(conn)):
+    fell_back = values["llm_backend"] == "cloud" and not (values["cloud_model"] and
+                                                           values["cloud_provider"] in keystore.key_names(conn))
+    if fell_back:
         set_setting(conn, "llm_backend", "ollama")
         changed.append("llm_backend = ollama (cloud needs a model and that provider's key)")
     if not changed:
-        return redirect("/settings#tab-ai", "info", "Nothing changed.")
+        return redirect("/settings?tab=ai", "info", "Nothing changed.")
     audit(conn, admin["id"], "config_changed",
           "; ".join(c if " " in c else f"{c} = {values[c]}" for c in changed), *who(request))
-    return redirect("/settings#tab-ai", "ok", "AI settings saved.")
+    if fell_back:
+        return redirect("/settings?tab=ai", "error", "Saved, but NetSeer stays on the local LLM: "
+                        "the cloud LLM needs a model and that provider's key.")
+    return redirect("/settings?tab=ai", "ok", "AI settings saved.")
 
 
 @router.get("/ai/models")
@@ -156,7 +163,7 @@ def ai_models(provider: str, admin=Depends(require_admin), conn: sqlite3.Connect
 def kb_rebuild(request: Request, admin=Depends(require_admin), conn: sqlite3.Connection = Depends(get_db)):
     """Rebuild the AI knowledge base in the background (CONCEPTS A6, A15)."""
     if not _kb_lock.acquire(blocking=False):
-        return redirect("/settings#tab-kb", "info", "The knowledge base is already being rebuilt.")
+        return redirect("/settings?tab=maintenance#tab-kb", "info", "The knowledge base is already being rebuilt.")
     db_path = request.app.state.db_path
 
     def job() -> None:
@@ -173,14 +180,14 @@ def kb_rebuild(request: Request, admin=Depends(require_admin), conn: sqlite3.Con
         log.close()
     threading.Thread(target=job, daemon=True).start()
     audit(conn, admin["id"], "kb_rebuild", "started", *who(request))
-    return redirect("/settings#tab-kb", "ok", "Rebuilding the knowledge base (about 20 seconds).")
+    return redirect("/settings?tab=maintenance#tab-kb", "ok", "Rebuilding the knowledge base (about 20 seconds).")
 
 
 @router.post("/rules-update", dependencies=[Depends(verify_csrf)])
 def rules_update(request: Request, admin=Depends(require_admin), conn: sqlite3.Connection = Depends(get_db)):
     """Update the Suricata rules (`sudo suricata-update`, no arguments allowed) and rebuild the knowledge base."""
     if not _kb_lock.acquire(blocking=False):
-        return redirect("/settings#tab-kb", "info", "The rules or knowledge base are already being updated.")
+        return redirect("/settings?tab=maintenance#tab-kb", "info", "The rules or knowledge base are already being updated.")
     db_path = request.app.state.db_path
 
     def job() -> None:
@@ -200,7 +207,7 @@ def rules_update(request: Request, admin=Depends(require_admin), conn: sqlite3.C
         log.close()
     threading.Thread(target=job, daemon=True).start()
     audit(conn, admin["id"], "rules_update", "started", *who(request))
-    return redirect("/settings#tab-kb", "ok", "Updating the Suricata rules, then the knowledge base (a few minutes). "
+    return redirect("/settings?tab=maintenance#tab-kb", "ok", "Updating the Suricata rules, then the knowledge base (a few minutes). "
                                                "New rules apply to the next analysis or live session.")
 
 
@@ -208,7 +215,7 @@ def rules_update(request: Request, admin=Depends(require_admin), conn: sqlite3.C
 def oui_update(request: Request, admin=Depends(require_admin), conn: sqlite3.Connection = Depends(get_db)):
     """Download the latest Wireshark MAC vendor list in the background and refresh stored device vendors."""
     if not _oui_lock.acquire(blocking=False):
-        return redirect("/settings#tab-oui", "info", "The MAC vendor list is already being updated.")
+        return redirect("/settings?tab=maintenance#tab-oui", "info", "The MAC vendor list is already being updated.")
     db_path = request.app.state.db_path
 
     def job() -> None:
@@ -227,7 +234,7 @@ def oui_update(request: Request, admin=Depends(require_admin), conn: sqlite3.Con
             log.close()
     threading.Thread(target=job, daemon=True).start()
     audit(conn, admin["id"], "oui_update", "started", *who(request))
-    return redirect("/settings#tab-oui", "ok", "Downloading the Wireshark MAC vendor list (a few seconds).")
+    return redirect("/settings?tab=maintenance#tab-oui", "ok", "Downloading the Wireshark MAC vendor list (a few seconds).")
 
 
 @router.post("/theme", dependencies=[Depends(verify_csrf)])
@@ -237,7 +244,7 @@ def set_theme(request: Request, theme: str = Form(...), user=Depends(require_use
         raise HTTPException(status_code=400, detail="Unknown theme.")
     conn.execute("UPDATE users SET theme = ? WHERE id = ?", (theme, user["id"]))
     audit(conn, user["id"], "theme", theme, *who(request))
-    return redirect("/settings#tab-theme", "ok", f"Theme set to {theme}.")
+    return redirect("/settings?tab=general#tab-theme", "ok", f"Theme set to {theme}.")
 
 
 @router.post("/auto-logout", dependencies=[Depends(verify_csrf)])
@@ -247,7 +254,7 @@ def set_auto_logout(request: Request, enabled: str = Form(""), admin=Depends(req
     on = enabled == "on"
     set_setting(conn, "auto_logout", on)
     audit(conn, admin["id"], "auto_logout_on" if on else "auto_logout_off", "", *who(request))
-    return redirect("/settings#tab-accounts", "ok", f"Auto-logout turned {'on' if on else 'off'}.")
+    return redirect("/settings?tab=accounts", "ok", f"Auto-logout turned {'on' if on else 'off'}.")
 
 
 @router.post("/users", dependencies=[Depends(verify_csrf)])
@@ -263,9 +270,9 @@ def create_user(
     try:
         auth.create_account(conn, username, password, confirm, role="user")
     except auth.AuthError as exc:
-        return redirect("/settings#tab-accounts", "error", str(exc))
+        return redirect("/settings?tab=accounts", "error", str(exc))
     audit(conn, admin["id"], "user_create", auth.normalise_username(username), *who(request))
-    return redirect("/settings#tab-accounts", "ok", "User account created.")
+    return redirect("/settings?tab=accounts", "ok", "User account created.")
 
 
 def _user_account(conn: sqlite3.Connection, user_id: int) -> sqlite3.Row:
@@ -289,9 +296,9 @@ def reset_user(
     try:
         auth.set_password(conn, user_id, password, confirm)
     except auth.AuthError as exc:
-        return redirect("/settings#tab-accounts", "error", str(exc))
+        return redirect("/settings?tab=accounts", "error", str(exc))
     audit(conn, admin["id"], "user_reset", row["username"], *who(request))
-    return redirect("/settings#tab-accounts", "ok", "User password reset.")
+    return redirect("/settings?tab=accounts", "ok", "User password reset.")
 
 
 @router.post("/detonate", dependencies=[Depends(verify_csrf)])
@@ -301,13 +308,13 @@ def detonate(request: Request, password: str = Form(""), confirm: str = Form("")
     busy = conn.execute(f"SELECT 1 FROM analyses WHERE status IN ({','.join('?' * len(ingest.ACTIVE_STATUSES))})",
                         ingest.ACTIVE_STATUSES).fetchone()
     if busy:
-        return redirect("/settings#tab-detonate", "error", "An analysis is still running. Wait for it to finish before detonating.")
+        return redirect("/settings?tab=maintenance#tab-detonate", "error", "An analysis is still running. Wait for it to finish before detonating.")
     if confirm.strip() != "DETONATE":
-        return redirect("/settings#tab-detonate", "error", "Type DETONATE to confirm.")
+        return redirect("/settings?tab=maintenance#tab-detonate", "error", "Type DETONATE to confirm.")
     try:
         auth.authenticate(conn, admin["username"], password)
     except auth.AuthError as exc:
-        return redirect("/settings#tab-detonate", "error", f"Detonate refused: {exc}")
+        return redirect("/settings?tab=maintenance#tab-detonate", "error", f"Detonate refused: {exc}")
     ip, mac = who(request)
     ingest.detonate(conn, request.app.state.data_dir)
     audit(conn, None, "netseer_detonated", f"factory reset by administrator '{admin['username']}'", ip, mac)
@@ -324,4 +331,4 @@ def delete_user(request: Request, user_id: int, admin=Depends(require_admin), co
     row = _user_account(conn, user_id)
     conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
     audit(conn, admin["id"], "user_delete", row["username"], *who(request))
-    return redirect("/settings#tab-accounts", "ok", "User account deleted.")
+    return redirect("/settings?tab=accounts", "ok", "User account deleted.")

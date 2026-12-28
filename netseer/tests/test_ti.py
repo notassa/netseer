@@ -74,7 +74,7 @@ def test_keys_are_encrypted_and_write_only(scored):  # noqa: F811
     assert r.status_code == 303
     row = conn.execute("SELECT ciphertext FROM api_keys WHERE name = 'virustotal'").fetchone()
     assert row and "vt-secret" not in row[0] and keystore.get_key(conn, "virustotal") == "vt-secret"
-    page = client.get("/settings").text
+    page = client.get("/settings?tab=ai").text
     assert "vt-secret" not in page and "paste a key to enable" in page
     assert json.loads(conn.execute("SELECT value FROM settings WHERE key = 'llm_backend'").fetchone()[0]) == "ollama"
 
@@ -97,15 +97,31 @@ def test_cloud_backend_posts_openai_style(scored, monkeypatch):  # noqa: F811
     assert sent["body"]["response_format"]["type"] == "json_schema"
 
 
-def test_settings_sections_are_closed_details_and_saves_return_to_their_section(scored):  # noqa: F811
+def test_settings_tabs_show_their_own_content_and_saves_return_to_their_tab(scored):  # noqa: F811
     client, _ = scored
-    page = client.get("/settings").text
-    for tab in ("theme", "accounts", "config", "ai", "kb", "oui", "detonate"):
-        assert re.search(rf'<details class="card section" id="tab-{tab}"(?: style="[^"]*")?>', page)   # closed by default
-    assert 'id="settings-tabs"' not in page and page.index('id="tab-config"') < page.index('id="tab-theme"')
+    marks = {"general": "NetSeer configuration", "accounts": "Create the user account",
+             "ai": "AI backend and API keys", "maintenance": "Danger zone"}
+    for tab, mark in marks.items():
+        page = client.get(f"/settings?tab={tab}").text
+        assert mark in page and 'id="page-tabs"' in page and '<details class="card section"' not in page
+        assert all(other not in page for t, other in marks.items() if t != tab)
+    assert client.get("/settings?tab=nope").text == client.get("/settings").text
+    general = client.get("/settings?tab=general").text
+    assert 'id="tab-theme"' in general and 'id="config-form"' in general
+    assert 'name="data_unit" form="config-form"' in general
     r = client.post("/settings/ai", data={"csrf_token": csrf(client, "/settings"), "llm_backend": "ollama",
                                           "llm_model": "llama3.2:3b", "cloud_provider": "openai", "cloud_model": ""})
-    assert r.headers["location"] == "/settings#tab-ai"
+    assert r.headers["location"] == "/settings?tab=ai"
+
+
+def test_cloud_without_model_or_key_flashes_an_error_and_stays_local(scored):  # noqa: F811
+    client, conn = scored
+    r = client.post("/settings/ai", data={"csrf_token": csrf(client, "/settings"), "llm_backend": "cloud",
+                                          "llm_model": "llama3.2:3b", "cloud_provider": "openai", "cloud_model": ""})
+    assert r.headers["location"] == "/settings?tab=ai"
+    page = client.get("/settings?tab=ai").text
+    assert "Saved, but NetSeer stays on the local LLM" in page and "AI settings saved." not in page
+    assert json.loads(conn.execute("SELECT value FROM settings WHERE key = 'llm_backend'").fetchone()[0]) == "ollama"
 
 
 def test_deepseek_backend_uses_json_object(scored, monkeypatch):  # noqa: F811
@@ -169,7 +185,7 @@ def test_keys_per_provider_are_encrypted_and_never_leaked(scored, monkeypatch): 
     assert r.status_code == 303
     row = conn.execute("SELECT ciphertext FROM api_keys WHERE name = 'deepseek'").fetchone()
     assert row and "sk-secret-xyz" not in row[0] and keystore.get_key(conn, "deepseek") == "sk-secret-xyz"
-    assert "sk-secret-xyz" not in client.get("/settings").text
+    assert "sk-secret-xyz" not in client.get("/settings?tab=ai").text
     monkeypatch.setattr(llm_caller.httpx, "get", lambda *a, **k: (_ for _ in ()).throw(httpx.HTTPError("x")))
     r = client.get("/settings/ai/models", params={"provider": "deepseek"})
     assert r.status_code == 200

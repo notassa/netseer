@@ -9,6 +9,7 @@ Why past choices were made. Search it before changing a behaviour. `docs/CONCEPT
 - **Also approved:** Case status counts, Cases preview and tabs, and the code-written "What was seen" sentence.
 - **Other pages (approved later the same day):** new layouts for Alerts, Devices, Network, AI, Information and Evaluation (CONCEPTS A10). The Network page uses bars because its pies had many slices near 0%; the device pop-up keeps its pies.
 - **Network, Traffic Source (approved after the redesign was built):** Offline / Live tabs replace the Network Adapter option; the pickers are called Mirror port and LAN port; a wrong choice shows a pop-up; "Other" on Destination port shows how many ports it groups. Agent's choices: which cases count as wrong, and that a Mirror port with an IP only warns (as brief §6c says).
+- **Settings (approved 2026-12-28):** four tabs replace the collapsible sections chosen on 2026-12-03. Also approved: an alert when leaving a page or tab of Settings with unsaved changes (Stay / Leave without saving), Settings only; auto-logout is not held back by it.
 
 ## Decisions to confirm at the demo
 Moved from `docs/progress.md` (2026-11-18). Rules that the owner confirmed belong in CONCEPTS.md; remove them here once confirmed.
