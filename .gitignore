@@ -42,4 +42,3 @@ docs/webserver/
 netseer/ai/kb/enterprise-attack.json
 *.tmp
 netseer/src/database/manuf
-docs/20feb_zeek_ground_truth/

@@ -40,4 +40,4 @@ Flow start times run from 2023-02-20 00:00:05 to 2023-02-21 00:00:02 UTC.
 Results: `report/REVISION-NOTES.md`, "ACP sourced rules, held-out day".
 
 ## Files
-`~/netseer-data/ctu-sme-11-heldout-2023-02-20/`, one folder per device: pcap, `conn.log.labeled`, `labels.config`; hashes in `SHA256SUMS`. The three logs in `docs/20feb_zeek_ground_truth/` are identical copies (same SHA-256), kept out of git. The source pcaps record almost every packet twice, so replay a merged, de-duplicated capture.
+`~/netseer-data/ctu-sme-11-heldout-2023-02-20/`, one folder per device: pcap, `conn.log.labeled`, `labels.config`; hashes in `SHA256SUMS`. The source pcaps record almost every packet twice, so replay a merged, de-duplicated capture.

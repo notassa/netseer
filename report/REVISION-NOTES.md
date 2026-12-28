@@ -88,7 +88,24 @@ Model A5-2.2 counts each Suricata rule once per device; A5-2.1 counted every ale
 
 **State in the report:** ranking improved on two of three labelled captures; do not give one accuracy figure. The rule misses `192.168.1.105` on 22 Feb: 42,397 malicious flows, 42,707 alerts from 7 rules, 47.0 → 25.3 (Low).
 
-**Limits:** few devices, and some appear on both CTU days. For CTU, "malicious" means at least 100 flows labelled Malicious, as source or destination; this was chosen after seeing the data. The 20 Feb day was held out for the rules and has now been used for this comparison. UNSW roles (attackers 175.45.176.0/24, victims 149.171.126.10 and above) come from general knowledge of the dataset, not a label file: **confirm them before citing**. AIT was left out for lack of device labels. Rule counting is NetSeer's adaptation of Elastic's method; Uetz et al. (2026, arXiv:2609.02465, preprint) support rule variety for ranking alerts, not devices.
+**Limits:** few devices, and some appear on both CTU days. For CTU, "malicious" means at least 100 flows labelled Malicious, as source or destination; this was chosen after seeing the data. The 20 Feb day was held out for the rules and has now been used for this comparison. UNSW roles were first taken from general knowledge of the dataset; its ground truth file has since confirmed them: attack sources 175.45.176.0–3, targets 149.171.126.10–19 (14 addresses). AIT was left out for lack of device labels. Rule counting is NetSeer's adaptation of Elastic's method; Uetz et al. (2026, arXiv:2609.02465, preprint) support rule variety for ranking alerts, not devices.
+
+### UNSW-NB15 against its ground truth file (2026-12-28)
+
+First run against the label file, read-only on analysis 23 (`UNSW-17`, 427,987 alerts, 843 cases). Labels: `~/netseer-data/unsw-nb15/UNSW-NB15_GT.csv`, 174,347 attack rows from 22 January and 18 February 2015; 159,571 fall in the analysed time range. Outputs and the exact-match script: `~/netseer-data/evidence/unsw-gt-2026-12-28/`.
+
+| Check | Result |
+|---|---|
+| Attacks covered by a case: same address pair, ±60 s (`netseer.eval.unsw_validate`) | 155,353 / 159,571 (97.4%) |
+| Same check with no time slack | 140,213 / 159,571 (87.9%) |
+| Attacks with an alert on the same protocol, addresses and ports, ±5 s | 9,334 / 159,571 (5.8%) |
+| Alerts between attack sources and victim network that match a labelled attack exactly | 18,832 / 21,671 (86.9%) |
+| High cases that match an attack (±60 s) / do not | 237 / 593 |
+| Medium; Low cases, match / do not | 1 / 0; 2 / 10 |
+
+**Do not cite 97.4% as a detection rate.** Attacks are dense between few address pairs, so almost any alert on a pair falls near one. The exact match is stricter and measures Suricata's rules, not ACP.
+
+**Limits:** the file lists attacks only, so an unmatched case is "no labelled attack", not a proven false alarm. The time slack values are project choices. The exact match needs equal ports, so attacks on protocols without ports may be undercounted. The dataset stays preliminary: it was used to tune the factor values.
 
 ### ACP scan case study and checksum noise (2026-12-25)
 
