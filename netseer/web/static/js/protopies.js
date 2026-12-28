@@ -39,7 +39,7 @@ window.protoPies = function (container, analysisId, ip, dataUnit) {
       .concat({ name: "Other", value: other.value, flows: other.flows, color: COLOURS[7] });
   }
 
-  // The server already ranks and folds the port rows (top 7 then "Other"); keep that order.
+  // The server already ranks and folds the port rows (top 7 then "Other (N ports)"); keep that order.
   function portSlices(list) {
     return list.map((r, i) => ({ name: r.name, value: value(r), flows: r.flows, color: COLOURS[i] }));
   }
@@ -83,7 +83,7 @@ window.protoPies = function (container, analysisId, ip, dataUnit) {
                  scales: { x: { beginAtZero: true, ticks: { maxTicksLimit: 4, callback: v => fmt(v) } },
                            y: { ticks: { autoSkip: false, callback: function (v) {
                              const i = Number(v);
-                             return `${short(data[i].name, 18)} ${pct(data[i].value)}%`;
+                             return `${short(data[i].name, 20)} ${pct(data[i].value)}%`;
                            } } } } },
     });
   }

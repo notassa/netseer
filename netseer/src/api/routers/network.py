@@ -55,8 +55,13 @@ def network_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
     for r in conn.execute("SELECT * FROM analysis_info WHERE kind = 'capture' ORDER BY id"):
         info.setdefault(r["analysis_id"], []).append(r)
     ctx = layout_context(request, conn, "network")
+    live_open = any(r["mode"] == "live" and r["status"] in live.OPEN_STATES for r in rows)
+    tab = request.query_params.get("tab")
+    if tab not in ("offline", "live"):
+        tab = "live" if live_open else "offline"
     return render(request, "network.html", {
         **ctx,
+        "tab": tab,
         "rows": rows,
         "files": files,
         "info": info,
@@ -67,7 +72,7 @@ def network_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
         "active_statuses": ingest.ACTIVE_STATUSES + live.OPEN_STATES,
         "live_open_states": live.OPEN_STATES,
         "nics": live.interfaces(),
-        "live_open": any(r["mode"] == "live" and r["status"] in live.OPEN_STATES for r in rows),
+        "live_open": live_open,
         "live_message": live.message,
     })
 
@@ -294,9 +299,9 @@ def open_live(request: Request, mirror: str = Form(...), lan: str = Form(...), a
     try:
         analysis_id = live.create_session(conn, mirror, lan)
     except live.LiveError as exc:
-        return redirect("/network", "error", str(exc))
+        return redirect("/network?tab=live", "error", str(exc))
     audit(conn, admin["id"], "live_opened", f"analysis {analysis_id}: mirror {mirror}, LAN {lan}")
-    response = redirect("/network", "info", "Live session opened; it starts once the links are up and traffic arrives.")
+    response = redirect("/network?tab=live", "info", "Live session opened; it starts once the links are up and traffic arrives.")
     set_cookie(response, ANALYSIS_COOKIE, str(analysis_id))
     return response
 

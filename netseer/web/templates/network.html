@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% from "macros.html" import reset_sort, traffic_card %}
+{% from "macros.html" import reset_sort, traffic_card, page_tabs %}
 {% set busy = rows | selectattr("status", "in", active_statuses) | rejectattr("status", "in", live_open_states) | list %}
 {% block title %}Network{% endblock %}
 {% block content %}
@@ -11,11 +11,13 @@
     {% if user.role != "admin" %}
     <p class="muted">Only the administrator can upload captures or start a live session.</p>
     {% else %}
+    {{ page_tabs("Traffic Source tabs", [("/network?tab=offline", "Offline", none, tab == "offline"),
+      ("/network?tab=live", "Live", none, tab == "live")]) }}
+    {% if tab == "offline" %}
     <label for="upload-session">Session</label>
     <select id="upload-session" style="width:100%">
       <option value="">New session</option>
       {% for a in sessions %}<option value="{{ a.id }}" {{ 'selected' if selected and selected.id == a.id }}>Add to: {{ a.name }} ({{ a.n_files }} file{{ 's' if a.n_files != 1 }})</option>{% endfor %}
-      <option value="adapter">Network Adapter</option>
     </select>
     <form id="upload-form" novalidate>
       <p class="muted">Upload one packet capture (.pcap / .pcapng) at a time into a <strong>session</strong>. Add more files to the same session later: all its files are merged in time order into one longer analysis. Or upload one Suricata <code>eve.json</code> as its own new session; Suricata does not run again.</p>
@@ -35,24 +37,24 @@
       <div class="progress determinate"><div id="upload-bar"></div></div>
       <div class="field-hint" id="upload-detail"></div>
     </div>
-    <div id="source-adapter" hidden>
-      <p class="muted">Watch live traffic from the switch's mirror port. Choose the mirror and LAN network cards, then NetSeer waits for links and traffic before it starts. Each session (start → stop) is its own analysis.</p>
+    {% else %}
+      <p class="muted">Watch live traffic from the switch's mirror port. Choose the Mirror port and the LAN port, then NetSeer waits for links and traffic before it starts. Each session (start → stop) is its own analysis.</p>
       {% if live_open %}<p class="muted">A live session is open below. Stop it before opening another.</p>
       {% else %}
-      <form method="post" action="/network/live">
+      <form method="post" action="/network/live" id="live-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        {% for field, title, hint in [("mirror", "Mirror NIC (switch SPAN port)", "No IP address; it only listens."),
-                                      ("lan", "LAN NIC (dashboard access)", "The card this page is reached through.")] %}
+        {% for field, title, hint in [("mirror", "Mirror port", "Connected to the switch's mirror (SPAN) port. No IP address; it only listens."),
+                                      ("lan", "LAN port", "The network card this page is reached through. It needs an IP address.")] %}
         <label for="live-{{ field }}">{{ title }}</label>
         <select id="live-{{ field }}" name="{{ field }}" style="width:100%">
-          {% for n in nics %}<option value="{{ n.name }}" {{ 'selected' if (field == 'lan') == n.has_ipv4 }}>{{ n.name }} · {{ 'link up' if n.carrier else 'no link' }}{{ ' · has IP' if n.has_ipv4 }}</option>{% endfor %}
+          {% for n in nics %}<option value="{{ n.name }}" data-ip="{{ 1 if n.has_ipv4 else 0 }}" {{ 'selected' if (field == 'lan') == n.has_ipv4 }}>{{ n.name }} · {{ 'link up' if n.carrier else 'no link' }}{{ ' · has IP' if n.has_ipv4 }}</option>{% endfor %}
         </select>
         <div class="field-hint">{{ hint }}</div>
         {% endfor %}
         <p><button class="btn primary" type="submit">Open live session</button></p>
       </form>
       {% endif %}
-    </div>
+    {% endif %}
     {% endif %}
   </div>
   <div class="card">
@@ -205,6 +207,17 @@
     <h2 id="too-big-title">File too large</h2>
     <p id="too-big-text"></p>
     <button class="btn small primary" type="submit" autofocus>OK</button>
+  </form>
+</dialog>
+<dialog id="live-choice-dialog" class="loading-dialog" aria-labelledby="live-choice-title" aria-describedby="live-choice-text">
+  <form method="dialog" class="modal">
+    <h2 id="live-choice-title"></h2>
+    <p id="live-choice-text"></p>
+    <div class="row-actions">
+      <button class="btn small primary" type="submit" value="ok" id="live-choice-ok">OK</button>
+      <button class="btn small primary" type="submit" value="continue" id="live-choice-continue">Continue</button>
+      <button class="btn small" type="submit" value="cancel" id="live-choice-cancel" autofocus>Cancel</button>
+    </div>
   </form>
 </dialog>
 <div class="modal-backdrop" id="busy-modal" role="dialog" aria-modal="true" aria-labelledby="busy-modal-text">
@@ -365,6 +378,36 @@ document.querySelectorAll(".js-stop").forEach(btn => btn.addEventListener("click
   if (!r.ok) { btn.disabled = false; btn.textContent = "Stop"; alert((await r.json().catch(() => ({}))).detail || "Stop failed."); }
 }));
 
+// Live form: a wrong Mirror/LAN port choice shows a pop-up and sends nothing.
+(function () {
+  const form = document.getElementById("live-form");
+  if (!form) return;
+  const $ = id => document.getElementById(id);
+  const dlg = $("live-choice-dialog");
+  const ask = (title, text, buttons) => {
+    $("live-choice-title").textContent = title;
+    $("live-choice-text").textContent = text;
+    for (const b of ["ok", "continue", "cancel"]) $(`live-choice-${b}`).hidden = !buttons.includes(b);
+    dlg.returnValue = "";   // Escape keeps the previous returnValue, so clear it first
+    dlg.showModal();
+    $(buttons.includes("ok") ? "live-choice-ok" : "live-choice-cancel").focus();
+  };
+  dlg.addEventListener("close", () => { if (dlg.returnValue === "continue") form.submit(); });
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const m = $("live-mirror").selectedOptions[0], l = $("live-lan").selectedOptions[0];
+    if (m && l && m.value === l.value) {
+      ask("Wrong port choice", `Mirror port and LAN port are the same network card (${m.value}). Choose two different cards.`, ["ok"]);
+    } else if (l && l.dataset.ip === "0") {
+      ask("Wrong port choice", `${l.value} has no IPv4 address, so it cannot be the LAN port. Choose the card this page is reached through.`, ["ok"]);
+    } else if (m && m.dataset.ip === "1") {
+      ask("Check the Mirror port", `${m.value} has an IP address. A Mirror port normally has none and only listens. Continue anyway?`, ["continue", "cancel"]);
+    } else {
+      form.submit();
+    }
+  });
+})();
+
 // Upload: announce files, stream each one as a raw PUT with a progress bar, then start the analysis.
 (function () {
   const form = document.getElementById("upload-form");
@@ -374,13 +417,8 @@ document.querySelectorAll(".js-stop").forEach(btn => btn.addEventListener("click
   // "Analyse after upload" keeps its last state in this browser.
   try { const kept = localStorage.getItem("netseer.analyseAfterUpload"); if (kept !== null) $("upload-analyse").checked = kept === "1"; } catch (e) { /* storage off */ }
   $("upload-analyse").addEventListener("change", e => { try { localStorage.setItem("netseer.analyseAfterUpload", e.target.checked ? "1" : "0"); } catch (err) { /* storage off */ } });
-  // Match the visible source (upload form, session name or live form) to the Session select.
-  const sync = () => {
-    const v = $("upload-session").value;
-    form.hidden = v === "adapter";
-    $("source-adapter").hidden = v !== "adapter";
-    $("session-name-field").hidden = v !== "";
-  };
+  // Show the session name field only for a new session.
+  const sync = () => { $("session-name-field").hidden = $("upload-session").value !== ""; };
   sync();
   $("upload-session").addEventListener("change", sync);
   $("upload-name").addEventListener("input", () => {

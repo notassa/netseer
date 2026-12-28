@@ -198,11 +198,12 @@ def protocols(analysis_id: int, ip: str = "", user=Depends(require_user), conn: 
                                      f"ORDER BY {metric} DESC, name LIMIT 8", (analysis_id,))]
         if len(top) <= 7:
             return top
-        rest = conn.execute("SELECT COALESCE(SUM(flows), 0) AS flows, COALESCE(SUM(packets), 0) AS packets, "
+        rest = conn.execute("SELECT COUNT(*) AS n, COALESCE(SUM(flows), 0) AS flows, COALESCE(SUM(packets), 0) AS packets, "
                             "COALESCE(SUM(bytes), 0) AS bytes FROM proto_stats "
                             f"WHERE analysis_id = ? AND ip = '' AND kind = 'port' AND name NOT IN "
                             f"({', '.join('?' * 7)})", (analysis_id, *[r["name"] for r in top[:7]])).fetchone()
-        return top[:7] + [{"name": "Other", "flows": rest["flows"], "packets": rest["packets"],
+        other = f"Other ({rest['n']} port{'s' if rest['n'] != 1 else ''})"
+        return top[:7] + [{"name": other, "flows": rest["flows"], "packets": rest["packets"],
                            "bytes": rest["bytes"]}]
 
     return {"proto": rows("proto"), "app": rows("app"), "port": ports()}

@@ -129,7 +129,9 @@ def create_session(conn, mirror: str, lan: str, sys_net: Path = SYS_NET) -> int:
     if mirror not in names or lan not in names:
         raise LiveError("Choose two network interfaces of this machine.")
     if mirror == lan:
-        raise LiveError("The mirror and LAN interfaces must differ.")
+        raise LiveError("The Mirror port and LAN port must be different network cards.")
+    if not names[lan]["has_ipv4"]:
+        raise LiveError(f"{lan} has no IPv4 address, so it cannot be the LAN port.")
     if conn.execute("SELECT 1 FROM analyses WHERE mode = 'live' AND status IN (?, ?, ?, ?)", OPEN_STATES).fetchone():
         raise LiveError("A live session is already open; stop it first.")
     name = f"Live — {mirror} — {datetime.now(timezone.utc):%Y-%m-%d %H:%M}"

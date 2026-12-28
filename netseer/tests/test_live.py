@@ -28,12 +28,17 @@ def nic(sys_net, name, carrier="1", rx=0, physical=True):
 
 
 @pytest.fixture()
-def sys_net(tmp_path):
+def sys_net(tmp_path, monkeypatch):
     root = tmp_path / "net"
     nic(root, "lo", physical=False)
     nic(root, "tailscale0", physical=False)
     nic(root, "eno1", rx=100)
     nic(root, "mirror0", carrier="0")
+    real = live.interfaces
+
+    def only_eno1_has_ip(path=live.SYS_NET):   # never depend on the host's real addresses
+        return [{**n, "has_ipv4": n["name"] == "eno1"} for n in real(path)]
+    monkeypatch.setattr(live, "interfaces", only_eno1_has_ip)
     return root
 
 
@@ -50,8 +55,10 @@ def test_interfaces_skip_lo_and_virtual(sys_net):
 
 
 def test_session_record_and_nic_choice(conn, sys_net):  # noqa: F811
-    with pytest.raises(live.LiveError, match="differ"):
+    with pytest.raises(live.LiveError, match="different"):
         live.create_session(conn, "eno1", "eno1", sys_net)
+    with pytest.raises(live.LiveError, match="mirror0 has no IPv4 address"):
+        live.create_session(conn, "eno1", "mirror0", sys_net)
     with pytest.raises(live.LiveError):
         live.create_session(conn, "nope", "eno1", sys_net)
     sid = live.create_session(conn, "mirror0", "eno1", sys_net)
@@ -228,7 +235,7 @@ def test_network_page_opens_and_stops_a_live_session(admin_client, monkeypatch):
     fake = [{"name": "eno1", "operstate": "up", "carrier": True, "mac": "x", "rx_packets": 1, "has_ipv4": True},
             {"name": "mirror0", "operstate": "down", "carrier": False, "mac": "y", "rx_packets": 0, "has_ipv4": False}]
     monkeypatch.setattr(live, "interfaces", lambda sys_net=None: fake)
-    page = admin_client.get("/network").text
+    page = admin_client.get("/network?tab=live").text
     assert "Open live session" in page and "mirror0 · no link" in page
     r = admin_client.post("/network/live", data={"csrf_token": csrf(admin_client, "/network"), "mirror": "mirror0",
                                                  "lan": "eno1"})
@@ -650,6 +657,30 @@ def test_reprocess_calls_enrich_session(conn, tmp_path, monkeypatch):  # noqa: F
     live.begin_reprocess(conn, tmp_path, sid)
     live.run_reprocess(tmp_path / "t.db", tmp_path, sid)
     assert called == [sid]
+
+
+def test_traffic_source_tabs_and_live_labels(admin_client, monkeypatch):  # noqa: F811
+    fake = [{"name": "eno1", "operstate": "up", "carrier": True, "mac": "x", "rx_packets": 1, "has_ipv4": True},
+            {"name": "mirror0", "operstate": "down", "carrier": False, "mac": "y", "rx_packets": 0, "has_ipv4": False}]
+    monkeypatch.setattr(live, "interfaces", lambda sys_net=None: fake)
+    offline = admin_client.get("/network").text                       # no live session: Offline is the default
+    assert 'id="upload-form"' in offline and 'id="live-form"' not in offline and "Network Adapter" not in offline
+    assert 'href="/network?tab=offline"' in offline and 'href="/network?tab=live"' in offline
+    page = admin_client.get("/network?tab=live").text
+    assert 'id="upload-form"' not in page and "Network Adapter" not in page
+    assert all(s in page for s in ("Mirror port", "LAN port", 'data-ip="1"', 'data-ip="0"', 'id="live-form"',
+                                   'id="live-choice-dialog"'))
+    assert 'id="live-form"' not in admin_client.get("/network?tab=offline").text
+    r = admin_client.post("/network/live", data={"csrf_token": csrf(admin_client, "/network"), "mirror": "eno1",
+                                                 "lan": "mirror0"})     # LAN port without IPv4
+    assert r.status_code == 303 and r.headers["location"] == "/network?tab=live"
+    conn = db.connect(admin_client.app.state.db_path)
+    assert conn.execute("SELECT COUNT(*) FROM analyses").fetchone()[0] == 0
+    admin_client.post("/network/live", data={"csrf_token": csrf(admin_client, "/network"), "mirror": "mirror0",
+                                             "lan": "eno1"})
+    page = admin_client.get("/network").text                          # a live session is open: Live is the default
+    assert 'id="upload-form"' not in page and "A live session is open below" in page
+    assert 'id="upload-form"' in admin_client.get("/network?tab=offline").text
 
 
 def test_stop_route_schedules_enrichment(admin_client, monkeypatch):  # noqa: F811

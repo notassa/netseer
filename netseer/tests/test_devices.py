@@ -406,7 +406,7 @@ def test_protocols_port_api(analysed):
                      (f"P{i}", i + 1, (i + 1) * 10, (i + 1) * 100))
     conn.commit()
     data = client.get("/api/analyses/1/protocols").json()["port"]
-    assert [r["name"] for r in data] == ["P8", "P7", "P6", "P5", "P4", "P3", "P2", "Other"]
+    assert [r["name"] for r in data] == ["P8", "P7", "P6", "P5", "P4", "P3", "P2", "Other (2 ports)"]
     assert (data[-1]["flows"], data[-1]["packets"], data[-1]["bytes"]) == (3, 30, 300)
     assert client.get("/api/analyses/1/protocols?ip=192.168.100.24").json()["port"] == []
 
@@ -421,7 +421,7 @@ def test_protocols_port_api_packet_rank(analysed):
                      [("P0", 10, 9999)] + [(f"P{i}", (i + 1) * 10, i + 1) for i in range(1, 9)])
     conn.commit()
     data = client.get("/api/analyses/1/protocols").json()["port"]
-    assert [r["name"] for r in data] == ["P8", "P7", "P6", "P5", "P4", "P3", "P2", "Other"]
+    assert [r["name"] for r in data] == ["P8", "P7", "P6", "P5", "P4", "P3", "P2", "Other (2 ports)"]
     assert (data[-1]["flows"], data[-1]["packets"], data[-1]["bytes"]) == (2, 30, 10001)
 
 
@@ -432,7 +432,7 @@ def test_protocols_port_api_exactly_seven(analysed):
                      "VALUES (1, '', 'port', ?, 1, ?, ?)", [(f"P{i}", i, i) for i in range(7)])
     conn.commit()
     data = client.get("/api/analyses/1/protocols").json()["port"]
-    assert len(data) == 7 and all(r["name"] != "Other" for r in data)
+    assert len(data) == 7 and not any(r["name"].startswith("Other") for r in data)
 
 
 def test_protocols_port_api_none(analysed):

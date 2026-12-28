@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-28)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 619 passed (2026-12-28, `docs/history/build-record.md`).
+- **Last recorded full test run:** 620 passed (2026-12-28, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -31,10 +31,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 ## Up next
 `- next` in `dump.md` runs item 1. Mirror changes to this list in `dump.md`. Put new outputs in a new folder under `~/netseer-data/evidence/`. Work on database copies.
 
-Owner approved 2026-12-28, spec in `docs/CONCEPTS.md` A10 (Network); not built yet:
-1. Network: Offline / Live tabs in the Traffic Source card, in place of the Network Adapter option.
-2. Network, Live tab: names **Mirror port** and **LAN port**, and a pop-up when the choice is wrong (same card twice, LAN port without an IP; a Mirror port with an IP only warns). Check on the server too.
-3. Network: label the last Destination port bar "Other (N ports)".
+The queue is empty.
 
 Maybe later: "new since last session" for devices and signatures, only between sessions of the same network.
 
