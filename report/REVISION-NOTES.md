@@ -503,6 +503,21 @@ Table 3.3 now names a source for each ACP measure:
 - **Grouping:** pairwise precision and recall, Binette et al. (2024). Their field is entity resolution, not security alerts.
 - **Severity bands:** Uetz et al. (2026) compare risk scores with true and false alert labels using AUROC. NetSeer's band shares are a descriptive adaptation; AUROC has not been calculated. The paper is an arXiv preprint, so check for a published version before submission.
 
+### Keyword scores, RAG-R0 and RAG-R3 (2026-12-28)
+
+Script: `python -m netseer.eval.scoring_cases compare`, read-only on the 60 replies of "Scoring cases" (2026-12-26, `llama3.2:3b`, 30 cases). File: `~/netseer-data/evidence/model-comparison/results.json`.
+
+| | RAG-R0 | RAG-R3 |
+|---|---:|---:|
+| Mean keyword score | 0.49 | 0.61 |
+| Median | 0.42 | 0.67 |
+| Replies at 0.8 or more | 5/30 | 7/30 |
+| Mean, High / Medium / Low | 0.37 / 0.57 / 0.55 | 0.53 / 0.72 / 0.57 |
+
+RAG-R3 scored higher in 19 cases, lower in 5 and the same in 6.
+
+**Limits.** The score measures completeness, not correctness. One model and one question. The 0.8 target is the owner's project target, set after these replies existed and without a literature source. Keep these numbers from the lecturer until the blind rating is finished.
+
 ### Overall Summary over all cases (2026-12-27)
 
 The earlier summary gave the model at most five cases. In analysis 19 those held 146 of 49,575 alerts and 3 of 11 alert classes. The rebuilt summary counts every case in code; the model only adds prose.

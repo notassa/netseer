@@ -4,10 +4,12 @@ Usage:
   python -m netseer.eval.scoring_cases sample --db PATH --analysis N --per-band 10 --seed 20261226 --out sample.json
   python -m netseer.eval.scoring_cases generate --db PATH --data DIR --sample sample.json --out runs.json
   python -m netseer.eval.scoring_cases form --db PATH --runs runs.json --seed 20261226 --out form.md --key key.json
+  python -m netseer.eval.scoring_cases compare --db PATH --runs runs.json --out results.json
 
 `sample` draws cases per severity band (never Note). `generate` writes one RAG-R0 (retrieval off) and one RAG-R3
 (retrieval on) explanation per case; it refuses the live database and resumes by skipping runs already recorded.
 `form` blinds the runs into a rating sheet whose case ids, variant names and interpretation ids are hidden.
+`compare` scores saved runs from one or more models into a single results file.
 """
 
 from __future__ import annotations
@@ -17,17 +19,22 @@ import json
 import random
 import re
 import sqlite3
+import statistics
 import sys
 from pathlib import Path
 
 from netseer.ai import explain, prompt_maker
-from netseer.ai.llm_caller import OllamaBackend
+from netseer.ai.llm_caller import CloudBackend, OllamaBackend, PROVIDERS
+from netseer.ai.schemas import ExplainOutput
+from netseer.eval import ai_eval
 from netseer.src.config import DEFAULT_DB_PATH
 from netseer.src.database import db
+from netseer.src.keystore import get_key
 
 BANDS = ("Critical", "High", "Medium", "Low")
 INTENT = "what_to_do"
 MODEL = "llama3.2:3b"
+TARGET = 0.8
 VARIANTS = ("R0", "R3")
 
 _ID_LIST = re.compile(r"[\[(][EK]\d+(?:\s*[,;]\s*[EK]\d+)*[\])]")
@@ -101,10 +108,22 @@ def _generate(args: argparse.Namespace) -> int:
         return 1
     sample = json.loads(Path(args.sample).read_text())
     runs = json.loads(Path(args.out).read_text()) if args.out.exists() else []
+    for r in runs:
+        if r.get("model", MODEL) != args.model:
+            print(f"Runs file {args.out} already holds model {r.get('model', MODEL)!r}; "
+                  f"refusing to mix in {args.model!r}.", file=sys.stderr)
+            return 1
     done = {(r["case_id"], r["variant"]) for r in runs}
     conn = db.connect(args.db)
-    backend = OllamaBackend(MODEL)
     try:
+        if args.provider:
+            key = get_key(conn, args.provider)
+            if not key:
+                print(f"No API key stored for provider {args.provider!r}.", file=sys.stderr)
+                return 1
+            backend = CloudBackend(args.model, args.provider, key)
+        else:
+            backend = OllamaBackend(args.model)
         for index, case in enumerate(sample["cases"]):
             for variant in (VARIANTS if index % 2 == 0 else VARIANTS[::-1]):
                 if (case["case_id"], variant) in done:
@@ -125,7 +144,7 @@ def _generate(args: argparse.Namespace) -> int:
                 runs.append({"case_id": case["case_id"], "band": case["band"], "variant": variant,
                              "interpretation_id": iid, "latency_s": row["latency_s"], "usable": usable,
                              "schema_retry": verification["schema_retry"],
-                             "n_flags": len(verification["flags"])})
+                             "n_flags": len(verification["flags"]), "model": args.model})
                 args.out.write_text(json.dumps(runs, indent=2), encoding="utf-8")
                 print(f"case {case['case_id']} · {variant} · {row['latency_s']:.1f}s · "
                       f"{'usable' if usable else 'raw'}")
@@ -199,8 +218,117 @@ def _form(args: argparse.Namespace) -> int:
     return 0
 
 
+def _compare(args: argparse.Namespace) -> int:
+    """Score saved runs from one or more models into one results file; 1 on a missing, mixed or mismatched input."""
+    if args.out.exists():
+        print(f"Refusing to overwrite an existing results file: {args.out}", file=sys.stderr)
+        return 1
+    conn = _readonly(args.db)
+    try:
+        files: list[dict] = []
+        seen_models: set[str] = set()
+        for path in args.runs:
+            runs = json.loads(Path(path).read_text())
+            models: set[str] = set()
+            rows: list[dict] = []
+            for r in runs:
+                iid = r["interpretation_id"]
+                irow = conn.execute("SELECT model, output_json FROM interpretations WHERE id = ?",
+                                    (iid,)).fetchone()
+                if irow is None:
+                    print(f"Interpretation {iid} from {path} not found in the database.", file=sys.stderr)
+                    return 1
+                data = json.loads(irow["output_json"])
+                models.add(irow["model"])
+                rows.append({"case_id": r["case_id"], "variant": r["variant"], "band": r["band"],
+                             "latency_s": r["latency_s"], "n_flags": r["n_flags"], "model": irow["model"],
+                             "evidence": data["evidence"], "output": data["output"]})
+            if len(models) != 1:
+                print(f"Runs file {path} must hold one model, found: {', '.join(sorted(models)) or 'none'}.",
+                      file=sys.stderr)
+                return 1
+            model = next(iter(models))
+            if model in seen_models:
+                print(f"Model {model!r} was given more than once.", file=sys.stderr)
+                return 1
+            seen_models.add(model)
+            files.append({"model": model, "rows": rows})
+    finally:
+        conn.close()
+    coverage = [{(r["case_id"], r["variant"]) for r in f["rows"]} for f in files]
+    if any(c != coverage[0] for c in coverage[1:]):
+        print("The runs files do not cover the same set of cases.", file=sys.stderr)
+        return 1
+    by_case: dict[int, set[str]] = {}
+    for cid, variant in coverage[0]:
+        by_case.setdefault(cid, set()).add(variant)
+    missing_variant = sorted(cid for cid, variants in by_case.items() if set(variants) != set(VARIANTS))
+    if missing_variant:
+        print(f"Cases missing a variant: {', '.join(map(str, missing_variant))}.", file=sys.stderr)
+        return 1
+    first_evidence: dict[tuple[int, str], dict] | None = None
+    models: list[dict] = []
+    for f in files:
+        for r in f["rows"]:
+            r["raw"] = "raw" in r["output"]
+            if r["raw"]:
+                r["score"], r["missing"] = 0.0, []
+            else:
+                out = ExplainOutput.model_validate(r["output"])
+                r["score"], r["missing"] = ai_eval.keyword_score(out, r["evidence"])
+        variants: dict[str, dict] = {}
+        for variant in VARIANTS:
+            vrows = [r for r in f["rows"] if r["variant"] == variant]
+            scores = [r["score"] for r in vrows]
+            missing: dict[str, int] = {}
+            for r in vrows:
+                for name in r["missing"]:
+                    missing[name] = missing.get(name, 0) + 1
+            by_band = {band: statistics.mean([r["score"] for r in vrows if r["band"] == band])
+                       for band in BANDS if any(r["band"] == band for r in vrows)}
+            variants[variant] = {
+                "n": len(vrows),
+                "usable": sum(1 for r in vrows if not r["raw"]),
+                "mean": statistics.mean(scores),
+                "median": statistics.median(scores),
+                "at_target": sum(1 for s in scores if s >= TARGET),
+                "by_band": by_band,
+                "missing": missing,
+                "flagged": sum(1 for r in vrows if r["n_flags"] > 0),
+                "median_latency_s": statistics.median([r["latency_s"] for r in vrows]),
+            }
+        r0 = {r["case_id"]: r["score"] for r in f["rows"] if r["variant"] == "R0"}
+        r3 = {r["case_id"]: r["score"] for r in f["rows"] if r["variant"] == "R3"}
+        r3_vs_r0 = {"better": 0, "worse": 0, "same": 0}
+        for cid, s3 in r3.items():
+            s0 = r0[cid]
+            if s3 > s0:
+                r3_vs_r0["better"] += 1
+            elif s3 < s0:
+                r3_vs_r0["worse"] += 1
+            else:
+                r3_vs_r0["same"] += 1
+        if first_evidence is None:
+            first_evidence = {(r["case_id"], r["variant"]): r["evidence"] for r in f["rows"]}
+            different_evidence = 0
+        else:
+            different_evidence = sum(1 for r in f["rows"]
+                                     if first_evidence[(r["case_id"], r["variant"])] != r["evidence"])
+        models.append({"model": f["model"], "variants": variants, "r3_vs_r0": r3_vs_r0,
+                       "different_evidence": different_evidence})
+    result = {"created_at": db.utcnow(), "intent": INTENT, "target": TARGET,
+              "n_cases": len(by_case), "models": models}
+    args.out.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    for m in models:
+        for variant in VARIANTS:
+            v = m["variants"][variant]
+            print(f"{m['model']} {variant}: mean {v['mean']:.2f}, median {v['median']:.2f}, "
+                  f"{v['at_target']}/{v['n']} at {TARGET} or more, {v['median_latency_s']:.1f} s")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Dispatch the sample, generate or form subcommand."""
+    """Dispatch the sample, generate, form or compare subcommand."""
     parser = argparse.ArgumentParser(prog="scoring_cases")
     sub = parser.add_subparsers(dest="command", required=True)
     p_sample = sub.add_parser("sample")
@@ -214,18 +342,26 @@ def main(argv: list[str] | None = None) -> int:
     p_generate.add_argument("--data", type=Path, required=True)
     p_generate.add_argument("--sample", type=Path, required=True)
     p_generate.add_argument("--out", type=Path, required=True)
+    p_generate.add_argument("--model", default=MODEL)
+    p_generate.add_argument("--provider", choices=sorted(PROVIDERS), default=None)
     p_form = sub.add_parser("form")
     p_form.add_argument("--db", type=Path, required=True)
     p_form.add_argument("--runs", type=Path, required=True)
     p_form.add_argument("--seed", type=int, default=20261226)
     p_form.add_argument("--out", type=Path, required=True)
     p_form.add_argument("--key", type=Path, required=True)
+    p_compare = sub.add_parser("compare")
+    p_compare.add_argument("--db", type=Path, required=True)
+    p_compare.add_argument("--runs", type=Path, action="append", required=True)
+    p_compare.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     if args.command == "sample":
         return _sample(args)
     if args.command == "generate":
         return _generate(args)
-    return _form(args)
+    if args.command == "form":
+        return _form(args)
+    return _compare(args)
 
 
 if __name__ == "__main__":

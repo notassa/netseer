@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 
 from netseer.ai import explain, prompt_maker
-from netseer.eval import scoring_cases
+from netseer.ai.schemas import ExplainOutput
+from netseer.eval import ai_eval, scoring_cases
 from netseer.src.config import DEFAULT_DB_PATH
 from netseer.tests.test_auth import admin_client  # noqa: F401 - fixture
 from netseer.tests.test_ai import StubBackend, case, clean_output  # noqa: F401 - fixture
@@ -60,28 +61,35 @@ def test_without_retrieval(case):
                                "reasons": ["Retrieval was switched off."]}
 
 
-def _run_generate(client, conn, inc, tmp_path, monkeypatch):
+def _run_generate(client, conn, inc, tmp_path, monkeypatch, model="llama3.2:3b", out_name="runs.json"):
     sample_path = tmp_path / "sample.json"
     sample_path.write_text(json.dumps({"analysis": 1, "seed": 20261226, "per_band": 10,
                                        "created_at": "x", "population": {},
                                        "cases": [{"case_id": inc["id"], "band": inc["band"]}]}))
-    out = tmp_path / "runs.json"
+    out = tmp_path / out_name
     r0_ev = scoring_cases.without_retrieval(conn, inc["id"])
     r3_ev = prompt_maker.build_evidence(conn, inc["id"], intent=scoring_cases.INTENT)
     r3_ev["operational"] = {"state": "read"}
     stub = StubBackend([json.dumps(clean_output(r0_ev)), json.dumps(clean_output(r3_ev))])
-    monkeypatch.setattr(scoring_cases, "OllamaBackend", lambda model: stub)
+    seen = []
+
+    def make_backend(name):
+        seen.append(name)
+        stub.model = name
+        return stub
+
+    monkeypatch.setattr(scoring_cases, "OllamaBackend", make_backend)
     monkeypatch.setattr(explain, "evidence_for",
                         lambda conn, cid, intent, data_dir=None, read=False: r3_ev)
     args = ["generate", "--db", str(client.app.state.db_path), "--data", str(tmp_path),
-            "--sample", str(sample_path), "--out", str(out)]
+            "--sample", str(sample_path), "--out", str(out), "--model", model]
     assert scoring_cases.main(args) == 0
-    return out, stub
+    return out, stub, seen
 
 
 def test_generate_saves_both_variants_and_resumes(case, tmp_path, monkeypatch):
     client, conn, inc = case
-    runs_path, stub = _run_generate(client, conn, inc, tmp_path, monkeypatch)
+    runs_path, stub, _ = _run_generate(client, conn, inc, tmp_path, monkeypatch)
     runs = json.loads(runs_path.read_text())
     assert {r["variant"] for r in runs} == {"R0", "R3"}
     assert all(r["usable"] for r in runs)
@@ -100,7 +108,7 @@ def test_generate_refuses_default_db(tmp_path):
 
 def test_form_blinds_and_maps_variants(case, tmp_path, monkeypatch):
     client, conn, inc = case
-    runs_path, _ = _run_generate(client, conn, inc, tmp_path, monkeypatch)
+    runs_path, _, _ = _run_generate(client, conn, inc, tmp_path, monkeypatch)
     form_path = tmp_path / "form.md"
     key_path = tmp_path / "key.json"
     rc = scoring_cases.main(["form", "--db", str(client.app.state.db_path), "--runs", str(runs_path),
@@ -119,7 +127,7 @@ def test_form_blinds_and_maps_variants(case, tmp_path, monkeypatch):
 
 def test_form_missing_variant_returns_1(case, tmp_path, monkeypatch):
     client, conn, inc = case
-    runs_path, _ = _run_generate(client, conn, inc, tmp_path, monkeypatch)
+    runs_path, _, _ = _run_generate(client, conn, inc, tmp_path, monkeypatch)
     runs = json.loads(runs_path.read_text())
     runs_path.write_text(json.dumps(runs[:1]))          # drop the second variant
     rc = scoring_cases.main(["form", "--db", str(client.app.state.db_path), "--runs", str(runs_path),
@@ -130,3 +138,115 @@ def test_form_missing_variant_returns_1(case, tmp_path, monkeypatch):
 
 def test_explanation_raw_fallback():
     assert scoring_cases._explanation({"raw": "garbage"}) == "No usable explanation was produced."
+
+
+def test_generate_passes_model_and_refuses_second_model(case, tmp_path, monkeypatch):
+    client, conn, inc = case
+    runs_path, stub, seen = _run_generate(client, conn, inc, tmp_path, monkeypatch, model="model-a")
+    assert seen == ["model-a"]
+    runs = json.loads(runs_path.read_text())
+    assert all(r["model"] == "model-a" for r in runs)
+    before = runs_path.read_text()
+    rc = scoring_cases.main(["generate", "--db", str(client.app.state.db_path), "--data", str(tmp_path),
+                             "--sample", str(tmp_path / "sample.json"), "--out", str(runs_path),
+                             "--model", "model-b"])
+    assert rc == 1
+    assert runs_path.read_text() == before
+
+
+def test_generate_provider_without_key_returns_1(case, tmp_path, monkeypatch):
+    client, conn, inc = case
+    sample_path = tmp_path / "sample.json"
+    sample_path.write_text(json.dumps({"analysis": 1, "seed": 20261226, "per_band": 10,
+                                       "created_at": "x", "population": {},
+                                       "cases": [{"case_id": inc["id"], "band": inc["band"]}]}))
+    out = tmp_path / "runs.json"
+    rc = scoring_cases.main(["generate", "--db", str(client.app.state.db_path), "--data", str(tmp_path),
+                             "--sample", str(sample_path), "--out", str(out),
+                             "--provider", "openai"])
+    assert rc == 1
+    assert not out.exists()
+
+
+def test_compare_one_file(case, tmp_path, monkeypatch):
+    client, conn, inc = case
+    runs_path, _, _ = _run_generate(client, conn, inc, tmp_path, monkeypatch)
+    out = tmp_path / "results.json"
+    assert scoring_cases.main(["compare", "--db", str(client.app.state.db_path),
+                               "--runs", str(runs_path), "--out", str(out)]) == 0
+    result = json.loads(out.read_text())
+    assert result["n_cases"] == 1
+    assert result["target"] == scoring_cases.TARGET
+    assert result["intent"] == scoring_cases.INTENT
+    assert set(result["models"][0]["variants"]) == {"R0", "R3"}
+    r0_ev = scoring_cases.without_retrieval(conn, inc["id"])
+    expected, _ = ai_eval.keyword_score(ExplainOutput.model_validate(clean_output(r0_ev)), r0_ev)
+    r0 = result["models"][0]["variants"]["R0"]
+    assert r0["mean"] == expected
+    assert r0["at_target"] == (r0["mean"] >= scoring_cases.TARGET)
+
+
+def test_compare_raw_output_scores_zero(case, tmp_path, monkeypatch):
+    client, conn, inc = case
+    runs_path, _, _ = _run_generate(client, conn, inc, tmp_path, monkeypatch)
+    runs = json.loads(runs_path.read_text())
+    r0 = next(r for r in runs if r["variant"] == "R0")
+    data = json.loads(conn.execute("SELECT output_json FROM interpretations WHERE id = ?",
+                                   (r0["interpretation_id"],)).fetchone()["output_json"])
+    data["output"] = {"raw": "garbage"}
+    conn.execute("UPDATE interpretations SET output_json = ? WHERE id = ?",
+                 (json.dumps(data), r0["interpretation_id"]))
+    out = tmp_path / "results.json"
+    assert scoring_cases.main(["compare", "--db", str(client.app.state.db_path),
+                               "--runs", str(runs_path), "--out", str(out)]) == 0
+    r0v = json.loads(out.read_text())["models"][0]["variants"]["R0"]
+    assert r0v["usable"] == 0
+    assert r0v["mean"] == 0.0
+    assert r0v["median"] == 0.0
+    assert r0v["at_target"] == 0
+
+
+def test_compare_missing_variant_returns_1(case, tmp_path, monkeypatch):
+    client, conn, inc = case
+    runs_path, _, _ = _run_generate(client, conn, inc, tmp_path, monkeypatch)
+    runs = json.loads(runs_path.read_text())
+    runs_path.write_text(json.dumps(runs[:1]))          # drop the second variant
+    out = tmp_path / "results.json"
+    assert scoring_cases.main(["compare", "--db", str(client.app.state.db_path),
+                               "--runs", str(runs_path), "--out", str(out)]) == 1
+    assert not out.exists()
+
+
+def test_compare_empty_runs_returns_1(case, tmp_path):
+    client, _, _ = case
+    runs_path = tmp_path / "runs.json"
+    runs_path.write_text("[]")
+    out = tmp_path / "results.json"
+    assert scoring_cases.main(["compare", "--db", str(client.app.state.db_path),
+                               "--runs", str(runs_path), "--out", str(out)]) == 1
+    assert not out.exists()
+
+
+def test_compare_same_model_twice_returns_1(case, tmp_path, monkeypatch):
+    client, conn, inc = case
+    runs_path, _, _ = _run_generate(client, conn, inc, tmp_path, monkeypatch)
+    out = tmp_path / "results.json"
+    assert scoring_cases.main(["compare", "--db", str(client.app.state.db_path),
+                               "--runs", str(runs_path), "--runs", str(runs_path),
+                               "--out", str(out)]) == 1
+    assert not out.exists()
+
+
+def test_compare_two_models_in_order(case, tmp_path, monkeypatch):
+    client, conn, inc = case
+    runs_a, _, _ = _run_generate(client, conn, inc, tmp_path, monkeypatch,
+                                 model="model-a", out_name="runs-a.json")
+    runs_b, _, _ = _run_generate(client, conn, inc, tmp_path, monkeypatch,
+                                 model="model-b", out_name="runs-b.json")
+    out = tmp_path / "results.json"
+    assert scoring_cases.main(["compare", "--db", str(client.app.state.db_path),
+                               "--runs", str(runs_a), "--runs", str(runs_b),
+                               "--out", str(out)]) == 0
+    result = json.loads(out.read_text())
+    assert [m["model"] for m in result["models"]] == ["model-a", "model-b"]
+    assert result["n_cases"] == 1
