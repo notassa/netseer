@@ -28,13 +28,16 @@ def test_home_found_table_and_counts(case):
 def test_home_top_row_links_and_band_counts(case):
     client, conn, _ = case
     text = client.get("/").text
-    top, rest = text.split('id="home-stats"', 1)[1].split("Generate PDF Report", 1)
+    stats = text.split('id="home-stats"', 1)[1].split("</p>", 1)[0]
     for page in ("alerts", "cases", "devices"):
-        assert f'<a class="stat" href="/{page}">' in top
+        assert f'<a href="/{page}">' in stats
+    cards = text.split('id="home-cases"', 1)[1].split('id="home-at-risk"', 1)[0]
     for band, n in conn.execute("SELECT band, COUNT(*) FROM cases WHERE analysis_id = 1 GROUP BY band").fetchall():
-        after = top.split(f'href="/cases?band={band}"', 1)[1].split("</a>", 1)[0]
+        after = cards.split(f'<a href="/cases?band={band}" style="text-decoration:none">', 1)[1].split("</a>", 1)[0]
         assert f'<span class="muted">{n}</span>' in after
-    assert "/cases?band=" not in rest
+        assert f'style="flex-grow:{n}" aria-label="{band}: {n} case' in cards    # bar segment links and carries the count
+        assert f'href="/cases?band={band}" style="flex-grow:{n}"' in cards
+    assert "/cases?band=" not in text.split('id="home-at-risk"', 1)[1].split('id="home-found"', 1)[0]
 
 
 def _review_heading(text: str) -> str:
@@ -50,7 +53,7 @@ def test_home_review_card_heading_plural_and_status_card(case):
     s = analysis_summary(conn, 1)
     assert s["review_total"] > 1
     assert "Do first" not in text and "share the top score" not in text
-    assert "Case status" in text and 'id="home-case-status" data-live' in text
+    assert 'id="home-cases" data-live' in text
     for status, n in s["status_counts"].items():
         assert f'<a class="stat" href="/cases?status={status}"><div class="value">{n}</div>' in text
     assert text.count("#raw-alerts") == s["review_total"]
@@ -111,3 +114,47 @@ def test_home_has_no_ai_text(case):
     page = client.get("/")
     assert page.status_code == 200
     assert "AI:" not in page.text
+
+
+def test_home_steps_are_closed_details_outside_live_blocks(case):
+    client, conn, _ = case
+    text = client.get("/").text
+    opening = text.split('<details', 1)[1].split(">", 1)[0]
+    assert 'id="home-steps"' in opening and "open" not in opening.replace('id="home-steps"', "")
+    assert "hidden" not in opening and "How to review these cases" in text
+    # the data-dependent step text is live; the details element itself is not inside a live block
+    assert 'id="home-steps-body" data-live' in text
+    assert "How to review" not in text.split('id="home-top-cases"', 1)[1].split('id="home-steps"', 1)[0]
+    conn.execute("DELETE FROM cases")
+    assert "hidden" in client.get("/").text.split('id="home-steps"', 1)[1].split(">", 1)[0]
+
+
+def test_home_found_show_all_button_only_over_five_classes(case):
+    client, conn, _ = case
+    assert 'id="found-toggle"' not in client.get("/").text
+    for i in range(7):
+        add_alert(conn, i * 400, f"203.0.113.{i + 20}", f"10.0.0.{i + 20}", sid=100 + i, classtype=f"class-{i}")
+    run_acp(conn, 1)
+    text = client.get("/").text
+    n = len(analysis_summary(conn, 1)["classes"])
+    assert n > 5
+    assert f"Show all {n} classes" in text and 'aria-expanded="false"' in text and 'aria-controls="found-rows"' in text
+    assert text.count('class="found-extra"') == n - 5
+    assert 'class="found-bar" aria-hidden="true"' in text
+
+
+def test_home_without_analysis_lists_at_most_five_analyses(admin_client):
+    from netseer.src.database import db
+    conn = db.connect(admin_client.app.state.db_path)
+    for i in range(7):
+        conn.execute("INSERT INTO analyses(name, mode, status, created_at) VALUES (?, 'offline', 'done', 'x')",
+                     (f"cap-{i}",))
+    conn.commit()
+    admin_client.cookies.clear()
+    from netseer.tests.test_auth import login
+    login(admin_client)
+    text = admin_client.get("/").text
+    assert text.count('class="list-plain home-analyses"') == 1
+    assert text.split('class="list-plain home-analyses"', 1)[1].split("</ul>", 1)[0].count("<form") == 5
+    block = text.split('class="list-plain home-analyses"', 1)[1].split("</ul>", 1)[0]
+    assert 'name="next" value="/"' in block and "cap-6" in block and "cap-1" not in block

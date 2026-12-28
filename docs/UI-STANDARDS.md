@@ -26,7 +26,7 @@ At 140 px wide, even the four Analyses columns would require horizontal scrollin
 
 | Page | Layout and first action |
 | --- | --- |
-| Home | Keep analysis counts and PDF export first. Then **Cases Need Review** beside **Case status** and the highest-risk devices, then Traffic Volume, then What was found. |
+| Home | Keep the counts to one line, with PDF export in the title row. Then **Cases Need Review** beside **Cases** and the highest-risk devices, then Alerts over time above Traffic Volume with their times lined up, then What was found. Each part links to the page with the detail. Colour never carries a value without its number or name. |
 | Network | Keep Traffic Source and Analyses side by side when both are usable. Let the source form fit its content and bound only the Analyses table. Stack on narrow screens. Put Protocols (bars) and Traffic Volume below them. |
 | Alerts | Two tabs. Alerts opens first, with the filters open above the paginated table; Overview holds the charts. Every page shows a cancellable dialog for slow in-app navigation. |
 | Cases and case detail | Keep case filters and results near the top, with a preview of the selected case beside the table on wide screens and Findings in its own tab. In a case, show the band and What was seen first, then First check and Timeline above the evidence tables, with the AI explanation, score and review status in a side column. Provide section links to Timeline, Why this score, Alert groups and Raw alerts. Keep detailed evidence available. |

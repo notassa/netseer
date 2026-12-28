@@ -46,7 +46,7 @@ def home(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         **ctx,
         "overall": overall,
         "evidence_limit": EVIDENCE_LIMIT,
-        "traffic": traffic_series(conn, aid),
+        "traffic": traffic_series(conn, aid, with_alerts=True),
         "data_unit": get_setting(conn, "data_unit"),
         "total_traffic": format_total(nbytes, packets, get_setting(conn, "data_unit")),
         "counts": counts,

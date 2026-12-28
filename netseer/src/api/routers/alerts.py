@@ -256,14 +256,30 @@ def _is_live(conn: sqlite3.Connection, analysis_id: int) -> bool:
     return row is not None and row[0] == "live"
 
 
-def traffic_series(conn: sqlite3.Connection, analysis_id: int, seconds: int | None = None) -> dict:
-    """Traffic volume per `seconds`-wide bin split by direction (ii, ie, ei) for the Home chart."""
+def _alert_seconds(conn: sqlite3.Connection, analysis_id: int) -> list[int]:
+    """Epoch second (UTC) of every alert that has a timestamp; naive timestamps count as UTC, as in _binned."""
+    out = []
+    for (ts,) in conn.execute("SELECT ts FROM alerts WHERE analysis_id = ? AND ts IS NOT NULL", (analysis_id,)):
+        t = datetime.fromisoformat(ts)
+        out.append(int(t.replace(tzinfo=t.tzinfo or timezone.utc).timestamp()))
+    return out
+
+
+def traffic_series(conn: sqlite3.Connection, analysis_id: int, seconds: int | None = None,
+                   with_alerts: bool = False) -> dict:
+    """Traffic volume per `seconds`-wide bin split by direction (ii, ie, ei) for the Home chart.
+
+    `with_alerts` adds an "alerts" count to every point, in the same bins; the time range is widened so no alert
+    falls outside them."""
     lo, hi = conn.execute("SELECT MIN(second), MAX(second) FROM traffic_stats WHERE analysis_id = ?",
                           (analysis_id,)).fetchone()
     if lo is None:
         needs = conn.execute("SELECT 1 FROM packet_stats WHERE analysis_id = ? LIMIT 1",
                              (analysis_id,)).fetchone() is not None
         return {"seconds": 60, "default_seconds": 60, "raised": False, "points": [], "needs_reanalysis": needs}
+    alert_secs = _alert_seconds(conn, analysis_id) if with_alerts else []
+    if alert_secs:
+        lo, hi = min(lo, min(alert_secs)), max(hi, max(alert_secs))
     span = hi - lo + TRAFFIC_MIN_S
     default = 60 if _is_live(conn, analysis_id) else \
         next((b for b in TRAFFIC_DEFAULT_BINS if span / b <= TRAFFIC_DEFAULT_POINTS), 3600)
@@ -279,6 +295,9 @@ def traffic_series(conn: sqlite3.Connection, analysis_id: int, seconds: int | No
         "SUM(ei_bytes) AS ei_bytes FROM traffic_stats WHERE analysis_id = ? GROUP BY t ORDER BY t",
         (used, used, analysis_id)).fetchall()
     by_t = {r["t"]: r for r in rows}
+    alert_bins: dict[int, int] = {}
+    for a in alert_secs:
+        alert_bins[a // used * used] = alert_bins.get(a // used * used, 0) + 1
     points = []
     t = lo // used * used
     hi_bin = hi // used * used
@@ -288,6 +307,8 @@ def traffic_series(conn: sqlite3.Connection, analysis_id: int, seconds: int | No
                        "ii_packets": r["ii_packets"] if r else 0, "ii_bytes": r["ii_bytes"] if r else 0,
                        "ie_packets": r["ie_packets"] if r else 0, "ie_bytes": r["ie_bytes"] if r else 0,
                        "ei_packets": r["ei_packets"] if r else 0, "ei_bytes": r["ei_bytes"] if r else 0})
+        if with_alerts:
+            points[-1]["alerts"] = alert_bins.get(t, 0)
         t += used
     return {"seconds": used, "default_seconds": default, "raised": raised, "points": points,
             "needs_reanalysis": False}
@@ -347,9 +368,9 @@ def packets_api(analysis_id: int, minutes: int = Query(60, ge=1, le=60000), conn
 
 @router.get("/api/analyses/{analysis_id}/traffic")
 def traffic_api(analysis_id: int, seconds: int | None = Query(None, ge=1, le=TRAFFIC_MAX_S),
-                conn: sqlite3.Connection = Depends(get_db)):
-    """Traffic volume per x seconds split by direction for the Home Traffic Volume chart."""
-    return traffic_series(conn, analysis_id, seconds)
+                alerts: bool = False, conn: sqlite3.Connection = Depends(get_db)):
+    """Traffic volume per x seconds split by direction for the Home Traffic Volume chart (`alerts=1` adds alerts)."""
+    return traffic_series(conn, analysis_id, seconds, alerts)
 
 
 @router.get("/api/analyses/{analysis_id}/alert-series")

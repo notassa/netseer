@@ -41,6 +41,19 @@ window.trafficChart = function (traffic, dataUnit, analysisId) {
       backgroundColor: INGRESS, fill: false, tension: 0.2, pointRadius: traffic.points.length <= 60 ? 3 : 0 },
   ];
 
+  // Home only: alerts per bin on the same time axis, from the same payload (`alerts=1`).
+  const alertsCanvas = document.getElementById("alerts-time-chart");
+  // Same y-axis width and x padding on both charts, so equal times sit directly above each other.
+  const alignY = alertsCanvas ? { afterFit: s => { s.width = 90; } } : {};
+
+  const xScale = () => ({ offset: !!alertsCanvas, title: { display: true, align: "start", text: `Time (UTC), ${binLabel(seconds)} bins` },
+                          ticks: { maxRotation: 0, autoSkipPadding: 24, callback(v) {   // full date stays in the tooltip
+                            const t = this.getLabelForValue(v), all = this.chart.data.labels;
+                            const time = seconds % 60 === 0 ? t.slice(11, 16) : t.slice(11);
+                            return all[this.min].slice(0, 10) === all[this.max].slice(0, 10)
+                              ? time : `${t.slice(5, 10)} ${time}`;
+                          } } });
+
   const chart = new Chart(canvas, {
     type: "line",
     data: { labels: traffic.points.map(p => p.t), datasets: datasets() },
@@ -49,17 +62,36 @@ window.trafficChart = function (traffic, dataUnit, analysisId) {
                interaction: { mode: "index", intersect: false },
                plugins: { legend: { display: true, align: "start" },
                           tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${fmt(c.parsed.y)}` } } },
-               scales: { x: { title: { display: true, align: "start", text: `Time (UTC), ${binLabel(seconds)} bins` },
-                              ticks: { maxRotation: 0, autoSkipPadding: 24, callback(v) {   // full date stays in the tooltip
-                                const t = this.getLabelForValue(v), all = this.chart.data.labels;
-                                const time = seconds % 60 === 0 ? t.slice(11, 16) : t.slice(11);
-                                return all[this.min].slice(0, 10) === all[this.max].slice(0, 10)
-                                  ? time : `${t.slice(5, 10)} ${time}`;
-                              } } },
-                          y: { stacked: true, beginAtZero: true, title: { display: true, text: `${unitWord} per ${binLabel(seconds)}` },
+               scales: { x: xScale(),
+                          y: { ...alignY, stacked: true, beginAtZero: true, title: { display: true, text: `${unitWord} per ${binLabel(seconds)}` },
                               ticks: { precision: 0, callback: fmt } } } },
   });
   const view = chartScroll(chart);
+
+  const alertsQuery = alertsCanvas ? "alerts=1" : "";
+  const alertData = () => [{ label: "Alerts", data: traffic.points.map(p => p.alerts || 0),
+                             backgroundColor: css.getPropertyValue("--band-high").trim() }];
+  let alertChart = null, alertView = null;
+  if (alertsCanvas) {
+    alertChart = new Chart(alertsCanvas, {
+      type: "bar",
+      data: { labels: traffic.points.map(p => p.t), datasets: alertData() },
+      options: { maintainAspectRatio: false,
+                 layout: { padding: { bottom: 20 } },
+                 interaction: { mode: "index", intersect: false },
+                 plugins: { legend: { display: false } },
+                 scales: { x: xScale(),
+                           y: { ...alignY, beginAtZero: true, title: { display: true, text: `alerts per ${binLabel(seconds)}` },
+                                ticks: { precision: 0 } } } },
+    });
+    alertView = chartScroll(alertChart);
+    // Keep the two scrollers in step; a set to an equal value fires no event, so there is no loop.
+    const scrollers = [canvas, alertsCanvas].map(c => c.parentElement.parentElement.parentElement);
+    scrollers.forEach((el, i) => el.addEventListener("scroll", () => {
+      const other = scrollers[1 - i];
+      if (other.scrollLeft !== el.scrollLeft) other.scrollLeft = el.scrollLeft;
+    }));
+  }
 
   const binNote = document.getElementById("traffic-bin-note");
   let requestId = 0;
@@ -75,6 +107,13 @@ window.trafficChart = function (traffic, dataUnit, analysisId) {
     chart.options.scales.y.title.text = `${unitWord} per ${binLabel(seconds)}`;
     binNote.textContent = fresh.raised ? `Raised to ${fresh.seconds} s to keep the chart readable.` : "";
     view.refresh(reopened);
+    if (alertChart) {
+      alertChart.data.labels = chart.data.labels;
+      alertChart.data.datasets = alertData();
+      alertChart.options.scales.x.title.text = chart.options.scales.x.title.text;
+      alertChart.options.scales.y.title.text = `alerts per ${binLabel(seconds)}`;
+      alertView.refresh(reopened);
+    }
   };
 
   const fetchTraffic = url => {
@@ -84,13 +123,13 @@ window.trafficChart = function (traffic, dataUnit, analysisId) {
     }).catch(() => { /* leave the chart unchanged on error */ });
   };
 
-  document.addEventListener("live:updated", () => fetchTraffic(`/api/analyses/${analysisId}/traffic?seconds=${seconds}`));
+  document.addEventListener("live:updated", () => fetchTraffic(`/api/analyses/${analysisId}/traffic?seconds=${seconds}&${alertsQuery}`));
 
   settings = binSettings(canvas.closest(".chart-box"), {
     current: traffic.seconds,
     unit: "s",
     unitMin: 5,
-    onApply: s => fetchTraffic(`/api/analyses/${analysisId}/traffic?seconds=${s}`),
-    onReset: () => fetchTraffic(`/api/analyses/${analysisId}/traffic`),
+    onApply: s => fetchTraffic(`/api/analyses/${analysisId}/traffic?seconds=${s}&${alertsQuery}`),
+    onReset: () => fetchTraffic(`/api/analyses/${analysisId}/traffic?${alertsQuery}`),
   });
 };

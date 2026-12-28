@@ -4,6 +4,7 @@ Last updated: 2026-12-28
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-28] Home: cases to review first, band bar, Alerts over time above Traffic Volume on one time axis, bars in What was found, steps closed; 635 tests
 - [2026-12-28] AI page Regenerate and Completeness score, and the Settings rearrangement, approved and queued (docs only)
 - [2026-12-28] Evaluation page: Controlled comparison and Saved explanations tabs, one-line result per model, score bars with the target marked; 630 tests
 - [2026-12-28] AI page: explanation open by default, questions as tabs, Explain again button, one Evidence and prompt section, recent explanations when no analysis is selected; 625 tests

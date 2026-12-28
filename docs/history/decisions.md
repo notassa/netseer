@@ -12,6 +12,7 @@ Why past choices were made. Search it before changing a behaviour. `docs/CONCEPT
 - **Settings (approved 2026-12-28):** four tabs replace the collapsible sections chosen on 2026-12-03. Also approved: an alert when leaving a page or tab of Settings with unsaved changes (Stay / Leave without saving), Settings only; auto-logout is not held back by it.
 - **AI and Evaluation, second layout (approved 2026-12-28):** the AI answer is open by default, which replaces the collapsed "Model explanation and evidence". Evaluation gets two tabs with Controlled comparison first, because it is the FYP result.
 - **AI page and Settings (approved 2026-12-28, queued):** Regenerate for a current answer; the keyword score on the AI page, for the administrator only and called Completeness because it does not measure correctness; Settings keeps its four tabs and only moves fields.
+- **Home, third layout (approved 2026-12-28):** act-first order, review steps closed by default, and three visuals (cases by band, alerts over time, bars in What was found). An alerts chart is back on Home. No pie charts, gauges or overall risk score. The two time charts are stacked, not side by side as proposed, because at half width only half of a day was visible.
 
 ## Decisions to confirm at the demo
 Moved from `docs/progress.md` (2026-11-18). Rules that the owner confirmed belong in CONCEPTS.md; remove them here once confirmed.

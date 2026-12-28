@@ -132,6 +132,28 @@ html.menu-open .rail .brand-mini, .rail:has(:focus-visible) .brand-mini { opacit
 .home-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
 .home-side > h2 { margin: .5rem 0 0; }
 .home-side > div:not(.card) > h2:first-child { margin: .5rem 0 .75rem; }
+.home-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
+.home-main .card { margin-bottom: 0; }
+.home-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; margin-bottom: .5rem; }
+.home-head h1 { margin: 0; }
+.home-head .btn { margin-left: auto; }
+#home-steps summary { cursor: pointer; font-weight: 600; }
+.home-pair { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); margin-bottom: 1rem; }
+.home-pair .card { margin-bottom: 0; min-width: 0; }
+.home-analyses { margin-top: 1rem; }
+.home-analyses form { align-items: center; }
+.band-bar { display: flex; gap: 2px; height: 14px; margin-bottom: .6rem; }
+.band-bar a { min-width: 6px; border-radius: 3px; }
+.fill.critical { background: var(--band-critical); }
+.fill.high { background: var(--band-high); }
+.fill.medium { background: var(--band-medium); }
+.fill.low { background: var(--band-low); }
+.fill.note { background: var(--band-note); }
+.one-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.found-cases { display: flex; align-items: center; gap: .5rem; }
+.found-bar { display: inline-block; flex: 0 1 6rem; width: 6rem; height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.found-bar > span { display: block; height: 100%; }
+.found-wrap:not(.found-all) .found-extra { display: none; }
 @media (max-width: 939px) { .home-split { grid-template-columns: minmax(0, 1fr); } }
 .tabs { display: flex; flex-wrap: wrap; gap: .25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
 .tabs a { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .9rem; border-bottom: 3px solid transparent; margin-bottom: -1px; color: var(--muted); font-weight: 600; text-decoration: none; }

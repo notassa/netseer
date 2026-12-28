@@ -306,6 +306,7 @@ def test_home_shows_traffic_volume_not_alert_trend(analysed):
     assert "Traffic Volume" in page
     assert "Traffic Rate" not in page
     assert "Alert trend" not in page
+    assert 'id="alerts-time-chart"' in page and "Alerts over time" in page
 
 
 def test_traffic_volume_has_no_ingress_egress(analysed):
@@ -349,7 +350,8 @@ def test_format_total_bits_and_packets():
 def test_home_shows_total_traffic_not_alert_groups(analysed):
     client, _ = analysed
     page = client.get("/").text
-    assert "Total bytes" in page
+    stats = page.split('id="home-stats"', 1)[1].split("</p>", 1)[0]
+    assert " events" in stats and " alerts" in stats and re.search(r"\d (B|KB|MB|GB) ·", stats)
     assert "Alert groups" not in page
 
 
@@ -368,6 +370,37 @@ def test_traffic_series_raised_and_needs_reanalysis(tmp_path):
     conn.execute("INSERT INTO packet_stats(analysis_id, minute, packets, bytes) VALUES (1, '2026-10-21T10:00', 1, 1)")
     assert traffic_series(conn, 1)["needs_reanalysis"] is True
     conn.close()
+
+
+def test_traffic_series_with_alerts_counts_every_alert(tmp_path):
+    from datetime import datetime, timezone
+    from netseer.src.api.routers.alerts import traffic_series
+    path = tmp_path / "t.db"
+    db.init_db(path)
+    conn = db.connect(path)
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 't', 'offline', 'done', 'x')")
+    base = 1_800_000_000                                   # 2027-01-15 UTC, whole minute
+    for second in (base, base + 120):
+        conn.execute("INSERT INTO traffic_stats(analysis_id, second) VALUES (1, ?)", (second,))
+    stamps = [base - 600, base + 5, base + 6, base + 120, base + 900]     # one before, one after the traffic bins
+    for t in stamps:
+        iso = datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000000+0000")
+        conn.execute("INSERT INTO alerts(analysis_id, ts, raw_json) VALUES (1, ?, '{}')", (iso,))
+    plain = traffic_series(conn, 1)
+    assert all("alerts" not in p for p in plain["points"])
+    series = traffic_series(conn, 1, with_alerts=True)
+    assert sum(p["alerts"] for p in series["points"]) == len(stamps)
+    assert len(series["points"]) <= 2500 and len(series["points"]) > len(plain["points"])
+    assert series["points"][0]["alerts"] == 1 and series["points"][-1]["alerts"] == 1
+    conn.close()
+
+
+def test_traffic_api_alerts_parameter(analysed):
+    client, conn = analysed
+    conn.execute("INSERT INTO traffic_stats(analysis_id, second) VALUES (1, 1000000)")
+    conn.commit()
+    assert all("alerts" in p for p in client.get("/api/analyses/1/traffic?alerts=1").json()["points"])
+    assert all("alerts" not in p for p in client.get("/api/analyses/1/traffic").json()["points"])
 
 
 def test_data_unit_setting_persists_and_invalid_refused(analysed):
