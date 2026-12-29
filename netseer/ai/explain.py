@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from netseer.ai import prompt_maker
-from netseer.ai.llm_caller import LLMBackend, LLMError, OllamaBackend, Stopped, backend_for
+from netseer.ai.llm_caller import PROVIDERS, CloudBackend, LLMBackend, LLMError, OllamaBackend, Stopped, backend_for
 from netseer.ai.schemas import ExplainOutput
 from netseer.ai.verifier import parse, verify
 from netseer.src.database import db
@@ -99,8 +99,10 @@ def generate(conn: sqlite3.Connection, subject_id: int, intent: str, backend: LL
     if hit is not None:
         return hit["id"]
     system, user = prompt_maker.messages(evidence, intent)
-    # limits were measured on Ollama only and strict cloud schemas may reject them
-    schema = prompt_maker.output_schema(evidence, limited=isinstance(backend, OllamaBackend))
+    # strict cloud schemas may reject the limits; Ollama and json_object clouds (schema is prompt text only) get them
+    limited = isinstance(backend, OllamaBackend) or (
+        isinstance(backend, CloudBackend) and PROVIDERS[backend.provider]["format"] == "json_object")
+    schema = prompt_maker.output_schema(evidence, limited=limited)
     with _llm_lock:
         started = time.monotonic()
         raw = _chat(backend, system, user, schema, stop)

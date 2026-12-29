@@ -323,7 +323,7 @@ def test_candidate_export_o_ids_and_knowledge_version_gap(tmp_path, monkeypatch)
         assert any("SID without revision" in u for u in ev["unknowns"])
         prompt = (out / f"case1-{method}-candidate.prompt.txt").read_text()
         assert "operational" in prompt and "does not establish" in prompt
-        assert "(E#, K# or O#)" in prompt
+        assert "such as E1, K2 or O1" in prompt
         assert "snapshot_sha256" not in prompt and "match_reason" not in prompt and "contributing" not in prompt
 
 

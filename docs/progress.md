@@ -4,6 +4,7 @@ Last updated: 2026-12-29
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-29] New case prompt template: one line per JSON field, evidence first and task last, one line per evidence item, higher reply limits (also sent to DeepSeek); three-model rerun in progress
 - [2026-12-29] Data retention (90 days, Keep per session) and cases CSV export built; rewrite brief updated with the owner's three decisions
 - [2026-12-29] Report rewrite brief for the owner's IDE agent: `forme/NETSEER_REPORT_REWRITE.md`; the report text itself is not changed
 - [2026-12-29] Audit P4–P6: live port-scan counts carry over between intervals (one alert per source, host, transport and minute); faithfulness and rule-variety claims corrected in CONCEPTS A5.4 and A8

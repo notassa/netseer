@@ -62,6 +62,6 @@ def test_rag_bundles_export_prompts_and_evidence(scored, kb, tmp_path, monkeypat
         prompt = out / f"case{inc['id']}-{method}.prompt.txt"
         evidence = out / f"case{inc['id']}-{method}.evidence.json"
         assert prompt.exists() and evidence.exists()
-        assert "Evidence package" in prompt.read_text()
+        assert "EVIDENCE (facts about this case)" in prompt.read_text()
     source = Path(rag_bundles.__file__).read_text()
     assert "netseer.ai.llm_caller" not in source

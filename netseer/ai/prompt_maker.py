@@ -33,30 +33,27 @@ INTENTS = {
                   "Explain for an IT technician: signatures, ports, ATT&CK techniques and the scoring factors."),
 }
 
-_SYSTEM_PROMPT = """You explain network security alerts to non-experts for NetSeer.
-Rules:
-- Use ONLY the facts in the evidence package. Do not invent IP addresses, ports, numbers, dates or names.
-- Every claim and every recommended action must cite the IDs it relies on (E# or K#) in "refs".
-- Never say a device was compromised, hacked, infected or that an attack succeeded unless an E# fact says so.
-- Attribute sensor labels to the sensor. Use separate E# observations to establish attack intent or service impact.
-- {scope_rule}
-- Put what is not known in "uncertainty" (see "unknowns").
-- {risk_rule}
-- Plain language, about {max_words} words or fewer in total.
-Reply with JSON only, matching the schema."""
+SYSTEM_PROMPT = """You explain network security alerts to people who are not security experts.
 
-SSDP_RULE = ("This case consists of SSDP discovery: suggest read-only checks such as confirming that the "
-             "destination offers SSDP/UPnP.\n- ")
-SYSTEM_PROMPT = _SYSTEM_PROMPT.format(
-    scope_rule='{ssdp_rule}Keep every "reason", claim and text field to one short sentence. Do not list IDs in the '
-               'text; put IDs only in "refs".\n'
-               '- In "what_happened", use one or two short sentences to state, exactly as given: the case\'s total '
-               'alerts, and the largest alert group\'s source IP, destination IP, port and full rule name. The total '
-               'covers the whole case, not only that rule. Do not copy other facts without need. '
-               'Give at most 3 different actions.',
-    risk_rule='In "risk_explanation", restate NetSeer\'s band exactly as given ({band}); do not re-score it.',
-    max_words=250,
-)
+Use only the evidence in the user's message. Copy IP addresses, ports, numbers, dates and rule names exactly. \
+An alert shows what a sensor matched; it does not prove that a device was infected or that an attack worked.
+
+Write in plain, complete sentences. Fill the JSON fields like this:
+- summary: one sentence saying what was seen and on which device.
+- what_happened: one or two sentences with the total alerts in the case, then the source IP, destination IP, \
+port and rule name of the largest alert group.
+- why_it_matters: one sentence, in your own words, on what this kind of alert can mean for the owner. \
+Do not repeat the score here.
+- risk_explanation: one sentence that starts "NetSeer rates this case {band} because" and gives the reason \
+from the band fact.
+- uncertainty: one sentence on the most important thing that is not known.
+- recommended_actions: up to 3 different safe steps, checks first. "action" is the step. "reason" is a sentence \
+saying why it helps.
+- claims: up to 3 facts from the evidence that support the explanation.
+- refs: the IDs, such as E1 or K2, that support that item. Write IDs only in refs.{ssdp_rule}"""
+
+SSDP_RULE = ("\n\nThis case consists of SSDP discovery: suggest read-only checks such as confirming that the "
+             "destination offers SSDP/UPnP.")
 
 
 def _ts(value: str | None) -> str:
@@ -287,32 +284,42 @@ def cache_key(evidence: dict, intent: str, model: str) -> str:
 
 
 def messages(evidence: dict, intent: str) -> tuple[str, str]:
-    """(system prompt, user prompt) for one intent."""
-    instruction = INTENTS[intent][1]
-    package = {"facts": evidence["facts"], "unknowns": evidence["unknowns"],
-               "knowledge": [{k: item[k] for k in ("id", "kind", "key", "title", "text")}
-                             for item in evidence["knowledge"]]}
-    system = _system(evidence)
-    return system, f"{instruction}\n\nEvidence package:\n{json.dumps(package, ensure_ascii=False)}"
+    """(system prompt, user prompt) for one intent: evidence first, task last."""
+    # one line per value: evidence can hold attacker-controlled strings, and a line break must not forge "[E9]"
+    def one(text: str) -> str:
+        return " ".join(str(text).split())
+
+    parts = ["EVIDENCE (facts about this case)\n"
+             + "\n".join(f"[{f['id']}] {one(f['text'])}" for f in evidence["facts"])]
+    if evidence["unknowns"]:
+        parts.append("NOT KNOWN\n" + "\n".join(f"- {one(u)}" for u in evidence["unknowns"]))
+    if evidence["knowledge"]:
+        parts.append("BACKGROUND (general advice, not facts about this case)\n" + "\n".join(
+            f"[{k['id']}] {one(k['kind'])} {one(k['key'])}, {one(k['title'])}: {one(k['text'])}"
+            for k in evidence["knowledge"]))
+    parts.append(f"Task: {INTENTS[intent][1]}\nReply with the JSON object only.")
+    return _system(evidence), "\n\n".join(parts)
 
 
 def output_schema(evidence: dict | None = None, limited: bool = True) -> dict:
     """The JSON schema the backend must follow.
 
     Length and ref limits are kept in this schema only, not in pydantic, so stored and cloud replies still parse;
-    `limited` returns those limits (Ollama), else the plain schema (strict cloud).
+    `limited` returns those limits (Ollama, and json_object clouds where the schema is only prompt text),
+    else the plain schema (strict cloud).
     """
     schema = ExplainOutput.model_json_schema()
     if evidence is None or not limited:
         return schema
     props = schema["properties"]
-    props["summary"]["maxLength"] = 120
-    for field in ("what_happened", "why_it_matters", "risk_explanation", "uncertainty"):
-        props[field]["maxLength"] = 200
+    props["summary"]["maxLength"] = 240
+    for field, limit in (("what_happened", 450), ("why_it_matters", 350), ("risk_explanation", 350),
+                         ("uncertainty", 300)):
+        props[field]["maxLength"] = limit
     defs = schema["$defs"]
-    defs["Action"]["properties"]["action"]["maxLength"] = 100
-    defs["Action"]["properties"]["reason"]["maxLength"] = 160
-    defs["Cited"]["properties"]["text"]["maxLength"] = 160
+    defs["Action"]["properties"]["action"]["maxLength"] = 220
+    defs["Action"]["properties"]["reason"]["maxLength"] = 260
+    defs["Cited"]["properties"]["text"]["maxLength"] = 260
     props["recommended_actions"]["maxItems"] = 3
     props["claims"]["maxItems"] = 3
     ids = [item["id"] for item in evidence["facts"] + evidence["knowledge"]]

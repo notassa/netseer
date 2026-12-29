@@ -38,8 +38,8 @@ OPERATIONAL_NOTE = ("Operational context (O# items) is only observed traffic: it
 
 _KNOWLEDGE_PROMPT_KEYS = ("id", "kind", "key", "title", "text")
 _OPERATIONAL_PROMPT_KEYS = ("id", "type", "timestamp", "endpoints", "data")
-_CITE_RULE = "(E# or K#)"
-_CITE_RULE_CANDIDATE = "(E#, K# or O#)"
+_CITE_RULE = "such as E1 or K2"
+_CITE_RULE_CANDIDATE = "such as E1, K2 or O1"
 
 
 def _evidence(conn: sqlite3.Connection, case_id: int, intent: str, method: str) -> dict:

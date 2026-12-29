@@ -205,15 +205,13 @@ Index every `analysis_id` column. All pages read through `analysis_id`. Interpre
 - **confidence.py:** `REQUIRED[intent]` knowledge kinds and `score(items, intent, missing_sids)` → `{score 0–3, reasons, gaps}` (CONCEPTS A6). `build_evidence` / `build_analysis_evidence(…, intent, method)` add `retrieval {method, kb_version, score, reasons}` and one `Evidence gap: …` unknown per gap; the prompt sends knowledge as id, kind, key, title, text only.
 - **K1 evaluator:** `python -m netseer.eval.rag_bundles --db <snapshot.db> --case <id> --intent <intent> --eve <snapshot.json> --out <private-directory>`. Supply the offline case and the corresponding pinned EVE file from one Suricata run. The evaluator exports candidate evidence and prompts for exact, BM25 and combined retrieval with generation disabled. Retain the files privately because the mandatory case facts contain network identifiers. Omitting `--eve` selects the baseline exporter.
 - **G1 evaluator:** add `--guidance` to the K1 command to export guidance request and result JSON for each retrieval method. With `--guidance-reply <file>`, the combined method checks that saved JSON reply against the request. Use `--guidance-observations 0` through `5` to vary the operational item budget. The default is five. Each request binds the reply to its case membership, evidence and policy. The candidate evaluates replies offline and uses deterministic guidance when a reply is absent or rejected. Keep the results with their case evidence exports so observation IDs resolve to source records.
-- **System prompt rules:**
-  - Plain language; use ONLY the evidence.
-  - Cite `E#`/`K#` in `refs`.
-  - Never claim compromise or success unless the evidence says so.
-  - Attribute sensor labels to the sensor. For the single-group SSDP discovery case (A4), use the discovery observation, preserve uncertainty about intent and impact, and suggest read-only checks.
-  - Put unknowns in `uncertainty`.
-  - Restate (don't re-score) the band.
-  - In `what_happened`, state the case's total alerts and the largest alert group's source IP, destination IP, port and full rule name.
-  - About 250 words or fewer.
+- **System prompt (2026-12-29):** plain language; use only the evidence; copy addresses, ports, numbers, dates and rule names exactly; an alert does not prove infection or a successful attack. Then one line per JSON field, because Ollama applies the schema as a grammar and never shows it to the model:
+  - `what_happened`: the case's total alerts and the largest alert group's source IP, destination IP, port and rule name.
+  - `why_it_matters`: in the model's own words. `risk_explanation`: restates the band, never re-scores it. `uncertainty`: the most important unknown.
+  - At most 3 actions (checks first) and 3 claims; evidence IDs only in `refs`.
+  - The single-group SSDP discovery case (A4) adds one line asking for read-only checks.
+- **User message:** plain text, evidence first and task last: `EVIDENCE` (`[E1] …`), `NOT KNOWN`, `BACKGROUND` (`[K1] kind key, title: text`), `Task:`. Each value is collapsed to one line, so a line break in network data cannot forge an evidence line.
+- **Reply limits (characters):** summary 240, what_happened 450, why_it_matters and risk_explanation 350, uncertainty 300, action 220, reason and claim 260. Sent to Ollama and to `json_object` clouds (DeepSeek); OpenAI and Claude get the plain schema.
 - **verifier.py:** checks 1–5 inline (CONCEPTS A8) → `verification_json = {passed, flags[]}`.
 - Cache interpretations by `prompt_maker.cache_key` (evidence package, system prompt, intent template, model, `verifier.VERIFIER_VERSION`; stored in the `evidence_hash` column). `explain.status` treats a cloud backend without a key as no cache hit. Generate in the background; `cli.py pregen <id> --top 5` pre-generates for demos.
 

@@ -2,6 +2,11 @@
 
 Why past choices were made. Search it before changing a behaviour. `docs/CONCEPTS.md` wins when they disagree. Owner questions still open are listed in `docs/RAD-PLAN.md`.
 
+## Case prompt template and second local model (owner, 2026-12-29)
+- **Template:** one line per JSON field, evidence first, task last. Sources: [Ollama](https://docs.ollama.com/capabilities/structured-outputs) advises passing the schema in the prompt too; [Harada et al.](https://arxiv.org/abs/2509.21051) report that following degrades as instructions increase; [Liu et al.](https://arxiv.org/abs/2307.03172) report best use of the start and end of a prompt. No source gives one best template for this task.
+- **No worked example in the prompt:** `llama3.2:3b` has copied prompt text into its advice before (SSDP rule, 2026-12-26).
+- **`qwen2.5:3b`:** evaluation only, as a second local model; `llama3.2:3b` stays the default.
+
 ## Report questions, CSV export and data retention (owner, 2026-12-29)
 - **Built:** cases CSV export (report FR21) and data retention (part of FR16): 90 days, with an exemption per session. New column `analyses.kept_at`.
 - **90 days:** [CIS Controls v8.1, Safeguard 8.10](https://cas.docs.cisecurity.org/en/latest/source/Controls8/) sets 90 days as the minimum for audit logs. NIST SP 800-92 was considered but no retention period could be read from it, so it is not cited.
