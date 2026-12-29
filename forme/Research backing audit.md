@@ -2,6 +2,8 @@
 
 Date: 2026-12-28. Scope: NetSeer as built (commit `d1e12e1`, risk model A5-2.2), checked against its cited sources. The audit itself changed nothing in the app, `docs/CONCEPTS.md` or the report. Step 1 of section 9 was fixed afterwards, on 2026-12-28.
 
+**Rewriting the report?** Give the agent `forme/NETSEER_REPORT_REWRITE.md`. It is complete on its own; this audit is the background.
+
 ## Verdict
 
 - **The scoring numbers are real.** Almost every ACP and scoring number matches a source I opened today. Most of those sources are vendor documents or rule code, not research papers.
@@ -30,9 +32,9 @@ A source makes a rule defensible. It does not make it accurate.
 | P1 | **Chapter 4 describes the old model.** It has rules R2–R4, OWASP factors L1–L5 and device risk 0.216. The app uses A5-2.2. | An examiner comparing report and app finds two different systems. | Rewrite §4.4.4–4.4.6 and the worked example (36.44). |
 | P2 | **The current model's sources are not in the report.** Valeur, Debar, Microsoft Sentinel and Security Onion appear nowhere in the chapters. Elastic appears only as a compared product. | The scoring looks unsourced, although it is not. | Add E1–E5, S1, M1, M2, M4, W1, S2, D1 and V1 from `rules.py` to the reference list. |
 | P3 | **Fixed 2026-12-28.** **Wrong DOI for Liu et al. (2022), RAPID.** `10.1145/3564625.3567993` opens a paper on reverse engineering tools. | It looks like an invented citation. | Change it to `10.1145/3564625.3567997` (checked on Crossref). |
-| P4 | **Faithfulness score is claimed but not built.** CONCEPTS A8 item 6 says it is "run in evaluation only". No code in `netseer/` computes it. | A claimed feature with no evidence. | Say it is a manual reviewer measure, not yet done, or build it. |
-| P5 | **"Rule variety beats severity" does not hold for Suricata.** CONCEPTS A5.4 cites Uetz et al. for this. See the table below. | The device score's main change (each rule counts once) rests on it. | Reword the claim. Rely on your own measurement and state its limits. |
-| P6 | **The live port scan check is not the cited rule.** Elastic counts ports over one minute. Live mode sees only one interval at a time (30 s by default), so a scan can be split and missed. | Live and offline can give different results for the same traffic. | Keep counts between intervals, or state the limit in the report. |
+| P4 | **Fixed 2026-12-29** (wording). **Faithfulness score is claimed but not built.** CONCEPTS A8 item 6 says it is "run in evaluation only". No code in `netseer/` computes it. | A claimed feature with no evidence. | Say it is a manual reviewer measure, not yet done, or build it. |
+| P5 | **Fixed 2026-12-29** (wording). **"Rule variety beats severity" does not hold for Suricata.** CONCEPTS A5.4 cites Uetz et al. for this. See the table below. | The device score's main change (each rule counts once) rests on it. | Reword the claim. Rely on your own measurement and state its limits. |
+| P6 | **Fixed 2026-12-29** (code and test). **The live port scan check is not the cited rule.** Elastic counts ports over one minute. Live mode sees only one interval at a time (30 s by default), so a scan can be split and missed. | Live and offline can give different results for the same traffic. | Keep counts between intervals, or state the limit in the report. |
 
 Uetz et al. (2026), Table 4, AUROC on their three Suricata datasets (0.5 = chance):
 
@@ -70,7 +72,7 @@ Over all eight datasets variety does win, 0.87 against 0.72. The paper tested wi
 | Shared-host finding | Adapted | Debar & Wespi, Situations 2-2 and 2-3; Valeur §4.9. Both confirmed |
 | Finding limits: 2 peers, priority 1–2, internal only, 5 hours | Own choice | Already stated in `rules.py` |
 | Multi-tactic host: 2 rules, 3 tactics, 8 hours, score 73 | Adapted | Matches Elastic's rule exactly, but that rule is tagged for endpoint alerts. Only 28,040 of 109,263 rules (26%) carry an ATT&CK tactic, so it often cannot fire |
-| Port scan: 50 ports or 5 sensitive ports in 1 minute, Low | Backed offline | Matches Elastic's rule, including the port list. Elastic marks it "Noise: High". Live: see P6 |
+| Port scan: 50 ports or 5 sensitive ports in 1 minute, Low | Backed offline | Matches Elastic's rule, including the port list. Elastic marks it "Noise: High". Live counts now carry over between intervals (P6) |
 | Checksum alerts left out | Adapted | Wireshark and Suricata explain the cause. Leaving them out is your choice, already stated |
 | ET SCAN rules read as `attempted-recon` | Own choice | No source given |
 | SSDP title and wording rules | Own choice | Built for one reported case |
@@ -85,7 +87,7 @@ Over all eight datasets variety does win, 0.87 against 0.72. The paper tested wi
 | Case band = highest alert severity | Backed | Microsoft Defender. That page is now marked legacy, so save a dated copy |
 | Device formula, power 1.5 | Backed | Elastic documentation and Kibana source |
 | Each rule counts once | Adapted | NetSeer's change. See P5 |
-| Highest 10,000 alerts | Adapted | The Elastic documentation says 10,000, but Kibana's `main` code now defaults to **500**. The effect is small: the example gives 36.44 or 37.44. Cite a fixed Kibana version, not `main` |
+| Highest 10,000 alerts | Backed by Kibana 9.0.0 | The Elastic documentation says 10,000, but Kibana's `main` code now defaults to **500**. The effect is small: the example gives 36.44 or 37.44. Cite Kibana 9.0.0: its code has the divisor 2.5924 for 10,000 inputs, the same as NetSeer (checked 2026-12-29) |
 | 30-day look-back | Backed | Elastic default |
 | Levels 20/40/70/90 | Adapted | Numbers from Elastic, names from OCSF 1.2.0. See A3 and A4 |
 | Worked example, 36.44 | Backed | Recalculated. Elastic prints 36.16 because its example divides by the full series (2.612) |
@@ -174,12 +176,12 @@ Over all eight datasets variety does win, 0.87 against 0.72. The paper tested wi
 | Step | Work | Who |
 |---|---|---|
 | 1 | **Done 2026-12-28.** Fix the Liu DOI, the "idle timeout" wording and the missing SUS citation | Agent, small |
-| 2 | Rewrite Chapter 4 for A5-2.2 and add its sources (P1, P2) | Agent, then you review |
-| 3 | Correct the claims in CONCEPTS A5.4 and A8 (P4, P5) | Agent, after your approval |
+| 2 | Rewrite the report for A5-2.2 and add its sources (P1, P2), using `NETSEER_REPORT_REWRITE.md` | Agent, then you review |
+| 3 | **Done 2026-12-29.** Correct the claims in CONCEPTS A5.4 and A8 (P4, P5) | Agent |
 | 4 | Add a limitations table to the report from A1–A11 | Agent |
 | 5 | Episode labels, reference answers, expert ratings | Independent reviewer |
 | 6 | Playbook review or mapping (A10) and mitigation choice (A11) | Expert, then agent |
-| 7 | Live port scan fix (P6) | Agent, after your approval |
+| 7 | **Done 2026-12-29.** Live port scan fix (P6) | Agent |
 | 8 | Window and cut-off tests (A3, A5) on a **new** labelled capture | Later, or future work |
 
 To start one, write for example `- next: audit step 2` in `dump.md`.

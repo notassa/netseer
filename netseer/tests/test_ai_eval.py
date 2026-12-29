@@ -1,4 +1,4 @@
-"""Evaluation-only keyword score and mutation test (CONCEPTS A8 faithfulness)."""
+"""Evaluation-only keyword score and mutation test (CONCEPTS A8)."""
 
 from __future__ import annotations
 

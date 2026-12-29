@@ -14,7 +14,7 @@ import logging
 import subprocess
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +40,9 @@ MESSAGES = {
 UNIT_DOWN = "Suricata is not running, so nothing is being captured. Stop this session and open a new one if this stays."
 UNIT_OK_S = 60  # the unit restarts itself every few seconds and looks active while loading, so only a minute without a failure clears the warning
 
+# shortcut: a flow logged later than this after it started is counted alone; raise it if long flows matter to the scan check.
+SCAN_KEEP_MIN = 10
+
 _rx: dict[int, int] = {}             # session → mirror rx_packets at the last poll
 _inode: dict[int, int] = {}          # session → inode of its eve.json at the last read (rotation check)
 _last_tick: dict[int, float] = {}
@@ -47,6 +50,7 @@ _last_tick: dict[int, float] = {}
 _evidence: dict[int, NetEvidence] = {}   # session → network evidence of all ticks so far
 _unit_down: dict[int, float] = {}        # session → monotonic time its capture unit was last seen down
 _names: dict[int, dict[str, Any]] = {}  # session → the logger's name tables, so names outlive their tick
+_scans: dict[int, dict[tuple, list]] = {}  # session → the logger's port-scan counts of the last SCAN_KEEP_MIN minutes
 _acp_due: set[int] = set()               # sessions whose ACP 3–6 still needs running after the tick committed
 _lock = threading.Lock()              # one advance/tick pass at a time (monitor thread and Stop button)
 
@@ -232,7 +236,7 @@ def stop(conn, data_dir: Path, analysis_id: int) -> None:
         conn.execute("UPDATE analyses SET status = 'stopped', stopped_at = ?, error = ? WHERE id = ?",
                      (db.utcnow(), error, analysis_id))
         db.audit(conn, None, "live_stopped", f"analysis {analysis_id}")
-        for state in (_rx, _inode, _last_tick, _evidence, _unit_down, _names):
+        for state in (_rx, _inode, _last_tick, _evidence, _unit_down, _names, _scans):
             state.pop(analysis_id, None)
         _acp_due.discard(analysis_id)
 
@@ -270,12 +274,17 @@ def _new_lines(eve: Path, offset: int, analysis_id: int) -> tuple[list[str], int
     return [line.decode("utf-8", errors="replace") for line in data[:end].splitlines()], offset + end
 
 
-def tick(conn, data_dir: Path, analysis_id: int) -> int:
-    """Tail the session's eve.json: logger over the new lines, then network discovery and ACP 3–6; returns the number of new lines.
+def _recent_scans(scans: dict[tuple, list]) -> dict[tuple, list]:
+    """The port-scan counts within SCAN_KEEP_MIN minutes of the newest one, so a long session stays small."""
+    if not scans:
+        return {}
+    newest = max(minute for *_, minute in scans)
+    oldest = (datetime.fromisoformat(newest) - timedelta(minutes=SCAN_KEEP_MIN)).strftime("%Y-%m-%dT%H:%M")
+    return {key: probe for key, probe in scans.items() if key[3] >= oldest}
 
-    shortcut: the port-scan check sees one interval's flows at a time, so a scan slower than SCAN_MIN_PORTS
-    ports per interval is missed; keep probe counts across ticks if that matters.
-    """
+
+def tick(conn, data_dir: Path, analysis_id: int) -> int:
+    """Tail the session's eve.json: logger over the new lines, then network discovery and ACP 3–6; returns the number of new lines."""
     row = conn.execute("SELECT eve_offset, lan_if FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
     discovery.import_scan(conn, analysis_id, eve_dir(data_dir, analysis_id), str(app_config("oui_csv")))
     lines, offset = _new_lines(eve_dir(data_dir, analysis_id) / "eve.json", row["eve_offset"], analysis_id)
@@ -292,6 +301,8 @@ def tick(conn, data_dir: Path, analysis_id: int) -> int:
     log = EveLogger(analysis_id, parse_networks(analysis_lan(conn, analysis_id)), str(app_config("oui_csv")),
                     load_classtypes(classification_file()), own_ips=own_ips(conn, row["lan_if"]),
                     own_host=own_identity(), own_scan=_own_scan(data_dir, analysis_id), own_tx=False,
+                    # a copy: a failed tick must not keep its counts or mark an unsaved alert as raised
+                    _scan={key: [first, set(ports), raised] for key, (first, ports, raised) in _scans.get(analysis_id, {}).items()},
                     **names)
     conn.execute("BEGIN IMMEDIATE")       # finish() reads before it writes, see EveLogger.finish
     try:
@@ -303,6 +314,7 @@ def tick(conn, data_dir: Path, analysis_id: int) -> int:
     except Exception:
         conn.execute("ROLLBACK")
         raise
+    _scans[analysis_id] = _recent_scans(log._scan)
     if log.n_alerts:
         _acp_due.add(analysis_id)
     oui.online_vendors(conn, analysis_id)

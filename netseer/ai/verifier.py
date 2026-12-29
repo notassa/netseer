@@ -2,7 +2,7 @@
 
 1 schema (pydantic), 2 citations, 3 entities (IPs, ports, SIDs, CVEs, ATT&CK IDs, counts, timestamps),
 4 overclaim (compromise or success asserted without evidence), 5 risk consistency (the band restated unchanged).
-Check 6 (faithfulness) runs in evaluation only.
+Faithfulness is not checked here: it is a planned human-reviewer measure (CONCEPTS A8).
 """
 
 from __future__ import annotations

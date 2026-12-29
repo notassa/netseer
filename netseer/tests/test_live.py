@@ -779,3 +779,46 @@ def test_reprocess_reimports_scan_only_devices_with_mac(conn, tmp_path):  # noqa
                        "WHERE analysis_id = 2 AND ip = '10.0.0.9'").fetchone()
     assert row is not None and row["mac"] == "aa:bb:cc:dd:ee:ff"
     assert (row["type"], row["criticality"], row["attributed"]) == ("server", 3, 1)
+
+
+def _probe(eve, ports, minute=0):
+    """Append one internal TCP flow per port, all started in the given clock minute."""
+    ts = f"2026-10-22T10:{minute:02d}:00.0+0000"
+    with open(eve, "a") as fh:
+        for port in ports:
+            fh.write(json.dumps({"timestamp": ts, "event_type": "flow", "src_ip": "10.0.0.5", "dest_ip": "10.0.0.6",
+                                 "proto": "TCP", "src_port": 40000, "dest_port": port,
+                                 "flow": {"start": ts, "end": ts, "pkts_toserver": 1, "pkts_toclient": 1}}) + "\n")
+
+
+def test_port_scan_split_over_ticks_raises_one_alert(conn, tmp_path, monkeypatch):  # noqa: F811
+    from netseer.src.engine.logger import SCAN_SID, EveLogger
+    eve = _live_eve(conn, tmp_path, 41)
+    scans = lambda: [r[0] for r in conn.execute(  # noqa: E731
+        "SELECT signature FROM alerts WHERE analysis_id = 41 AND sid = ?", (SCAN_SID,))]
+    _probe(eve, range(1000, 1030))
+    live.tick(conn, tmp_path, 41)
+    assert scans() == []
+
+    _probe(eve, range(1030, 1060))
+    real = EveLogger._write_rows
+    monkeypatch.setattr(EveLogger, "_write_rows", lambda self, conn: (_ for _ in ()).throw(RuntimeError("boom")))
+    with pytest.raises(RuntimeError, match="boom"):
+        live.tick(conn, tmp_path, 41)
+    monkeypatch.setattr(EveLogger, "_write_rows", real)
+    assert scans() == []
+    live.tick(conn, tmp_path, 41)                                # the failed tick is retried with the first tick's counts
+    assert scans() == ["NETSEER Port scan: 60 ports probed"]
+
+    _probe(eve, range(1060, 1090))
+    live.tick(conn, tmp_path, 41)
+    assert len(scans()) == 1                                     # same source, target and minute: no second alert
+    _probe(eve, range(1000, 1050), minute=1)
+    live.tick(conn, tmp_path, 41)
+    assert len(scans()) == 2                                     # the next minute is a new scan
+
+
+def test_recent_scans_drops_old_minutes():
+    old, new = ("a", "b", "TCP", "2026-10-22T09:54"), ("a", "b", "TCP", "2026-10-22T10:05")
+    assert live._recent_scans({old: ["x", {1}, False], new: ["y", {2}, True]}) == {new: ["y", {2}, True]}
+    assert live._recent_scans({}) == {}

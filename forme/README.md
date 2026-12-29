@@ -14,6 +14,7 @@ Agents work from `docs/`. This folder is yours.
 Your data: dataset in `~/netseer-data/ait-webserver/`, report evidence in `~/netseer-data/evidence/`, database backup from before the merged import in `~/netseer-data/backup/`, which links to the second drive (`/mnt/storage/netseer/backup/`). Each file is on one disk only, so keep a copy elsewhere.
 
 ## Files
+- `NETSEER_REPORT_REWRITE.md`: **give this to the IDE agent** to rewrite the report. Whole system, sources, allowed numbers, changes per chapter. Part 11 has five questions for you.
 - `Research backing audit.md`: which features have a source, which are your own choice, and what to fix first.
 - `Expert worksheet.md` / `.docx`: give this to the expert.
 - `Facilitator guide.md`: your steps for the expert session.

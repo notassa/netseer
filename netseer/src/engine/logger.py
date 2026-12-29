@@ -300,7 +300,7 @@ class EveLogger:
     _mdns_names: dict[str, str] = field(default_factory=dict)    # IP → name, from mDNS responses
     _web_named: set[str] = field(default_factory=set)            # external IPs named by HTTP/TLS, which DNS never replaces
     _protos: dict[tuple[str, str, str], list[int]] = field(default_factory=dict)   # (ip, kind, name) → [flows, packets, bytes]
-    _scan: dict[tuple[str, str, str, str], list] = field(default_factory=dict)   # (src, dest, proto, minute) → [first start, probed ports]
+    _scan: dict[tuple[str, str, str, str], list] = field(default_factory=dict)   # (src, dest, proto, minute) → [first start, probed ports, alert raised]
     evidence: NetEvidence = field(default_factory=NetEvidence)   # subnet/VLAN evidence and map links (A17)
 
     def _internal(self, ip: str | None) -> bool:
@@ -448,7 +448,7 @@ class EveLogger:
         if (event.get("proto") in ("TCP", "UDP") and event.get("dest_port") is not None and start
                 and self._internal(event.get("src_ip"))):
             probe = self._scan.setdefault(
-                (event.get("src_ip"), event.get("dest_ip"), event.get("proto"), start[:16]), [start, set()])
+                (event.get("src_ip"), event.get("dest_ip"), event.get("proto"), start[:16]), [start, set(), False])
             probe[0] = min(probe[0], start)
             probe[1].add(int(event["dest_port"]))
         if start:
@@ -588,10 +588,14 @@ class EveLogger:
         An internal source reaching >= SCAN_MIN_PORTS distinct ports, or >= SCAN_MIN_SENSITIVE
         sensitive ports, on one host within the same clock minute over one transport raises one
         alert. Suricata has no port-scan tracker, and ET SCAN rules mostly need $EXTERNAL_NET →
-        $HOME_NET. shortcut: a scan slower than SCAN_MIN_PORTS ports per minute is missed; live
-        mode sees one interval's flows at a time.
+        $HOME_NET. Live mode carries `_scan` from tick to tick, so its title counts the ports
+        seen when the limit was reached. shortcut: a scan slower than SCAN_MIN_PORTS ports per
+        minute is missed; add a longer window if that matters.
         """
-        for (src, dest, proto, _minute), (first, ports) in self._scan.items():
+        for (src, dest, proto, _minute), probe in self._scan.items():
+            first, ports, raised = probe
+            if raised:
+                continue
             sensitive = len(ports & SENSITIVE_PORTS)
             if len(ports) < SCAN_MIN_PORTS and sensitive < SCAN_MIN_SENSITIVE:
                 continue
@@ -605,6 +609,7 @@ class EveLogger:
                                "metadata": {"mitre_tactic_id": ["TA0007"], "mitre_technique_id": ["T1046"]}},
                      "netseer": {"ports": sorted(ports)[:100]}}
             self._alerts.append(self._alert_row(event, first, json.dumps(event)))
+            probe[2] = True
 
     def finish(self, conn: sqlite3.Connection) -> None:
         """Write remaining alerts, devices and packet statistics, and update the analysis counters."""

@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-28)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 651 passed (2026-12-28, `docs/history/build-record.md`).
+- **Last recorded full test run:** 653 passed (2026-12-29, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -42,7 +42,7 @@ Scrapped by the owner 2026-12-27, don't build: analyse only on click, a 100 GB c
 Earlier items 1–10 were finished 2026-12-26 and cleared 2026-12-27; results are in `report/REVISION-NOTES.md`, evidence paths in `docs/history/build-record.md`.
 
 **Still open from the finished items** (not queued):
-- The report text still describes the old ACP model (A5-1.2), not A5-2.2.
+- The report text still describes the old ACP model (A5-1.2), not A5-2.2. Rewrite brief for the owner's IDE agent: `forme/NETSEER_REPORT_REWRITE.md`.
 - The lecturer has to fill in `forme/Answer sheet.md` before reading `forme/Rating form.md`.
 - NetSeer's own port scan alert has no Suricata record, so it gets no related records (K1).
 - The local model's advice quality is still weak.
