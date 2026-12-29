@@ -679,7 +679,7 @@ The P0/P1 comparison, the 14.5 s ACP benchmark, "209 cases", "795 cases", "84.5%
 
 - **Abstrak and Abstract:** replace "inspectable risk factors" ("faktor risiko yang boleh diperiksa") with a statement that cases are ranked by published severity rules and keep a stored score breakdown. Mention the main measured result with its limit: on one held-out day 95.8% of malicious cases were ranked Medium or above, while the High band did not separate malicious from benign cases. The Malay and English versions must say the same.
 - **"Planned" wording:** alert prioritisation has been measured. Explanation quality has not. Separate the two.
-- **§1.5:** keep the objectives.
+- **§1.5:** keep the objectives. Objective iii was replaced by the owner on 2026-12-29; use the wording in `report/src/01_front_ch1.txt`.
 - **§1.6:** offline input also includes an eve.json import.
 - **§1.7:** keep, but replace "enables non-expert users to make informed security decisions" with "is intended to help", since no user study has been done.
 - **§1.8:** Chapter 5 does not report user comprehension. State what it does report.

@@ -10,6 +10,7 @@ Usage:
 (retrieval on) explanation per case; it refuses the live database and resumes by skipping runs already recorded.
 `form` blinds the runs into a rating sheet whose case ids, variant names and interpretation ids are hidden.
 `compare` scores saved runs from one or more models into a single results file.
+Assessor sheets for the human measures are written by `python -m netseer.eval.assessment`.
 """
 
 from __future__ import annotations
@@ -167,16 +168,34 @@ def _explanation(output: dict) -> str:
     return "\n".join(lines)
 
 
-def _form(args: argparse.Namespace) -> int:
-    """Write the blinded rating form and its key; 1 if a case lacks one of the two variants."""
-    runs = json.loads(Path(args.runs).read_text())
+def blinded(runs: list[dict], seed: int) -> list[dict]:
+    """Shuffle cases and variants with `seed`: [{number, case_id, A: run, B: run}]; ValueError if a variant is missing."""
     by_case: dict[int, dict[str, dict]] = {}
     for r in runs:
         by_case.setdefault(r["case_id"], {})[r["variant"]] = r
     missing = sorted(cid for cid, variants in by_case.items()
                      if not (VARIANTS[0] in variants and VARIANTS[1] in variants))
     if missing:
-        print(f"Cases missing a variant in {args.runs}: {', '.join(map(str, missing))}", file=sys.stderr)
+        raise ValueError(", ".join(map(str, missing)))
+    rng = random.Random(seed)
+    case_ids = list(by_case)
+    rng.shuffle(case_ids)
+    cases: list[dict] = []
+    for number, cid in enumerate(case_ids, 1):
+        order = list(VARIANTS)
+        rng.shuffle(order)
+        cases.append({"number": number, "case_id": cid,
+                      "A": by_case[cid][order[0]], "B": by_case[cid][order[1]]})
+    return cases
+
+
+def _form(args: argparse.Namespace) -> int:
+    """Write the blinded rating form and its key; 1 if a case lacks one of the two variants."""
+    runs = json.loads(Path(args.runs).read_text())
+    try:
+        cases = blinded(runs, args.seed)
+    except ValueError as exc:
+        print(f"Cases missing a variant in {args.runs}: {exc}", file=sys.stderr)
         return 1
     conn = _readonly(args.db)
     try:
@@ -186,20 +205,15 @@ def _form(args: argparse.Namespace) -> int:
                            for r in runs}
     finally:
         conn.close()
-    rng = random.Random(args.seed)
-    case_ids = list(by_case)
-    rng.shuffle(case_ids)
     key_cases: list[dict] = []
     lines = ["# Rating sheets", ""]
-    for number, cid in enumerate(case_ids, 1):
-        order = list(VARIANTS)
-        rng.shuffle(order)
-        a, b = order
-        runs_a, runs_b = by_case[cid][a], by_case[cid][b]
-        key_cases.append({"number": number, "case_id": cid, "band": runs_a["band"],
-                          "A": {"variant": a, "interpretation_id": runs_a["interpretation_id"]},
-                          "B": {"variant": b, "interpretation_id": runs_b["interpretation_id"]}})
-        evidence = interpretations[by_case[cid]["R3"]["interpretation_id"]]["evidence"]
+    for c in cases:
+        number, runs_a, runs_b = c["number"], c["A"], c["B"]
+        key_cases.append({"number": number, "case_id": c["case_id"], "band": runs_a["band"],
+                          "A": {"variant": runs_a["variant"], "interpretation_id": runs_a["interpretation_id"]},
+                          "B": {"variant": runs_b["variant"], "interpretation_id": runs_b["interpretation_id"]}})
+        r3 = runs_a if runs_a["variant"] == "R3" else runs_b
+        evidence = interpretations[r3["interpretation_id"]]["evidence"]
         lines.append(f"## Case {number}")
         lines.append("")
         lines.append("**Facts**")

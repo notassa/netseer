@@ -19,7 +19,7 @@ This project aims to develop an AI-assisted explainable alert interpretation sys
 @list
 i. To investigate the difficulties of interpreting intrusion detection alerts and the post-detection processing methods relevant to small-network contexts.
 ii. To develop a web-based system that applies Alert-Context Processing (ACP), Retrieval-Augmented Generation (RAG) and LLM-assisted interpretation in order to present Suricata alerts as understandable explanations for users.
-iii. To evaluate the developed system in terms of alert prioritisation performance, RAG output accuracy, robustness to injected errors and recommendation quality, using the labelled CTU-SME-11 network capture, while benchmarking the RAG-assisted explanations against the same LLM without retrieval.
+iii. To evaluate the developed system in terms of alert volume reduction, retrieval effectiveness, explanation quality (faithfulness, factual correctness, completeness and citation precision), and response time using alert cases generated from the CTU-SME-11 dataset, by comparing RAG-assisted interpretations against the same language model without retrieval.
 @endlist
 @h2 1.6 Scope of the Study
 @bullets

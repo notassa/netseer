@@ -4,6 +4,7 @@ Last updated: 2026-12-29
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-29] Objective iii replaced by the owner; `netseer.eval.assessment` exports blinded sheets for the human-judged RAG measures; scores on Evaluation and AI renamed Keyword completeness, with a note that it is not factual accuracy; 693 tests
 - [2026-12-29] Alerts Overview: time charts in Home's bar style, three compact rows (1,498 → 1,139 px at 1920 px, 1,719 → 1,139 px at 1366 px, UNSW-17), Rarest signatures shows 5 with all 10 in a pop-up; Case ID added to Saved explanations and to a finding's linked cases; 685 tests
 - [2026-12-29] Home: five count tiles and a two-column layout (1,986 → 1,491 px at 1920 px wide); default tabs are now Overview (Alerts), Map (Devices) and Saved explanations (Evaluation); 682 tests
 - [2026-12-29] AI page and Evaluation → Saved explanations show only the analysis selected in the header, and Evaluation now has the header picker; Settings: tab renamed AI & TI, local model picked from the installed Ollama models; 677 tests

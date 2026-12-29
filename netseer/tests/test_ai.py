@@ -707,7 +707,7 @@ def test_completeness_is_admin_only_and_never_breaks_the_page(case, monkeypatch)
     _generate(conn, inc, "explain_simple", monkeypatch)
     url = f"/ai?case={inc['id']}&intent=explain_simple"
     page = client.get(url).text
-    assert "Completeness" in page and "target 0.80" in page and ("Missing:" in page or "nothing missing" in page)
+    assert "Keyword completeness" in page and "target 0.80" in page and ("Missing:" in page or "nothing missing" in page)
     with monkeypatch.context() as m:
         m.setattr("netseer.eval.ai_eval.score_saved", lambda data: (_ for _ in ()).throw(ValueError("bad")))
         page = client.get(url)
@@ -717,7 +717,7 @@ def test_completeness_is_admin_only_and_never_breaks_the_page(case, monkeypatch)
     client.post("/logout", data={"csrf_token": token})
     login(client, "viewer", USER_PW)
     page = client.get(url)
-    assert page.status_code == 200 and "Completeness" not in page.text and "Regenerate" in page.text
+    assert page.status_code == 200 and "Keyword completeness" not in page.text and "Regenerate" in page.text
 
 
 def test_unusable_reply_shows_unusable_completeness(case, monkeypatch):

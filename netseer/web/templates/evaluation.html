@@ -3,7 +3,7 @@
 {% from "macros.html" import band_chip, page_tabs, score_bar %}
 {% block content %}
 <h1>Evaluation</h1>
-<p class="muted">The score measures completeness, not whether the explanation is correct.</p>
+<p class="muted">Keyword completeness is an automatic text check: the share of required case facts an explanation mentions. It does not measure factual accuracy.</p>
 {{ page_tabs("Evaluation tabs", [("/evaluation", "Saved explanations", none, tab == "saved"),
                                   ("/evaluation?tab=compare", "Controlled comparison", none, tab == "compare")]) }}
 
@@ -19,9 +19,9 @@
   <thead><tr>
     <th scope="col">Model</th>
     <th scope="col">Explanations scored</th>
-    <th scope="col">Mean score</th>
+    <th scope="col">Mean keyword completeness</th>
     <th scope="col">At or above {{ '%.2f' | format(target) }}</th>
-    <th scope="col">Median time</th>
+    <th scope="col">Median response time</th>
   </tr></thead>
   <tbody>
   {% for m in saved_models %}
@@ -46,7 +46,7 @@
     <th scope="col">Case</th>
     <th scope="col">Question</th>
     <th scope="col">Model</th>
-    <th scope="col">Score</th>
+    <th scope="col">Keyword completeness</th>
     <th scope="col">Missing facts</th>
     <th scope="col">Verifier</th>
     <th scope="col">Open</th>
@@ -85,20 +85,20 @@
 <p class="muted">Save the file beside the database as evaluation.json.</p>
 {% else %}
 {% for m in result.models %}{% set e = m.r3_vs_r0 %}
-<p style="font-size:1.1rem"><strong>{{ m.model }}</strong>: mean score {{ '%.2f' | format(m.variants.R0.mean) }} without retrieval → {{ '%.2f' | format(m.variants.R3.mean) }} with retrieval · {{ e.better }} better, {{ e.same }} same, {{ e.worse }} worse of {{ e.better + e.same + e.worse }} cases</p>
+<p style="font-size:1.1rem"><strong>{{ m.model }}</strong>: mean keyword completeness {{ '%.2f' | format(m.variants.R0.mean) }} without retrieval → {{ '%.2f' | format(m.variants.R3.mean) }} with retrieval · {{ e.better }} better, {{ e.same }} same, {{ e.worse }} worse of {{ e.better + e.same + e.worse }} cases</p>
 {% endfor %}
 <p class="muted">{{ result.n_cases }} cases · {% if result.intent == "what_to_do" %}question: What should I do now?{% else %}{{ result.intent }}{% endif %} · scored <time datetime="{{ result.created_at }}" title="{{ result.created_at }} UTC">{{ result.created_at[:19] | replace('T', ' ') }} UTC</time></p>
 
-<h3>Scores by model</h3>
+<h3>Results by model</h3>
 <div class="table-wrap">
 <table class="data">
   <thead><tr>
     <th scope="col">Model</th>
     <th scope="col">Version</th>
-    <th scope="col">Mean score</th>
-    <th scope="col">Median score</th>
+    <th scope="col">Mean keyword completeness</th>
+    <th scope="col">Median keyword completeness</th>
     <th scope="col">At or above {{ '%.2f' | format(result.target) }}</th>
-    <th scope="col">Median time</th>
+    <th scope="col">Median response time</th>
     <th scope="col">Verifier flags</th>
     <th scope="col">Unusable</th>
   </tr></thead>
@@ -119,7 +119,7 @@
 </table>
 </div>
 
-<h3>Mean score by severity band</h3>
+<h3>Mean keyword completeness by severity band</h3>
 <div class="table-wrap">
 <table class="data">
   <thead><tr>
@@ -145,7 +145,7 @@
 </table>
 </div>
 
-<h3>Effect of retrieval, case by case</h3>
+<h3>Effect of retrieval on keyword completeness, case by case</h3>
 <div class="table-wrap">
 <table class="data">
   <thead><tr>
@@ -168,7 +168,7 @@
   </tbody>
 </table>
 </div>
-<p class="muted">No-degradation rate: share of cases where the score with retrieval is at least as good as without it.</p>
+<p class="muted">No-degradation rate: share of cases where keyword completeness with retrieval is at least as good as without it.</p>
 
 {% for m in result.models if m.different_evidence > 0 %}
 <p class="muted">{{ m.model }}: {{ m.different_evidence }} replies used different case evidence from the first model, so compare with care.</p>
@@ -179,10 +179,13 @@
 
 <details class="card section">
   <summary><h2>How to read this</h2></summary>
-  <p>The score is the share of required case facts that the explanation mentions: severity band, alert count, source, destination, port and rule. 1.00 means all of them.</p>
+  <p>Keyword completeness is the share of required case facts that the explanation mentions: severity band, alert count, source, destination, port and rule. 1.00 means all of them.</p>
   <p>{{ '%.2f' | format(target) }} is a project target, set after the first run. It is not a published pass mark.</p>
   <p>An unusable reply scores 0.</p>
   <p>Without retrieval, the model still gets the case facts from the database. With retrieval, it also gets knowledge base text and, where available, related network records.</p>
+  <p>Verifier flags are automatic warnings. No flags does not prove that an explanation is true.</p>
+  <p>Retrieval precision and recall, faithfulness, correctness, semantic completeness and citation precision need a person to judge them. Export the sheets for that with:</p>
+  <p><code>python -m netseer.eval.assessment --db PATH --runs runs.json --out DIR --key key.json</code></p>
   <h3>Where the methods come from</h3>
   <ul>
     <li>Share of required facts mentioned: nugget recall, Pradeep et al. (2025). Exact text matching simplifies Zhu et al. (2025).</li>

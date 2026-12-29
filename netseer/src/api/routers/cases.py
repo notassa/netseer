@@ -183,7 +183,7 @@ def _case_filter(params: dict[str, str]) -> tuple[str, tuple]:
     return "".join(f" AND {c}" for c in clauses), tuple(args)
 
 
-def _csv_cell(value: object) -> object:
+def csv_cell(value: object) -> object:
     """Text that a spreadsheet would run as a formula gets a leading quote; rule names can come from an imported eve.json."""
     return f"'{value}" if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
 
@@ -200,7 +200,7 @@ def cases_csv(request: Request, conn: sqlite3.Connection = Depends(get_db)) -> R
     writer.writerow(["Case ID", "Band", "Score", "Title", "Rule", "Sources", "Destinations", "First alert (UTC)",
                      "Last alert (UTC)", "Alerts", "Status"])
     for r in case_rows(conn, selected["id"], *_case_filter(dict(request.query_params))):
-        writer.writerow([_csv_cell(v) for v in (
+        writer.writerow([csv_cell(v) for v in (
             r["id"], r["band"], r["score"], r["title"], r["rule"], " ".join(r["src_ips"]), " ".join(r["dest_ips"]),
             r["first_seen"], r["last_seen"], r["n_alerts"], r["review_status"] or "New")])
     return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",      # BOM: Excel then reads UTF-8

@@ -717,6 +717,14 @@ Limits to report: the 3B model's prose is generic, and score ties are common (27
 
 Not yet in `report/src/`: this text and the references for Nelson et al. (2025) and Kersten et al. (2023). `08-ai.png` shows the old page.
 
+## Objective iii replaced (owner, 2026-12-29)
+§1.5, §3.4 and Table 6.1 use the new wording: alert volume reduction, retrieval effectiveness, explanation quality and response time, against the same model without retrieval. "RAG output accuracy" is now "Explanation quality" in Tables 3.3 and 5.x. Injected errors and recommendation quality stay in Table 3.3 as supporting checks.
+
+- **Volume reduction** in Table 6.1: 4,866 alerts to 1,006 cases on the held-out day = 79.3% (computed from Table 5.3).
+- **Not measured yet:** retrieval precision and recall, faithfulness, correctness, semantic completeness, citation precision. They need a person to fill the sheets from `python -m netseer.eval.assessment`.
+- **Keyword completeness** is an automatic text check. Do not report it as accuracy.
+- **Open point:** the sheets give precision over the items returned, which vary per case. Table 3.3 defines precision@k. Pick one before reporting.
+
 ## Before you submit
 1. **Screenshot for Figure 4.12.** Save `13-network-live.png` to `docs/screenshots/`, then rebuild.
 2. **Approval page.** Check the supervisor certification wording against the official UniKL template.
