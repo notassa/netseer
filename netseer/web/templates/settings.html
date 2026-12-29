@@ -7,7 +7,7 @@
 {% if is_admin %}
 {{ page_tabs("Settings tabs", [("/settings?tab=general", "General", none, tab == "general"),
   ("/settings?tab=accounts", "Accounts", none, tab == "accounts"),
-  ("/settings?tab=ai", "AI & keys", none, tab == "ai"),
+  ("/settings?tab=ai", "AI & TI", none, tab == "ai"),
   ("/settings?tab=maintenance", "Maintenance", none, tab == "maintenance")]) }}
 {% endif %}
 
@@ -153,7 +153,12 @@
         </fieldset>
         <div id="ai-local-fields">
         <label for="ai-model">Local model</label>
-        <input id="ai-model" name="llm_model" type="text" value="{{ ai.llm_model }}" required style="width:100%">
+        {% set lm = local_models or [] %}
+        <select id="ai-model" name="llm_model" required style="width:100%">
+          {% for m in lm %}<option value="{{ m }}"{% if m == ai.llm_model %} selected{% endif %}>{{ m }}</option>{% endfor %}
+          {% if ai.llm_model and ai.llm_model not in lm %}<option value="{{ ai.llm_model }}" selected>{{ ai.llm_model }}{% if local_models is not none %} (not installed){% endif %}</option>{% endif %}
+        </select>
+        <p class="muted">{% if local_models is not none %}Installed Ollama models. Add one with: ollama pull &lt;name&gt;{% else %}Ollama is not reachable, so its models could not be listed. The saved model is kept.{% endif %}</p>
         </div>
         <div id="ai-cloud-fields">
         <label for="ai-cloud-provider">LLM provider</label>

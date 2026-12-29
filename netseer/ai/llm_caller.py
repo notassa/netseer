@@ -124,6 +124,17 @@ def list_models(provider: str, key: str | None) -> tuple[list[str], str]:
         return PROVIDERS[provider]["models"], "built-in"
 
 
+def list_local_models() -> list[str] | None:
+    """Names of the installed Ollama models that can generate text, or None when Ollama is unreachable."""
+    try:
+        r = httpx.get(f"{str(app_config('ollama_url')).rstrip('/')}/api/tags", timeout=2)
+        r.raise_for_status()
+        return sorted(m["name"] for m in r.json()["models"]
+                      if "capabilities" not in m or "completion" in m["capabilities"])
+    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+        return None
+
+
 def backend_for(conn: sqlite3.Connection) -> LLMBackend:
     """The backend chosen in the NetSeer configuration (cloud only with a provider, model and that provider's key)."""
     if get_setting(conn, "llm_backend") == "cloud":

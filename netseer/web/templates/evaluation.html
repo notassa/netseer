@@ -10,9 +10,9 @@
 {% if tab == "saved" %}
 <section class="card section">
 <h2>Saved AI explanations</h2>
-<p class="muted">Every case explanation saved in NetSeer, scored when this page loads. Deleting an explanation removes its score.</p>
+<p class="muted">Every case explanation saved for the selected analysis, scored when this page loads. Deleting an explanation removes its score.</p>
 {% if not saved %}
-<p class="muted">No saved case explanations yet.</p>
+<p class="muted">{% if selected %}No saved case explanations yet.{% else %}Choose an analysis in the header first.{% endif %}</p>
 {% else %}
 <div class="table-wrap">
 <table class="data">
@@ -55,7 +55,7 @@
   <tr>
     <td>#{{ r.id }}</td>
     <td>{{ r.created_at[:16] | replace('T', ' ') }}</td>
-    <td>{{ band_chip(r.band) }} <a href="/cases/{{ r.case_id }}">{{ r.title }}</a><br><span class="muted">{{ r.analysis_name }}</span></td>
+    <td>{{ band_chip(r.band) }} <a href="/cases/{{ r.case_id }}">{{ r.title }}</a></td>
     <td>{{ r.question }}</td>
     <td>{{ r.model }}<br><span class="muted">{% if r.latency_s is not none %}{{ '%.0f' | format(r.latency_s) }} s{% else %}—{% endif %}</span></td>
     <td>{{ score_bar(r.score, target) }}<span class="muted">{% if r.score is none %}Not scored{% elif not r.usable %}Unusable reply{% elif r.score >= target %}Meets target{% else %}Below target{% endif %}</span></td>
@@ -74,6 +74,7 @@
 {% else %}
 <section class="card section">
 <h2>Controlled comparison</h2>
+<p class="muted">These results come from one evaluation file and do not follow the analysis selected in the header.</p>
 {% if error %}
 <p class="muted">The evaluation file could not be read. Run the compare command again.</p>
 {% elif not result %}

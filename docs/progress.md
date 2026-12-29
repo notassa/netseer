@@ -4,6 +4,7 @@ Last updated: 2026-12-29
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-29] AI page and Evaluation → Saved explanations show only the analysis selected in the header, and Evaluation now has the header picker; Settings: tab renamed AI & TI, local model picked from the installed Ollama models; 677 tests
 - [2026-12-29] Verifier 5: an address before "alert" or "device" is no longer read as a count, and a stated alert count must match an alert count in the evidence; 669 tests
 - [2026-12-29] Verifier 4 (two kinds of false alarm fixed) and the `what_happened` line insists on the alert total and rule name; three-model rerun: local models 0.95–0.98, but more replies flagged (`report/REVISION-NOTES.md`); 668 tests
 - [2026-12-29] New case prompt template: one line per JSON field, evidence first and task last, one line per evidence item, higher reply limits (also sent to DeepSeek); three-model rerun done: writing faults mostly gone, but both local models leave out more key facts (`report/REVISION-NOTES.md`)

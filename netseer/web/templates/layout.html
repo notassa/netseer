@@ -25,10 +25,10 @@
   </aside>
   <div class="main">
     <header class="topbar">
-      {% if active not in ("settings", "information", "evaluation") %}
+      {% if active not in ("settings", "information") %}
       <form method="post" action="/analyses/select" id="analysis-select-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="next" value="{{ request.url.path }}">
+        <input type="hidden" name="next" value="{{ request.url.path }}{% if active == 'evaluation' and tab == 'saved' %}?tab=saved{% endif %}">
         <label for="analysis-select" style="display:inline;margin:0 .4rem 0 0">Analysis</label>
         <select id="analysis-select" name="analysis_id" onchange="this.form.submit()">
           {% if not analyses %}<option value="">No analyses yet</option>{% endif %}

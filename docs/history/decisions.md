@@ -2,6 +2,11 @@
 
 Why past choices were made. Search it before changing a behaviour. `docs/CONCEPTS.md` wins when they disagree. Owner questions still open are listed in `docs/RAD-PLAN.md`.
 
+## Saved explanations follow the selected analysis (owner, 2026-12-29)
+- **AI page:** with no analysis selected it asks for one. This replaces the list of the 10 latest explanations of all analyses (2026-12-28).
+- **Evaluation → Saved explanations:** the selected analysis only, including the mean per model, so there is no mean across analyses any more. The header picker is shown on this page. The controlled comparison comes from one file and does not follow the picker.
+- **Local model:** picked from the installed Ollama models; a name can no longer be typed.
+
 ## Case prompt template and second local model (owner, 2026-12-29)
 - **Template:** one line per JSON field, evidence first, task last. Sources: [Ollama](https://docs.ollama.com/capabilities/structured-outputs) advises passing the schema in the prompt too; [Harada et al.](https://arxiv.org/abs/2509.21051) report that following degrades as instructions increase; [Liu et al.](https://arxiv.org/abs/2307.03172) report best use of the start and end of a prompt. No source gives one best template for this task.
 - **No worked example in the prompt:** `llama3.2:3b` has copied prompt text into its advice before (SSDP rule, 2026-12-26).

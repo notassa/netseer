@@ -18,16 +18,16 @@ from netseer.src.engine.contextor import SSDP_DISCOVERY_TITLE
 router = APIRouter(dependencies=[Depends(require_admin)])
 
 
-def saved_rows(conn: sqlite3.Connection) -> list[dict]:
-    """One row per saved case explanation, newest first; a row that cannot be scored gets score None."""
+def saved_rows(conn: sqlite3.Connection, analysis_id: int) -> list[dict]:
+    """One row per saved case explanation of one analysis, newest first; a row that cannot be scored gets score None."""
     rows = []
     for p in conn.execute(
             "SELECT p.id, p.case_id, p.intent, p.model, p.created_at, p.latency_s, p.output_json, "
-            "p.verification_json, c.title, c.band, a.name AS analysis_name "
+            "p.verification_json, c.title, c.band "
             "FROM interpretations p JOIN cases c ON c.id = p.case_id "
-            "JOIN analyses a ON a.id = c.analysis_id ORDER BY p.id DESC"):
+            "WHERE c.analysis_id = ? ORDER BY p.id DESC", (analysis_id,)):
         row = {"id": p["id"], "case_id": p["case_id"], "title": p["title"], "band": p["band"],
-               "analysis_name": p["analysis_name"], "question": INTENTS.get(p["intent"], (p["intent"],))[0],
+               "question": INTENTS.get(p["intent"], (p["intent"],))[0],
                "model": p["model"], "created_at": p["created_at"], "latency_s": p["latency_s"],
                "score": None, "missing": [], "usable": False, "flags": 0}
         try:
@@ -63,11 +63,11 @@ def saved_models(rows: list[dict]) -> list[dict]:
 
 @router.get("/evaluation")
 def evaluation_page(request: Request, tab: str = "", conn: sqlite3.Connection = Depends(get_db)):
-    """?tab=saved scores the saved explanations; any other value shows the compare results from evaluation.json beside the database (none or bad is not an error)."""
+    """?tab=saved scores the saved explanations of the analysis selected in the header (none selected: empty); any other value shows the compare results from evaluation.json beside the database (none or bad is not an error)."""
     ctx = {**layout_context(request, conn, "evaluation"), "tab": "saved" if tab == "saved" else "compare",
            "result": None, "error": False, "saved": [], "saved_models": [], "target": TARGET}
     if ctx["tab"] == "saved":
-        ctx["saved"] = saved_rows(conn)
+        ctx["saved"] = saved_rows(conn, ctx["selected"]["id"]) if ctx["selected"] else []
         ctx["saved_models"] = saved_models(ctx["saved"])
         return render(request, "evaluation.html", ctx)
     try:

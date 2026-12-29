@@ -164,7 +164,7 @@
 {% if history %}<p class="muted"><a href="#saved-explanations">Jump to saved explanations</a></p>{% endif %}
 </div>
 {% if not inc %}
-<div class="card"><p>No cases yet. {% if selected %}This analysis has none.{% else %}Pick an analysis in the header first.{% endif %}</p></div>
+<div class="card"><p>No cases yet. {% if selected %}This analysis has none.{% else %}Choose an analysis in the header first.{% endif %}</p></div>
 {% else %}
 <div class="card">
   <form method="get" action="/ai" class="row-actions" style="align-items:center">
@@ -243,13 +243,13 @@
 
 <div id="ai-history" data-live>
 {% if history %}
-<div class="table-tools"><h2 id="saved-explanations">{{ "Recent saved explanations" if all_analyses else "Saved explanations" }}</h2>
-{% if user.role == "admin" and history_is_selected and not all_analyses %}
+<div class="table-tools"><h2 id="saved-explanations">Saved explanations</h2>
+{% if user.role == "admin" and history_is_selected %}
 <form method="post" action="/ai/history/clear" onsubmit="return confirm('Delete every saved explanation of this analysis?')">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <button class="btn small danger" type="submit">Clear saved explanations</button>
 </form>{% endif %}</div>
-<p class="muted">{{ "The latest explanations from every analysis. Open one to read it again." if all_analyses else "Every explanation generated for this analysis is kept until cleared. Open one to read it again." }}</p>
+<p class="muted">Every explanation generated for this analysis is kept until cleared. Open one to read it again.</p>
 <div class="table-wrap">
 <table class="data">
   <thead><tr><th>ID</th><th>Time (UTC)</th><th>Case</th><th>Question</th><th>Model</th><th>Seconds</th><th>Check</th><th></th></tr></thead>
@@ -258,7 +258,7 @@
   <tr>
     <td>#{{ h.id }}</td>
     <td>{{ h.created_at[:16] | replace('T', ' ') }}</td>
-    <td>{{ band_chip(h.band) }} {{ h.title }}{% if all_analyses %}<br><span class="muted">{{ h.analysis_name }}</span>{% endif %}</td>
+    <td>{{ band_chip(h.band) }} {{ h.title }}</td>
     <td>{{ intents[h.intent][0] if h.intent in intents else h.intent }}</td>
     <td>{{ h.model }}</td>
     <td>{{ '%.0f' | format(h.latency_s or 0) }}</td>

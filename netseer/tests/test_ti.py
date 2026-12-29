@@ -10,6 +10,7 @@ import pytest
 
 from netseer.ai import llm_caller, prompt_maker
 from netseer.src import keystore
+from netseer.src.config import set_setting
 from netseer.src.database import db
 from netseer.src.engine import ti
 from netseer.src.engine.acp import run_acp
@@ -395,3 +396,47 @@ def test_settings_unsaved_changes_dialog_is_admin_only(admin_client):  # noqa: F
     admin_client.post("/logout", data={"csrf_token": token})
     assert login(admin_client, "viewer", USER_PW).status_code == 303
     assert 'id="unsaved-dialog"' not in admin_client.get("/settings").text
+
+
+def _tags(monkeypatch, payload):
+    """Stub Ollama's /api/tags with `payload`, or raise it when it is an exception."""
+    def get(url, **kw):
+        assert url.endswith("/api/tags")
+        if isinstance(payload, Exception):
+            raise payload
+        return type("R", (), {"raise_for_status": lambda s: None, "json": lambda s: payload})()
+    monkeypatch.setattr(llm_caller.httpx, "get", get)
+
+
+def test_list_local_models_keeps_text_models_only(monkeypatch):
+    _tags(monkeypatch, {"models": [{"name": "b:1", "capabilities": ["completion"]}, {"name": "a:old"},
+                                   {"name": "embed", "capabilities": ["embedding"]}]})
+    assert llm_caller.list_local_models() == ["a:old", "b:1"]
+    _tags(monkeypatch, httpx.ConnectError("down"))
+    assert llm_caller.list_local_models() is None
+
+
+def _model_page(scored, monkeypatch, models, saved):
+    client, conn = scored
+    set_setting(conn, "llm_model", saved)
+    monkeypatch.setattr(llm_caller, "list_local_models", lambda: models)
+    page = client.get("/settings?tab=ai").text
+    return page, page[page.index('<select id="ai-model"'):]
+
+
+def test_local_model_dropdown_lists_installed_models(scored, monkeypatch):  # noqa: F811
+    full, page = _model_page(scored, monkeypatch, ["a:1", "b:2"], "b:2")
+    assert "AI &amp; TI" in full
+    assert '<option value="a:1">' in page and '<option value="b:2" selected>' in page
+    assert "Installed Ollama models" in page
+
+
+def test_local_model_dropdown_keeps_a_saved_model_that_is_not_installed(scored, monkeypatch):  # noqa: F811
+    _, page = _model_page(scored, monkeypatch, ["a:1"], "gone:9")
+    assert '<option value="gone:9" selected>gone:9 (not installed)</option>' in page
+
+
+def test_local_model_dropdown_when_ollama_is_unreachable(scored, monkeypatch):  # noqa: F811
+    _, page = _model_page(scored, monkeypatch, None, "a:1")
+    assert '<option value="a:1" selected>a:1</option>' in page and "not installed" not in page
+    assert "Ollama is not reachable" in page

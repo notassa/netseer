@@ -63,6 +63,7 @@ def settings_page(request: Request, tab: str = "general", user=Depends(require_u
         "kb": _kb_status(),
         "oui": oui.manuf_info() | {"updating": _oui_lock.locked()},
         "ai": {key: get_setting(conn, key) for key in AI_FIELDS},
+        "local_models": llm_caller.list_local_models() if tab == "ai" and user["role"] == "admin" else None,
         "providers": llm_caller.PROVIDERS,
         "key_names": keystore.KEY_NAMES,
         "keys_set": keystore.key_names(conn),

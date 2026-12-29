@@ -201,6 +201,50 @@ def test_explanation_text_is_not_shown(case):
     assert "A device may be targeted" not in client.get("/evaluation?tab=saved").text
 
 
+def second_analysis_row(conn, ev):
+    """A second analysis with one case and one saved explanation that scores 0 (unusable reply)."""
+    conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'second-run', 'offline', 'done', 'x')")
+    conn.execute("INSERT INTO cases(id, analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts) "
+                 "VALUES (999, 2, 'other case', 'single', '[]', '[]', 1)")
+    add_row(conn, 999, "what_to_do", json.dumps({"output": {"raw": "garbage"}, "evidence": ev}))
+
+
+def test_other_analysis_is_not_listed_and_does_not_change_the_mean(case):
+    client, conn, _ = case
+    _, ev = save(case)
+    score, _ = clean_score(ev)
+    second_analysis_row(conn, ev)
+    page = client.get("/evaluation?tab=saved").text
+    assert "other case" not in page and "Unusable reply" not in page
+    models = page.split("Explanations scored", 1)[1].split("</table>", 1)[0]
+    assert "<td>1</td>" in models and f"<span>{score:.2f}</span>" in models
+
+
+def test_selecting_the_other_analysis_lists_only_its_own(case):
+    client, conn, _ = case
+    _, ev = save(case)
+    second_analysis_row(conn, ev)
+    client.cookies.set("netseer_analysis", "2")
+    page = client.get("/evaluation?tab=saved").text
+    assert "other case" in page and "Unusable reply" in page
+    assert "Meets target" not in page and "Below target" not in page      # the first analysis's row is absent
+
+
+def test_no_analysis_selected_shows_choose_message(case):
+    client, _, _ = case
+    save(case)
+    client.cookies.delete("netseer_analysis")
+    page = client.get("/evaluation?tab=saved").text
+    assert "Choose an analysis in the header first." in page
+    assert "No saved case explanations yet." not in page and ">Time (UTC)<" not in page
+
+
+def test_picker_keeps_tab_and_drops_other_query_parameters(case):
+    client, _, inc = case
+    assert 'name="next" value="/evaluation?tab=saved"' in client.get("/evaluation?tab=saved").text
+    assert 'name="next" value="/ai"' in client.get(f"/ai?case={inc['id']}").text
+
+
 def test_no_saved_explanations_shows_empty_state(case):
     client, _, _ = case
     page = client.get("/evaluation?tab=saved")

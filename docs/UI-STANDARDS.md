@@ -34,7 +34,7 @@ At 140 px wide, even the four Analyses columns would require horizontal scrollin
 | AI | Keep the selected case and question tabs first, then the open explanation on the left with First check on the right. One primary button at a time. Let the result grow with its content. Put claims, evidence and prompt in one closed section below, with saved explanations easy to jump to. |
 | Information | Keep the current tabs. Let System and Usage fit their content. Keep paging for activity and process logs. |
 | Evaluation | Two tabs: Controlled comparison first (one-line result per model, then scores, band and case-by-case tables), then Saved explanations. How to read this stays collapsed below both. Keep the note that the score measures completeness visible. Let every table fit its content. |
-| Settings | Four tabs: General, Accounts, AI & keys, Maintenance. Two columns on General and AI & keys, stacked on narrow screens. The configuration stays one form, with its save button at the end. Detonate is always the last card on Maintenance. Warn about unsaved changes only when a value really differs from the saved one. |
+| Settings | Four tabs: General, Accounts, AI & TI, Maintenance. Two columns on General and AI & TI, stacked on narrow screens. The configuration stays one form, with its save button at the end. Detonate is always the last card on Maintenance. Warn about unsaved changes only when a value really differs from the saved one. |
 | Sign-in and setup | Let the form fit its content. Allow page scroll on short screens and keep the fields and submit action reachable with the keyboard open. |
 
 ## Narrow screens and acceptance

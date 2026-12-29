@@ -561,7 +561,7 @@ def test_outdated_block_is_hidden_until_the_evidence_changes(case, monkeypatch):
     assert "hidden" not in block(client.get(f"/ai?interpretation={first}").text)
 
 
-def test_no_analysis_selected_lists_recent_explanations_of_every_analysis(case, monkeypatch):
+def test_no_analysis_selected_lists_no_saved_explanations(case, monkeypatch):
     client, conn, inc = case
     conn.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (2, 'second-run', 'offline', 'done', 'x')")
     conn.execute("INSERT INTO cases(id, analysis_id, title, rule, src_ips_json, dest_ips_json, n_alerts) "
@@ -571,8 +571,8 @@ def test_no_analysis_selected_lists_recent_explanations_of_every_analysis(case, 
                      [(inc["id"],), (999,)])
     client.cookies.delete("netseer_analysis")
     page = client.get("/ai").text
-    assert "Recent saved explanations" in page and page.count('href="/ai?interpretation=') == 2
-    assert "second-run" in page and "Clear saved explanations" not in page
+    assert 'href="/ai?interpretation=' not in page and "other case" not in page
+    assert "Choose an analysis in the header first." in page and "Clear saved explanations" not in page
 
 
 def test_ai_page_splits_explanation_from_first_check_and_prompt(case, monkeypatch):
