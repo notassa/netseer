@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -13,8 +14,8 @@ from netseer.src.api.deps import (ANALYSIS_COOKIE, get_db, layout_context, redir
                                   require_user, set_cookie, verify_csrf, verify_csrf_header)
 from netseer.src.api.routers.alerts import traffic_series
 from netseer.src.config import get_setting
-from netseer.src.database.db import audit
-from netseer.src.engine import ingest, live
+from netseer.src.database.db import audit, utcnow
+from netseer.src.engine import ingest, live, retention
 from netseer.src.engine.capture_check import run_checks
 
 router = APIRouter()
@@ -55,6 +56,7 @@ def network_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
     for r in conn.execute("SELECT * FROM analysis_info WHERE kind = 'capture' ORDER BY id"):
         info.setdefault(r["analysis_id"], []).append(r)
     ctx = layout_context(request, conn, "network")
+    retention_days = int(get_setting(conn, "retention_days"))
     live_open = any(r["mode"] == "live" and r["status"] in live.OPEN_STATES for r in rows)
     tab = request.query_params.get("tab")
     if tab not in ("offline", "live"):
@@ -67,6 +69,8 @@ def network_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
         "info": info,
         "traffic": traffic_series(conn, ctx["selected"]["id"]) if ctx["selected"] else None,
         "data_unit": get_setting(conn, "data_unit"),
+        "expiry": {r["id"]: due for r in rows if (due := retention.expiry(r, retention_days))},
+        "retention_days": retention_days, "now": datetime.now(timezone.utc),
         "sessions": [r for r in rows if r["mode"] == "offline" and r["status"] not in ingest.ACTIVE_STATUSES],
         "max_upload_mb": get_setting(conn, "max_upload_mb"),
         "active_statuses": ingest.ACTIVE_STATUSES + live.OPEN_STATES,
@@ -201,6 +205,17 @@ def save_note(analysis_id: int, note: str = Form(""), admin=Depends(require_admi
     conn.execute("UPDATE analyses SET note = ? WHERE id = ?", (note or None, analysis_id))
     audit(conn, admin["id"], "analysis_note", f"analysis {analysis_id}: {note}"[:500])
     return redirect("/network", "ok", "Note saved.")
+
+
+@router.post("/network/analyses/{analysis_id}/keep", dependencies=[Depends(verify_csrf)])
+def keep_analysis(analysis_id: int, keep: str = Form(""), admin=Depends(require_admin),
+                  conn: sqlite3.Connection = Depends(get_db)):
+    """Exempt an analysis from data retention, or end the exemption."""
+    _analysis(conn, analysis_id)
+    conn.execute("UPDATE analyses SET kept_at = ? WHERE id = ?", (utcnow() if keep else None, analysis_id))
+    audit(conn, admin["id"], "analysis_kept", f"analysis {analysis_id}: {'kept' if keep else 'not kept'}")
+    return redirect("/network", "ok", "Session kept: data retention will not delete it." if keep
+                    else "Exemption removed: data retention applies again.")
 
 
 @router.post("/network/analyses/{analysis_id}/delete", dependencies=[Depends(verify_csrf)])

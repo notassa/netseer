@@ -8,7 +8,7 @@ llm_backend = "ollama"           # "ollama" | "cloud"
 llm_model = "llama3.2:3b"
 cloud_provider = "openai"          # "openai" | "claude" | "deepseek" (opt-in, the provider's own key)
 cloud_model = ""
-retention_days = 0               # 0 = keep all analyses
+retention_days = 90              # days after the last run; 0 = never delete (CIS Safeguard 8.10: at least 90)
 inside_rules = true              # A3: EXTERNAL_NET=any so ET rules also fire for an attacker inside the LAN
 live_discovery_scan = true       # A13: live sessions run one arp-scan + nmap from the LAN NIC at start
 mac_lookup_online = true         # A3: ask maclookup.app (OUI only) when the local MAC vendor lists have no entry

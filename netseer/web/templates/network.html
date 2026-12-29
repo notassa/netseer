@@ -75,6 +75,7 @@
           {{ a.name }}
           {% if selected and selected.id == a.id %}<span class="badge info" style="margin-top:.3rem">selected</span>{% endif %}
           {% if warns %}<span class="badge warn">{{ warns | length }} to check</span>{% endif %}
+          {% if a.kept_at %}<span class="badge info">kept</span>{% elif expiry.get(a.id) and (expiry[a.id] - now).days < 14 %}<span class="badge warn">deleted after {{ expiry[a.id].strftime('%Y-%m-%d') }}</span>{% endif %}
         </td>
         <td>{{ a.mode }}</td>
         <td>{{ a.created_at[:16] | replace('T', ' ') }}</td>
@@ -116,6 +117,7 @@
         {% endif %}
       </td></tr>
       <tr><th>Created (UTC)</th><td>{{ a.created_at[:16] | replace('T', ' ') }}</td></tr>
+      <tr><th>Data retention</th><td>{% if a.kept_at %}Kept: not deleted automatically{% elif expiry.get(a.id) %}Deleted after {{ expiry[a.id].strftime('%Y-%m-%d') }} <span class="muted">({{ retention_days }} days after the last run)</span>{% else %}No deletion date{% endif %}</td></tr>
       <tr><th>Files</th><td>{{ a.n_files }} file{{ 's' if a.n_files != 1 }}{% if a.total_size %} <span class="muted">({{ (a.total_size / 1048576) | round(1) }} MB)</span>{% endif %}</td></tr>
       <tr><th>Process time</th><td class="js-process-time"{% if a.status in ("running_suricata", "processing") and a.process_secs is not none %} data-secs="{{ a.process_secs }}"{% endif %}>{% if a.process_secs is not none %}{{ "%d:%02d:%02d" | format(a.process_secs // 3600, a.process_secs // 60 % 60, a.process_secs % 60) }}{% else %}–{% endif %}</td></tr>
       <tr><th>Events</th><td class="js-events">{{ a.n_events }}</td></tr>
@@ -157,6 +159,11 @@
       </form>
       {% endif %}
       <a class="btn small" href="/network/analyses/{{ a.id }}/eve.json" title="Raw Suricata events; contains addresses, DNS and HTTP records">Export eve.json</a>
+      <form method="post" action="/network/analyses/{{ a.id }}/keep">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if not a.kept_at %}<input type="hidden" name="keep" value="1">{% endif %}
+        <button class="btn small" type="submit" title="{{ 'Let data retention delete this session again' if a.kept_at else 'Exempt this session from data retention' }}">{{ 'Stop keeping' if a.kept_at else 'Keep' }}</button>
+      </form>
       <form method="post" action="/network/analyses/{{ a.id }}/delete" class="js-delete" data-title="Deleting session" data-what='"{{ a.name }}" and its files' onsubmit="return confirm('Delete this analysis and its stored files?')">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="btn small danger" type="submit">Delete</button>

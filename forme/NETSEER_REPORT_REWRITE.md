@@ -1,6 +1,6 @@
 # NetSeer: report rewrite brief
 
-Date: 2026-12-29. System described: NetSeer as built, risk model **A5-2.2**, with the live port-scan fix of 2026-12-29.
+Date: 2026-12-29. System described: NetSeer as built, risk model **A5-2.2**, with the live port-scan fix, CSV export and data retention of 2026-12-29.
 
 This file is the only input an agent needs to rewrite the FYP2 report. It holds the whole NetSeer concept, the current numbers, the sources, and the changes each chapter needs. If the current report text disagrees with this file, **this file is right**.
 
@@ -417,6 +417,8 @@ The **alert mix** chart follows Munir (2014, Ch. 5): the share of alerts per cla
 - **First launch:** the setup page creates the administrator and is then disabled.
 - **Keys:** encrypted at rest with Fernet. **The database and captures are not encrypted.**
 - **Isolation:** the application is not root; capture and discovery run in separate services with only `CAP_NET_RAW` and `CAP_NET_ADMIN`.
+- **Data retention:** a session is deleted 90 days after its last run, with its captures, alerts, cases and explanations. The administrator can change the number (0 = never, otherwise at least 90) or press **Keep** to exempt a session. Busy, open and not yet analysed sessions are never deleted. Every deletion is logged. **Source:** CIS Controls v8.1, Safeguard 8.10, "Retain audit logs across enterprise assets for a minimum of 90 days". CIS gives a minimum for audit logs, in Implementation Groups 2 and 3. Applying it to whole sessions, and deleting at that point, are NetSeer's own choices.
+- **CSV export:** the Cases page exports the filtered cases. Cells that a spreadsheet would run as a formula are neutralised.
 - **Privacy:** local model by default. Cloud model and threat intelligence are opt-in and send data to outside services only then.
 - **Planned, not done:** Nginx with TLS, LAN-only deployment acceptance, OWASP ASVS checklist review.
 
@@ -494,6 +496,7 @@ So variety wins over all eight datasets but not on average on the Suricata ones.
 | Design | Label | Source |
 |---|---|---|
 | Password length, blocklist, no composition rules | Backed | Temoshok et al. (2025), NIST SP 800-63B-4 |
+| 90-day data retention | Adapted | Center for Internet Security (n.d.), Safeguard 8.10: a minimum for audit logs. NetSeer applies it to whole sessions and deletes after it |
 | Argon2id and its parameters | Backed | Biryukov et al. (2021), RFC 9106 |
 | Lockout after 5 failures for 5 minutes | Own choice | NIST asks for rate limiting; the numbers are the project's |
 | Control mapping | Backed | ISO/IEC 27001:2022 Annex A; OWASP ASVS 5.0 |
@@ -598,7 +601,13 @@ One large gain and two results with almost no change. **Never average these into
 | Median response time (range) | 49.7 s (38.7–75.3) | 69.1 s (46.3–141.2) |
 | Flagged by the verifier | 1 | 0 |
 
-RAG-R3 was higher in 19 cases, lower in 5 and equal in 6; no degradation in 25 of 30 (83%). The sample is 10 cases per band from the **design day**. **Hold these numbers back until the lecturer has finished the blind rating**, because seeing them could influence it (Part 11).
+RAG-R3 was higher in 19 cases, lower in 5 and equal in 6; no degradation in 25 of 30 (83%). The sample is 10 cases per band from the **design day**. **Report these numbers** (owner's decision, 2026-12-29).
+
+**Where the system shows them:** the **Evaluation** page, tab **Controlled comparison**, displays the same results: 0.49 → 0.61, 19 better, 6 same, 5 worse, 83% no-degradation. Use a screenshot of that tab as a figure beside the table. The **AI** page shows single explanations with their references, evidence and verifier result; its saved explanations are scored in the tab **Saved explanations**. Those cover other cases, models and questions, so never use them as proof that retrieval helps.
+
+**What the numbers prove, and what they don't:** with retrieval, the model mentioned more of the six required case facts. That is completeness. Both variants receive those facts, so the score does not show that the explanations are correct, or that the retrieved text is used well. The mean is also still below the 0.80 project target. State these limits beside the table.
+
+**Blind rating:** the lecturer has not rated yet and may see these scores first. State this as a limitation, and do not show the rater which explanation is R0 or R3.
 
 **Prompt change of 2026-12-28.** One case, 10 runs each, cloud model `deepseek-flash`: 0.70 → 1.00. The new prompt asks for the same facts that the score counts, so this shows completeness and nothing else. Never mix old-prompt and new-prompt scores.
 
@@ -635,7 +644,7 @@ Report it as a **trial of the method**, per error type, never as the single figu
 
 | Measure | Result and context |
 |---|---|
-| Automated tests | 653 passed, 2026-12-29 |
+| Automated tests | 665 passed, 2026-12-29 |
 | Physical mirror session | 422,638 packets, 11,853 alerts, 36 cases. **Case count from the old model**; use the packet and alert counts only |
 | Live delay | Two alerts took 15.0 s and 16.01 s from first sight in eve.json to a stored case |
 | Local model, one fixed 2,080-token prompt | Six runs with the model loaded: median 111.44 s, range 79.35–297.60 s. Two of eight replies hit the 900-token limit and were flagged |
@@ -704,8 +713,8 @@ The P0/P1 comparison, the 14.5 s ACP benchmark, "209 cases", "795 cases", "84.5%
 | FR13, FR17 | "an case" → "a case" |
 | FR14 | State what is built (five checks). Per-claim checking against cited records is future work |
 | FR15 | Add the Information and Evaluation pages |
-| FR16 | Remove "processing time windows". **Data retention is not built** (a default exists, no code uses it) |
-| FR21 | **CSV export of cases is not built.** Mark it "Could, not implemented" |
+| FR16 | Remove "processing time windows". **Data retention is built** (2026-12-29): 90 days, with a Keep option per session. See 3.17 |
+| FR21 | **Built** (2026-12-29): Export CSV on the Cases page, follows the filters, both roles |
 
 - **NFR2:** list as targets. Do not claim they are met without a current measurement.
 - **NFR5:** "factor breakdown" → "score breakdown".
@@ -769,7 +778,7 @@ Suggested new Table 4.3:
   2. **5.2 Alert processing:** volume reduction (6.2).
   3. **5.3 Case prioritisation:** Table 5.3 and the UNSW result (6.3).
   4. **5.4 Device risk** (6.4).
-  5. **5.5 Explanations and verifier:** injected-error trial; keyword scores when released (6.5).
+  5. **5.5 Explanations and verifier:** injected-error trial; keyword scores with and without retrieval, with a screenshot of the Evaluation page (6.5).
   6. **5.6 Performance and engineering checks** (6.7).
   7. **5.7 Pending evaluation:** one table of measures without results (6.6).
   8. **5.8 Discussion:** what the results support and what they do not.
@@ -781,7 +790,7 @@ Suggested new Table 4.3:
 
 - **Table 6.1:** objective i rests on the literature review and the observed failure modes, not on P0/P1. Objective ii: system built, tests pass, owner acceptance pending. Objective iii: **partly met**. Prioritisation is measured; explanation accuracy, robustness and recommendation quality are not finished.
 - **Limitations:** use Part 5.
-- **Future work:** independent labels and expert rating; a new labelled capture to test the 5-hour window, the level cut-offs and `policy-violation` handling; more than one signal for case ranking; verifier checks for meaning; reviewed playbooks and better mitigation choice; user study; TLS deployment; CSV export and data retention; slow-scan detection.
+- **Future work:** independent labels and expert rating; a new labelled capture to test the 5-hour window, the level cut-offs and `policy-violation` handling; more than one signal for case ranking; verifier checks for meaning; reviewed playbooks and better mitigation choice; user study; TLS deployment; slow-scan detection.
 
 ---
 
@@ -792,13 +801,14 @@ Suggested new Table 4.3:
 | 3.2 Architecture | Shows **tshark and p0f**, which are not used; no live input, linker, verifier or knowledge base; US spelling | Redraw |
 | 3.3 Activity | Very general; omits scoring and the verifier | Redraw from the pipeline in Part 2 |
 | 3.4 Block diagram | PCAP only; no live input or verifier; typo "Priotization" | Redraw |
-| 3.5 Use case | Shows the User uploading captures and exporting CSV; "Create/delete admin & user"; "incidents" | Uploads and live capture belong to the administrator. Remove CSV export. The administrator account cannot be deleted. Use "cases" |
+| 3.5 Use case | Shows the User uploading captures and exporting CSV; "Create/delete admin & user"; "incidents" | Uploads and live capture belong to the administrator. Keep CSV export for both roles. The administrator account cannot be deleted. Use "cases" |
 | 3.6 Misuse case | "Encrypt data (https & database)"; the database is not encrypted and TLS is planned; "incidents" | "Encrypt API keys; TLS (planned)" |
 | 3.8 Gantt | Not checked | Owner to confirm the dates |
 | 4.1 Processing | Marks operational context as "planned" | Redraw: built for offline cases |
 | 4.2–4.12 Screenshots | Taken before the current pages and scores | Retake all |
 | 4.7 caption | "Risk Factor Breakdown" | "Score Breakdown" |
 | 4.12 Live mode | `13-network-live.png` does not exist | Owner to take it |
+| New, Chapter 5 | No figure shows the retrieval comparison | Owner to take one of the Evaluation page, tab Controlled comparison |
 
 The function `acp_pipeline()` in `report/tools/make_assets.py` still draws "300 s gap", "rules R1-R4" and "OWASP factors + 3x3 matrix". **Do not run it** without rewriting it.
 
@@ -816,6 +826,7 @@ APA 7. `07_refs.txt` is alphabetical, one reference per line.
 
 ```
 Biryukov, A., Dinu, D., Khovratovich, D., & Josefsson, S. (2021). Argon2 memory-hard function for password hashing and proof-of-work applications (RFC 9106). RFC Editor. https://doi.org/10.17487/RFC9106
+Center for Internet Security. (n.d.). CIS Control 8: Audit log management. In CIS Controls assessment specification for Controls v8.1. Retrieved December 29, 2026, from https://cas.docs.cisecurity.org/en/latest/source/Controls8/
 Debar, H., & Wespi, A. (2001). Aggregation and correlation of intrusion-detection alerts. In Recent Advances in Intrusion Detection (RAID 2001), Lecture Notes in Computer Science (Vol. 2212, pp. 85–103). Springer. https://doi.org/10.1007/3-540-45474-8_6
 Elastic. (2025). Kibana (Version 9.0.0) [Source code: entity risk score constants]. GitHub. https://github.com/elastic/kibana/blob/v9.0.0/x-pack/solutions/security/plugins/security_solution/server/lib/entity_analytics/risk_score/constants.ts
 Elastic. (n.d.-a). Entity risk scoring. Elastic Docs. Retrieved December 28, 2026, from https://www.elastic.co/docs/solutions/security/advanced-entity-analytics/entity-risk-scoring
@@ -904,12 +915,12 @@ Then check by hand:
 
 # 11. Decisions for the owner
 
-The agent should use the default unless the owner says otherwise.
+Questions 1 to 3 are decided. For 4 and 5, use the default unless the owner says otherwise.
 
 | No. | Question | Default |
 |---|---|---|
-| 1 | P0–P3 were variants of the old model. Keep them? | Remove them from §3.4.2 and Chapter 5. Compare the earlier model (A5-1.2) with the current one instead, because that was measured |
-| 2 | CSV export (FR21) and data retention (part of FR16) are not built. Build them or say so? | Say "not implemented" and list them as future work |
-| 3 | When may the RAG-R0 and RAG-R3 scores appear? | After the lecturer returns the rating form. Until then: "measured; withheld until the blind rating is complete" |
+| 1 | P0–P3 were variants of the old model. Keep them? | **Decided 2026-12-29: describe only what is implemented.** Remove them from §3.4.2 and Chapter 5. Compare the earlier model (A5-1.2) with the current one instead, because that was measured |
+| 2 | CSV export (FR21) and data retention (part of FR16) | **Decided 2026-12-29: both built.** Describe them as implemented (3.17) |
+| 3 | When may the RAG-R0 and RAG-R3 scores appear? | **Decided 2026-12-29: now.** Use 6.5 and a screenshot of the Evaluation page |
 | 4 | Is the AI row for Elastic, Wazuh and Splunk in Table 2.17 still true? | Do not claim it without checking |
 | 5 | Who redraws Figures 3.2–3.6 and 4.1? | The agent drafts them; the owner approves |

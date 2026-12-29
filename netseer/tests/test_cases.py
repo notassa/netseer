@@ -199,7 +199,7 @@ def test_changing_a_device_type_does_not_rescore(scored):
 
 def test_config_validation(scored):
     client, conn = scored
-    base = {"csrf_token": csrf(client, "/settings"), "max_upload_mb": "2048", "live_interval_s": "30",
+    base = {"csrf_token": csrf(client, "/settings"), "max_upload_mb": "2048", "live_interval_s": "30", "retention_days": "90",
             "inside_rules": "on", "lan_cidrs": "10.0.0.0/24"}
     for field, value in (("max_upload_mb", "5000"), ("lan_cidrs", "not-a-network"), ("live_interval_s", "abc")):
         client.post("/settings/config", data={**base, field: value})
@@ -653,3 +653,23 @@ def test_init_db_adds_case_reviews_to_an_existing_database(tmp_path):
     c = db.connect(path)
     assert c.execute("SELECT COUNT(*) FROM case_reviews").fetchone()[0] == 0
     c.close()
+
+
+def test_cases_csv_matches_the_filters_and_blocks_formulas(scored):
+    import csv
+    import io
+    client, conn = scored
+    client.get("/cases")
+    conn.execute("UPDATE cases SET title = '=1+1' WHERE band = 'High'")
+
+    def rows(query=""):
+        r = client.get("/cases.csv" + query)
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+        return list(csv.DictReader(io.StringIO(r.content.decode("utf-8-sig"))))
+
+    assert len(rows()) == 3
+    high = rows("?band=High")
+    assert len(high) == 1 and high[0]["Title"] == "'=1+1" and high[0]["Score"] == "73.0" and high[0]["Status"] == "New"
+    assert "/cases.csv?band=High" in client.get("/cases?band=High").text
+    client.cookies.clear()
+    assert client.get("/cases.csv").status_code == 303                      # sign-in required

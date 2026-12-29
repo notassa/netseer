@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import sqlite3
 from collections import Counter, defaultdict
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import Response
 
 from netseer.ai import guidance
 from netseer.ai.summary import REVIEW_COLS, REVIEW_JOIN
@@ -162,15 +165,8 @@ def _tactic_progression(conn: sqlite3.Connection, row, evidence: dict) -> list[d
     return progression
 
 
-@router.get("/cases")
-def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
-    """Table of cases for the selected analysis, filterable by text, band and rule."""
-    ctx = layout_context(request, conn, "cases")
-    selected = ctx["selected"]
-    if selected is None:
-        return render(request, "cases.html", ctx)
-    ensure_acp(conn, selected)
-    params = {k: v for k, v in request.query_params.items() if v}
+def _case_filter(params: dict[str, str]) -> tuple[str, tuple]:
+    """SQL condition and arguments for the Cases page filters (text, band, status, rule)."""
     clauses, args = [], []
     if params.get("q"):
         clauses.append("(c.title LIKE ? OR c.src_ips_json LIKE ? OR c.dest_ips_json LIKE ?)")
@@ -184,7 +180,44 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     if params.get("rule") in RULES:
         clauses.append("(',' || rule || ',') LIKE ?")
         args.append(f"%,{params['rule']},%")
-    rows = case_rows(conn, selected["id"], "".join(f" AND {c}" for c in clauses), tuple(args))
+    return "".join(f" AND {c}" for c in clauses), tuple(args)
+
+
+def _csv_cell(value: object) -> object:
+    """Text that a spreadsheet would run as a formula gets a leading quote; rule names can come from an imported eve.json."""
+    return f"'{value}" if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
+
+
+@router.get("/cases.csv")
+def cases_csv(request: Request, conn: sqlite3.Connection = Depends(get_db)) -> Response:
+    """The selected analysis's cases as CSV, with the same filters and order as the Cases page (report FR21)."""
+    selected = layout_context(request, conn, "cases")["selected"]
+    if selected is None:
+        raise HTTPException(status_code=404, detail="No analysis selected.")
+    ensure_acp(conn, selected)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["Case ID", "Band", "Score", "Title", "Rule", "Sources", "Destinations", "First alert (UTC)",
+                     "Last alert (UTC)", "Alerts", "Status"])
+    for r in case_rows(conn, selected["id"], *_case_filter(dict(request.query_params))):
+        writer.writerow([_csv_cell(v) for v in (
+            r["id"], r["band"], r["score"], r["title"], r["rule"], " ".join(r["src_ips"]), " ".join(r["dest_ips"]),
+            r["first_seen"], r["last_seen"], r["n_alerts"], r["review_status"] or "New")])
+    return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",      # BOM: Excel then reads UTF-8
+                    headers={"Content-Disposition": f'attachment; filename="cases-{selected["id"]}.csv"',
+                             "Cache-Control": "private, no-store"})
+
+
+@router.get("/cases")
+def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
+    """Table of cases for the selected analysis, filterable by text, band and rule."""
+    ctx = layout_context(request, conn, "cases")
+    selected = ctx["selected"]
+    if selected is None:
+        return render(request, "cases.html", ctx)
+    ensure_acp(conn, selected)
+    params = {k: v for k, v in request.query_params.items() if v}
+    rows = case_rows(conn, selected["id"], *_case_filter(params))
     devices = {d["ip"]: d for d in conn.execute("SELECT ip, hostname FROM devices WHERE analysis_id = ?",
                                                 (selected["id"],))}
     nets = parse_networks(analysis_lan(conn, selected["id"]))
@@ -221,6 +254,7 @@ def cases_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     shared_host = RULE_DEFS["shared-host"]
     return render(request, "cases.html", {
         **ctx, "rows": rows, "total": total, "n_alerts": n_alerts, "n_groups": n_groups, "params": params,
+        "export_qs": page_qs(params, "tab", "findings_page"),
         "tab": tab, "status_counts": status_counts, "first_check": guidance.case_alert_check(),
         "findings": findings, "total_findings": total_findings, "findings_page": findings_page,
         "finding_pages": finding_pages, "findings_qs": page_qs(params, "findings_page"),

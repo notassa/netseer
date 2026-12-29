@@ -25,6 +25,8 @@
         <input id="cfg-{{ key }}" name="{{ key }}" type="number" min="{{ low }}" max="{{ high }}" step="1"
                value="{{ config[key] }}" required style="width:10rem">
         {% endfor %}
+        <div class="field-hint">Counted from each session's last run: its captures, alerts, cases and AI explanations are then deleted.
+          0 = never; otherwise at least 90 days (CIS Controls v8.1, Safeguard 8.10). To exempt a session, open it on the Network page and press Keep.</div>
         <label style="font-weight:normal;margin-top:.6rem"><input type="checkbox" name="live_discovery_scan" {{ 'checked' if config.live_discovery_scan }}>
           Scan the LAN when a live session starts</label>
         <div class="field-hint">Runs arp-scan and nmap (top 100 TCP ports) once from the LAN adapter to find devices that stay quiet. NetSeer's own scan alerts are dropped. Turn it off where active scanning is not allowed.</div>

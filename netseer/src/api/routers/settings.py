@@ -20,7 +20,7 @@ from netseer.src.api.deps import (ANALYSIS_COOKIE, SESSION_COOKIE, get_db, layou
                                   require_admin, require_user, verify_csrf)
 from netseer.src.config import app_config, get_setting, set_setting
 from netseer.src.database.db import audit, connect
-from netseer.src.engine import ingest, live, oui
+from netseer.src.engine import ingest, live, oui, retention
 
 router = APIRouter(prefix="/settings")
 
@@ -30,6 +30,7 @@ THEMES = ("white", "black")
 CONFIG_FIELDS = {
     "max_upload_mb": ("Max pcap upload size (per file)", int, 1, 2048, "MB"),
     "live_interval_s": ("Live processing interval", int, 5, 3600, "seconds"),
+    "retention_days": ("Delete sessions after", int, 0, 3650, "days"),
 }
 TABS = ("general", "accounts", "ai", "maintenance")
 AI_FIELDS = ("llm_backend", "llm_model", "cloud_provider", "cloud_model")
@@ -80,6 +81,8 @@ def _parse_config(form, conn: sqlite3.Connection) -> dict:
         if not low <= value <= high:
             raise ValueError(f"{label} must be between {low} and {high} {unit}.")
         values[key] = value
+    if 0 < values["retention_days"] < retention.MIN_DAYS:
+        raise ValueError(f"Delete sessions after must be 0 (never) or at least {retention.MIN_DAYS} days.")
     data_unit = form.get("data_unit", get_setting(conn, "data_unit"))
     if data_unit not in DATA_UNITS:
         raise ValueError("Pick a data representation.")

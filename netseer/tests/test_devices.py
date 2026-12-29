@@ -406,7 +406,7 @@ def test_traffic_api_alerts_parameter(analysed):
 
 def test_data_unit_setting_persists_and_invalid_refused(analysed):
     client, conn = analysed
-    form = {"csrf_token": csrf(client, "/settings"), "max_upload_mb": "2048", "live_interval_s": "30",
+    form = {"csrf_token": csrf(client, "/settings"), "max_upload_mb": "2048", "live_interval_s": "30", "retention_days": "90",
             "inside_rules": "on", "lan_cidrs": "192.168.100.0/24", "data_unit": "packet"}
     assert client.post("/settings/config", data=form).status_code == 303
     stored = lambda: json.loads(conn.execute("SELECT value FROM settings WHERE key = 'data_unit'").fetchone()[0])

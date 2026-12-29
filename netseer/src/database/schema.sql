@@ -65,7 +65,8 @@ CREATE TABLE IF NOT EXISTS analyses (
     n_events    INTEGER NOT NULL DEFAULT 0,
     n_alerts    INTEGER NOT NULL DEFAULT 0,
     error       TEXT,
-    note        TEXT            -- administrator's note
+    note        TEXT,           -- administrator's note
+    kept_at     TEXT            -- set when an administrator exempts it from data retention
 );
 
 CREATE TABLE IF NOT EXISTS analysis_files (

@@ -18,7 +18,7 @@ from netseer.src.api.routers import (ai, alerts, auth, devices, evaluation, home
                                      settings, setup)
 from netseer.src.config import DATABASE_DIR, DEFAULT_DB_PATH, WEB_DIR
 from netseer.src.database import db
-from netseer.src.engine import ingest, live
+from netseer.src.engine import ingest, live, retention
 
 
 def _stop_open_live_sessions(db_path: Path, data_dir: Path) -> None:
@@ -53,6 +53,7 @@ def create_app(db_path: str | Path | None = None, data_dir: str | Path | None = 
     app.router.on_startup.append(lambda: _close_interrupted_work(app.state.db_path, app.state.data_dir))
     # Real-time sessions advance in one monitor thread; started with the server, not by test clients.
     app.router.on_startup.append(lambda: live.start_monitor(app.state.db_path, app.state.data_dir))
+    app.router.on_startup.append(lambda: retention.start(app.state.db_path, app.state.data_dir))
     app.router.on_shutdown.append(lambda: _stop_open_live_sessions(app.state.db_path, app.state.data_dir))
     app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
     for module in (setup, auth, settings, network, alerts, devices, cases, home, evaluation, information, ai):

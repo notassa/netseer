@@ -2,6 +2,12 @@
 
 Why past choices were made. Search it before changing a behaviour. `docs/CONCEPTS.md` wins when they disagree. Owner questions still open are listed in `docs/RAD-PLAN.md`.
 
+## Report questions, CSV export and data retention (owner, 2026-12-29)
+- **Built:** cases CSV export (report FR21) and data retention (part of FR16): 90 days, with an exemption per session. New column `analyses.kept_at`.
+- **90 days:** [CIS Controls v8.1, Safeguard 8.10](https://cas.docs.cisecurity.org/en/latest/source/Controls8/) sets 90 days as the minimum for audit logs. NIST SP 800-92 was considered but no retention period could be read from it, so it is not cited.
+- **P0–P3:** left out of the report, because no code implements them; the report describes only what is built.
+- **RAG-R0 against RAG-R3 scores:** reported now, with the Evaluation page as proof, not held until the blind rating. Risk accepted: the rater may see them first.
+
 ## Dashboard redesign (owner, 2026-12-28)
 - **Direction:** compact, light and neutral; strong colour only for severity. Compared with Security Onion, Elastic Security, Microsoft Defender and Wazuh (docs and screenshots only). Mockup: https://claude.ai/artifact/4mEhMMhg4ryrwprmpU57PT (private to the owner).
 - **Sidebar:** icons by default, opens over the page on hover or focus; clicking NetSeer pins it. The remembered collapse setting was dropped.
