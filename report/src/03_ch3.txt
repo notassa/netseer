@@ -39,7 +39,7 @@ ID | Category | Requirement
 NFR1 | Usability | Explanations use plain language suitable for non-experts; the dashboard targets a System Usability Scale (SUS; Brooke, 1996) score of at least 68, an average score according to Lewis (2018).
 NFR2 | Performance | A 100 MB PCAP file is processed through Suricata and ACP within 5 minutes on the target hardware; in real-time mode new alerts appear within one processing interval (30 seconds by default); dashboard pages load within 2 seconds; AI explanations are generated in the background.
 NFR3 | Security | Passwords are hashed with Argon2id and follow NIST SP 800-63B-4 (at least 15 characters, screened against common passwords); sessions, CSRF protection, role-based access control and audit logging are enforced; the application is checked against OWASP ASVS 5.0 Level 1.
-NFR4 | Privacy | Model inference is local by default. Cloud generation and external threat intelligence require opt-in. Online MAC lookup can be disabled and sends only a vendor prefix.
+NFR4 | Privacy | Model inference is local by default. Cloud generation and external threat intelligence require opt-in. Online MAC lookup is off by default and, when enabled, sends only a vendor prefix.
 NFR5 | Traceability | Every case links to its raw alerts and stores the factor breakdown of its risk score; every AI claim cites evidence.
 NFR6 | Resource | The system runs on a mini PC with an Intel Core i5-9600T and a 256 GB SSD, with 15 GiB usable RAM, without a GPU.
 NFR7 | Maintainability | The pipeline is modular, time windows are configurable, and core modules have automated tests.

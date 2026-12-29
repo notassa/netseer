@@ -125,7 +125,7 @@ Moved from `docs/progress.md` (2026-11-18). Rules that the owner confirmed belon
 
 ### dump.md ideas (2026-11-18)
 - **Severity column** also replaced Priority + ET Severity on the incident page's raw-alerts table, so "Severity" means one thing everywhere. The incident Alert groups table still says "Priority".
-- **MAC vendor fallback** is on by default and reuses `ti_cache` (no schema change). In live mode a failed lookup is retried on the next tick (one request, 5 s timeout).
+- **MAC vendor fallback** is on by default (replaced 2026-12-29: off by default) and reuses `ti_cache` (no schema change). In live mode a failed lookup is retried on the next tick (one request, 5 s timeout).
 - **Risk redesign:** network health no longer weights incidents by I1/9 (I1 is already in each incident's impact), so health numbers drop (A5.6 62 → 47); report Table 4.7 needs 47. Weighted mean rejected (more incidents would raise health); ATT&CK-breadth signal deferred. Confirm.
 - **Risk spec review:** I3 (attack type) dominates the bands on "unsw": ablating it to "other" (4) lifts recon incidents from Low to Medium. That is by design (A5.2: the attack type sets the ceiling), but say it in the report. Analyses scored before this change have no `_meta` until re-analysed or `cli acp <id>`.
 
@@ -209,3 +209,4 @@ The owner started the plan with its recommended choices unchanged. Details and t
 - **Case review status (2026-12-28):** the owner asked for New / Reviewed / Closed plus a note, after the dashboard comparison (Security Onion acknowledges and escalates alerts; Elastic and Wazuh show cases by status). Agent's choices: both accounts may set it, and it does not change score, order or **Do first**.
 - **Device risk by rule (2026-12-28):** the owner approved counting each Suricata rule once per device, OCSF names (risk score, risk level, Info to Critical) with Elastic's method and cut-offs, and the alert count beside the score. Accepted trade-off: heavy activity from few rules scores lower. Not chosen: ECS names, a volume bonus tuned on the test captures.
 - **Terminology (2026-12-29):** the owner's audit keeps alert, alert group, case and finding, and asks for labels that do not claim an attack: source and destination instead of attacker and victim, mapped ATT&CK tactics instead of tactic progression, alert-based risk. Keyword coverage (completeness proxy) replaces the names Completeness and Keyword completeness; formula and 0.80 target stay.
+- **Online MAC vendor lookup (2026-12-29):** the owner chose off by default, so every external lookup is opt-in. This replaces the 2026-11-18 default. Accepted trade-off: devices missing from the local lists show no vendor until an administrator switches it on.

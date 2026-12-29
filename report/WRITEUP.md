@@ -289,7 +289,8 @@ On the real database (2026-12-21, "What should I do now?", 267 cases), exact-plu
 - **Audit log** of logins, failures, expiry, uploads, analyses, setting and key changes, with IP and MAC.
 - **External services are opt-in** (AbuseIPDB, VirusTotal, cloud LLM): own keys, encrypted at rest, public outside
   IPs only, cached; TI runs after an analysis (top cases, at most 20 IPs) or on demand for one IP when a user opens its
-  External source pop-up.
+  External source pop-up. The online MAC vendor lookup (maclookup.app, no key) is also off by default; when on, it sends
+  only the 6-hex-digit vendor prefix.
 - Mapped to ISO/IEC 27001:2022 Annex A and OWASP ASVS 5.0 (report Table 4.9/4.11).
 
 ---

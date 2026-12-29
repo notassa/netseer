@@ -10,6 +10,7 @@ import struct
 import httpx
 import pytest
 
+from netseer.src.config import set_setting
 from netseer.src.engine import oui
 from netseer.tests.test_contextor import conn  # noqa: F401 - fixture
 
@@ -97,6 +98,7 @@ def test_sll_macs_reads_sender_mac_per_ip(tmp_path):
 
 
 def test_online_vendor_fills_unknown_and_caches(conn):  # noqa: F811
+    set_setting(conn, "mac_lookup_online", True)
     conn.execute("INSERT INTO devices(analysis_id, ip, mac) VALUES (1, '10.0.0.5', 'f0:1f:af:00:00:01')")
     calls = []
 
@@ -112,8 +114,7 @@ def test_online_vendor_fills_unknown_and_caches(conn):  # noqa: F811
     assert calls == ["https://api.maclookup.app/v2/macs/F01FAF"]                  # no second call
 
 
-def test_online_vendor_setting_off(conn):  # noqa: F811
-    conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('mac_lookup_online', 'false')")
+def test_online_vendor_off_by_default(conn):  # noqa: F811
     conn.execute("INSERT INTO devices(analysis_id, ip, mac) VALUES (1, '10.0.0.6', 'f0:1f:af:00:00:01')")
     calls = []
 
@@ -125,6 +126,7 @@ def test_online_vendor_setting_off(conn):  # noqa: F811
 
 
 def test_online_vendor_skips_randomised_and_known_macs(conn):  # noqa: F811
+    set_setting(conn, "mac_lookup_online", True)
     conn.execute("INSERT INTO devices(analysis_id, ip, mac, vendor) "
                  "VALUES (1, '10.0.0.7', '00:50:56:a5:24:c2', 'VMware, Inc.')")
     conn.execute("INSERT INTO devices(analysis_id, ip, mac) VALUES (1, '10.0.0.8', 'da:a1:19:00:00:01')")
@@ -138,6 +140,7 @@ def test_online_vendor_skips_randomised_and_known_macs(conn):  # noqa: F811
 
 
 def test_online_vendor_connect_error_returns_zero_and_caches_nothing(conn):  # noqa: F811
+    set_setting(conn, "mac_lookup_online", True)
     conn.execute("INSERT INTO devices(analysis_id, ip, mac) VALUES (1, '10.0.0.9', 'f0:1f:af:00:00:01')")
 
     def get(url, headers=None, timeout=None):
@@ -149,6 +152,7 @@ def test_online_vendor_connect_error_returns_zero_and_caches_nothing(conn):  # n
 
 
 def test_online_vendor_not_found_is_cached(conn):  # noqa: F811
+    set_setting(conn, "mac_lookup_online", True)
     conn.execute("INSERT INTO devices(analysis_id, ip, mac) VALUES (1, '10.0.0.10', 'f0:1f:af:00:00:01')")
     calls = []
 

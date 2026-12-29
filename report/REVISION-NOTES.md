@@ -9,6 +9,10 @@ Report source is `report/src/`. The implementation baseline is `c2f248b`; the pl
 
 The baseline used Python 3.12.3, SQLite 3.45.1 with FTS5 and Suricata 8.0.7. The measured 358-test baseline applies to the working tree, including the existing AI template capitalisation change. Network health and I1 scoring were part of Revision 2 and are no longer in the model; the Revision 2 change log is in git history. The current worked example uses `P(d)` of 0.216 and 0.494. Windows Word finalisation and missing screenshots remain open. Report results from separate runs retain their run context. RF-1 defines prospective methods. The AIT capture list, time alignment, scoring limits and independent labels still need to be frozen before tuning.
 
+### Online MAC lookup is opt-in (2026-12-29)
+
+The default of `mac_lookup_online` changed from on to off. NFR4 (chapter 3), the chapter 1 scope bullet and `WRITEUP.md` §7 now say so. No measurement changed. Rebuild the report to pick up the text.
+
 ### ACP sourced rules, held-out day (2026-12-26)
 
 CTU-SME-11, 2023-02-20, same four devices, not opened before this check. Model A5-1.2 (code `74a2681`) against A5-2.0 (code `419abd1`), same columns and counting rule as the design-day table below. No rule was changed because of this result. Files: `~/netseer-data/evidence/acp-accuracy/item3-heldout/`.
