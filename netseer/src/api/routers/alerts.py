@@ -174,7 +174,6 @@ def alerts_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         return render(request, "alerts.html", {
             **ctx, "tab": "overview", "tabs": tabs, "all_alerts": all_alerts,
             "bin_minutes": minutes,
-            "bin_label": f"{minutes // 60} h" if minutes % 60 == 0 else f"{minutes} min",
             "packets": packet_series(conn, selected["id"], minutes),
             "alert_counts": alert_series(conn, selected["id"], minutes),
             "top_devices": top_devices(conn, selected["id"]),

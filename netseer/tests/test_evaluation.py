@@ -140,7 +140,7 @@ def add_row(conn, case_id, intent, output_json, verification_json='{"passed": tr
 
 
 def test_saved_explanation_is_scored_without_results_file(case):
-    client, _, _ = case
+    client, conn, _ = case
     iid, ev = save(case)
     score, missing = clean_score(ev)
     page = client.get("/evaluation?tab=saved")
@@ -151,6 +151,9 @@ def test_saved_explanation_is_scored_without_results_file(case):
     assert all(name in page.text for name in missing)
     assert f'href="/ai?interpretation={iid}"' in page.text
     assert f"<td>#{iid}</td>" in page.text
+    cid = conn.execute("SELECT case_id FROM interpretations WHERE id = ?", (iid,)).fetchone()["case_id"]
+    assert page.text.index("Time (UTC)") < page.text.index("Case ID") < page.text.index(">Case</th>")
+    assert f"<td>{cid}</td>" in page.text
 
 
 def test_unusable_reply_scores_zero_and_lowers_mean(case):

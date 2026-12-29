@@ -42,6 +42,7 @@
   <thead><tr>
     <th scope="col">ID</th>
     <th scope="col">Time (UTC)</th>
+    <th scope="col">Case ID</th>
     <th scope="col">Case</th>
     <th scope="col">Question</th>
     <th scope="col">Model</th>
@@ -55,6 +56,7 @@
   <tr>
     <td>#{{ r.id }}</td>
     <td>{{ r.created_at[:16] | replace('T', ' ') }}</td>
+    <td>{{ r.case_id }}</td>
     <td>{{ band_chip(r.band) }} <a href="/cases/{{ r.case_id }}">{{ r.title }}</a></td>
     <td>{{ r.question }}</td>
     <td>{{ r.model }}<br><span class="muted">{% if r.latency_s is not none %}{{ '%.0f' | format(r.latency_s) }} s{% else %}—{% endif %}</span></td>

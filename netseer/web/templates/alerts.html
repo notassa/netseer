@@ -2,6 +2,21 @@
 {% from "macros.html" import search_input, reset_sort, pager, severity_chip, page_tabs %}
 {% block title %}Alerts{% endblock %}
 {% macro unk(v) %}{% if v is none or v == "" %}<span class="unknown">unknown</span>{% else %}{{ v }}{% endif %}{% endmacro %}
+{% macro rare_table(rows) %}
+    <div class="table-wrap"><table class="data rare">
+      <thead><tr><th>Signature</th>
+        <th>SID</th>
+        <th>Alerts</th>
+        <th>Last seen (UTC)</th></tr></thead>
+      <tbody>{% for r in rows %}
+        <tr><td class="sig" title="{{ r.signature }}">{{ r.signature }}</td>
+          <td><a href="/alerts?sid={{ r.sid }}">{{ r.sid }}</a></td>
+          <td>{{ r.n }}</td>
+          <td style="white-space:nowrap">{{ r.last_seen[:19] | replace('T', ' ') if r.last_seen else '' }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <div class="field-hint">The 10 signatures with the fewest alerts. Rare does not mean dangerous.</div>
+{% endmacro %}
 {% block content %}
 <h1>Alerts</h1>
 {% if not selected %}
@@ -9,9 +24,9 @@
 {% else %}
 {% macro series_card(key, title, rows, empty) %}
   <div class="card">
-    <h2 style="margin-top:0">{{ title }} per <span class="js-bin-label">{{ bin_label }}</span></h2>
+    <h2 style="margin-top:0">{{ title }} over time</h2>
     {% if rows %}
-    <div class="chart-box" data-series="{{ key }}"><div class="chart-scroll" tabindex="0" role="region" aria-label="{{ title }} chart, scrollable"><div class="chart-inner"><div class="chart-view"><canvas id="{{ key }}-chart"></canvas></div></div></div></div>
+    <div class="chart-box" data-series="{{ key }}"><div class="chart-scroll" tabindex="0" role="region" aria-label="{{ title }} over time chart, scrollable"><div class="chart-inner"><div class="chart-view"><canvas id="{{ key }}-chart"></canvas></div></div></div></div>
     {% else %}<p class="muted">{{ empty }}</p>{% endif %}
   </div>
 {% endmacro %}
@@ -22,12 +37,16 @@
 {{ series_card("packets", "Packets", packets, "No flow records yet.") }}
 {{ series_card("alerts", "Alerts", alert_counts, "No alerts in this analysis.") }}
   <div class="card">
-    <h2 style="margin-top:0">Detected Alert Classes</h2>
-    {% if all_alerts or mix.classtype %}
-    <div class="row-actions" style="margin-bottom:.5rem">
-      <button class="btn small primary" data-mix="classtype">By classtype</button>
-      <button class="btn small" data-mix="priority">By severity</button>
+    <div class="card-head">
+      <h2>Detected Alert Classes</h2>
+      {% if all_alerts or mix.classtype %}
+      <div class="row-actions">
+        <button class="btn small primary" data-mix="classtype">By classtype</button>
+        <button class="btn small" data-mix="priority">By severity</button>
+      </div>
+      {% endif %}
     </div>
+    {% if all_alerts or mix.classtype %}
     <div class="mix-scroll" tabindex="0" role="region" aria-label="Alert classes, scrollable"><div class="chart-box" id="mix-box"><canvas id="mix-chart"></canvas></div></div>
     <div class="field-hint">How the alerts divide up (not risk). A large share does not mean high risk; risk is scored per case.</div>
     {% else %}<p class="muted">No alerts in this analysis.</p>{% endif %}
@@ -60,22 +79,13 @@
     </div>
   </div>
   <div class="card">
-    <h2 style="margin-top:0">Rarest signatures</h2>
+    <div class="card-head">
+      <h2>Rarest signatures</h2>
+      <button type="button" class="btn small" id="rare-open" aria-haspopup="dialog"{% if rarest | length <= 5 %} hidden{% endif %}>Show all {{ rarest | length }}</button>
+    </div>
     <div id="alerts-rare" data-live>
     {% if rarest %}
-    <div class="table-wrap"><table class="data">
-      <thead><tr><th>Signature</th>
-        <th>SID</th>
-        <th>Alerts</th>
-        <th>Last seen (UTC)</th></tr></thead>
-      <tbody>{% for r in rarest %}
-        <tr><td>{{ r.signature }}</td>
-          <td><a href="/alerts?sid={{ r.sid }}">{{ r.sid }}</a></td>
-          <td>{{ r.n }}</td>
-          <td style="white-space:nowrap">{{ r.last_seen[:19] | replace('T', ' ') if r.last_seen else '' }}</td></tr>
-      {% endfor %}</tbody>
-    </table></div>
-    <div class="field-hint">The 10 signatures with the fewest alerts. Rare does not mean dangerous.</div>
+    {{ rare_table(rarest[:5]) }}
     {% else %}<p class="muted">No alerts in this analysis.</p>{% endif %}
     </div>
   </div>
@@ -139,6 +149,19 @@
 {% endblock %}
 
 {% block modals %}
+{% if selected and tab == "overview" %}
+<dialog id="rare-dialog" aria-labelledby="rare-title">
+  <form method="dialog" class="modal">
+    <header>
+      <h2 id="rare-title">Rarest signatures</h2>
+      <button class="btn" type="submit" autofocus>Close</button>
+    </header>
+    <div class="how-body" id="rare-body" data-live tabindex="0" role="region" aria-label="All rarest signatures">
+      {% if rarest %}{{ rare_table(rarest) }}{% else %}<p class="muted">No alerts in this analysis.</p>{% endif %}
+    </div>
+  </form>
+</dialog>
+{% endif %}
 {% if selected and tab == "alerts" %}
 <div class="modal-backdrop" id="alert-modal" role="dialog" aria-modal="true" aria-labelledby="alert-modal-title">
   <div class="modal">
@@ -171,27 +194,28 @@
 
   // Packets and alerts per x minutes: each chart's gear button sets its own bin size.
   const series = { packets: [{{ packets | tojson }}, "packets", accent],
-                   alerts: [{{ alert_counts | tojson }}, "alert-series", css.getPropertyValue("--danger").trim()] };
+                   alerts: [{{ alert_counts | tojson }}, "alert-series", css.getPropertyValue("--band-high").trim()] };
   const binMinutes = {{ bin_minutes }};
   const binLabel = m => (m % 60 === 0 ? `${m / 60} h` : `${m} min`);
   const seriesAppliers = [];
   document.querySelectorAll(".chart-box[data-series]").forEach(box => {
     const key = box.dataset.series, [rows, api, color] = series[key];
-    const card = box.closest(".card");
     const canvas = document.getElementById(`${key}-chart`);
+    let currentMinutes = binMinutes;
     const chart = new Chart(canvas, {
-      type: "line",
+      type: "bar",
       data: { labels: rows.map(p => p.t),
-              datasets: [{ label: key, data: rows.map(p => p[key]), borderColor: color,
-                           backgroundColor: color, tension: 0.2, pointRadius: 3 }] },
+              datasets: [{ label: key, data: rows.map(p => p[key]), backgroundColor: color }] },
       options: { maintainAspectRatio: false, layout: { padding: { bottom: 20 } },
                  interaction: { mode: "index", intersect: false },
                  plugins: { legend: { display: false } },
-                 scales: { y: { beginAtZero: true, title: { display: true, text: key } } } }
+                 scales: { x: { offset: true, title: { display: true, align: "start", text: `Time (UTC), ${binLabel(binMinutes)} bins` },
+                                ticks: timeTicks(() => currentMinutes * 60) },
+                           y: { beginAtZero: true, title: { display: true, text: `${key} per ${binLabel(binMinutes)}` },
+                                ticks: { precision: 0 } } } }
     });
     const view = chartScroll(chart);
     let handle;
-    let currentMinutes = binMinutes;
     const apply = async m => {
       const reopen = m !== currentMinutes;
       currentMinutes = m;
@@ -199,8 +223,9 @@
       const fresh = await getJSON(`/api/analyses/{{ selected.id }}/${api}?minutes=${m}`);
       chart.data.labels = fresh.map(p => p.t);
       chart.data.datasets[0].data = fresh.map(p => p[key]);
+      chart.options.scales.x.title.text = `Time (UTC), ${binLabel(m)} bins`;
+      chart.options.scales.y.title.text = `${key} per ${binLabel(m)}`;
       view.refresh(reopen);
-      card.querySelector(".js-bin-label").textContent = binLabel(m);
     };
     handle = binSettings(box, { current: binMinutes, unit: "min", unitMin: 1, onApply: apply, onReset: () => apply(binMinutes) });
     seriesAppliers.push(() => apply(currentMinutes));
@@ -225,7 +250,7 @@
                                                      label: c => ` ${c.raw.toFixed(1)}% (${c.dataset.counts[c.dataIndex]} alerts)` } } },
                  scales: { x: { beginAtZero: true, title: { display: true, text: "Share of alerts" },
                                 ticks: { callback: v => `${v}%` } },
-                           y: { ticks: { callback: function (value) {
+                           y: { ticks: { autoSkip: false, callback: function (value) {
                                   const name = this.getLabelForValue(value);
                                   const share = this.chart.data.datasets[0].data[value];
                                   return `${truncate(name)} — ${share.toFixed(1)}%`;
@@ -239,7 +264,7 @@
       const ds = chart.data.datasets[0];
       ds.data = items.map(m => m.share);
       ds.counts = items.map(m => m.count);
-      document.getElementById("mix-box").style.height = Math.max(160, items.length * 30 + 44) + "px";
+      document.getElementById("mix-box").style.height = Math.max(160, items.length * 17 + 44) + "px";
       chart.resize();
       chart.update();
       document.querySelectorAll("[data-mix]").forEach(b => b.classList.toggle("primary", b.dataset.mix === kind));
@@ -263,12 +288,13 @@
                             tooltip: { callbacks: { title: items => items.length ? items[0].label : "",
                                                     label: c => ` ${c.raw} alerts` } } },
                  scales: { x: { beginAtZero: true, title: { display: true, text: "Alerts" },
-                                ticks: { precision: 0 } } } }
+                                ticks: { precision: 0 } },
+                           y: { ticks: { autoSkip: false } } } }
     });
     const show = () => {
       chart.data.labels = ports.map(p => p.label);
       chart.data.datasets[0].data = ports.map(p => p.count);
-      document.getElementById("ports-box").style.height = Math.max(160, ports.length * 30 + 44) + "px";
+      document.getElementById("ports-box").style.height = Math.max(160, ports.length * 17 + 44) + "px";
       chart.resize();
       chart.update();
     };
@@ -280,6 +306,16 @@
     show();
   }
 
+  // "Show all" opens the full rarest-signatures table; the button sits outside the live-swapped div.
+  const rare = document.getElementById("rare-dialog"), rareOpen = document.getElementById("rare-open");
+  rareOpen.addEventListener("click", () => rare.showModal());
+  rare.addEventListener("click", e => { if (e.target === rare) rare.close(); });
+  document.addEventListener("live:updated", e => {
+    const fresh = e.detail.doc.getElementById("rare-open");
+    if (!fresh) return;
+    rareOpen.textContent = fresh.textContent;
+    rareOpen.hidden = fresh.hidden;
+  });
 })();
 </script>
 {% elif selected %}

@@ -46,9 +46,12 @@
       <summary aria-label="Why {{ f.host }} {{ f.category }}">Why, and {{ f.cases | length }} linked case{{ 's' if f.cases | length != 1 }}</summary>
       <p>{% if f.role == 'target' %}{{ f.n_peers }} addresses triggered '{{ f.category }}' alerts against {{ f.host }} between {{ f.first_seen[:19] | replace('T', ' ') }} and {{ f.last_seen[:19] | replace('T', ' ') }} UTC.{% else %}{{ f.host }} triggered '{{ f.category }}' alerts involving {{ f.n_peers }} other addresses between {{ f.first_seen[:19] | replace('T', ' ') }} and {{ f.last_seen[:19] | replace('T', ' ') }} UTC.{% endif %}</p>
       <div style="max-height:16rem;overflow:auto" tabindex="0" role="region" aria-label="Linked cases">
-        <ul class="list-plain">
-          {% for c in f.cases %}<li>{{ band_chip(c.band) }} <a href="/cases/{{ c.id }}">{{ c.title }}</a></li>{% endfor %}
-        </ul>
+        <table class="data">
+          <thead><tr><th scope="col">Case ID</th><th scope="col">Band</th><th scope="col">Case</th></tr></thead>
+          <tbody>
+          {% for c in f.cases %}<tr><td>{{ c.id }}</td><td>{{ band_chip(c.band) }}</td><td><a href="/cases/{{ c.id }}">{{ c.title }}</a></td></tr>{% endfor %}
+          </tbody>
+        </table>
       </div>
       <p>Related alerts on this host. This does not mean one attack or one attacker.</p>
     </details>

@@ -47,12 +47,7 @@ window.trafficChart = function (traffic, dataUnit, analysisId) {
   const alignY = alertsCanvas ? { afterFit: s => { s.width = 90; } } : {};
 
   const xScale = () => ({ offset: !!alertsCanvas, title: { display: true, align: "start", text: `Time (UTC), ${binLabel(seconds)} bins` },
-                          ticks: { maxRotation: 0, autoSkipPadding: 24, callback(v) {   // full date stays in the tooltip
-                            const t = this.getLabelForValue(v), all = this.chart.data.labels;
-                            const time = seconds % 60 === 0 ? t.slice(11, 16) : t.slice(11);
-                            return all[this.min].slice(0, 10) === all[this.max].slice(0, 10)
-                              ? time : `${t.slice(5, 10)} ${time}`;
-                          } } });
+                          ticks: timeTicks(() => seconds) });
 
   const chart = new Chart(canvas, {
     type: "line",

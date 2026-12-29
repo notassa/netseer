@@ -446,6 +446,7 @@ def test_findings_linked_case_and_how_sources(scored):
     page = client.get("/cases?tab=findings").text
     region = page.split('aria-label="Linked cases"', 1)[1].split("</div>", 1)[0]
     assert f'href="/cases/{cid}"' in region
+    assert "Case ID</th>" in region and f"<td>{cid}</td>" in region
     assert "Microsoft Sentinel, Scheduled analytics rules" in page
 
 

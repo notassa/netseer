@@ -47,3 +47,14 @@ window.chartScroll = function (chart) {
 
   return { refresh };
 };
+
+/**
+ * Shared x-axis ticks for time charts: time of day, with the date added when the
+ * visible window spans several days. `seconds` returns the current bin size in seconds.
+ */
+window.timeTicks = seconds => ({ maxRotation: 0, autoSkipPadding: 24, callback(v) {   // full date stays in the tooltip
+  const t = this.getLabelForValue(v), all = this.chart.data.labels;
+  const time = seconds() % 60 === 0 ? t.slice(11, 16) : t.slice(11);
+  return all[this.min].slice(0, 10) === all[this.max].slice(0, 10)
+    ? time : `${t.slice(5, 10)} ${time}`;
+} });

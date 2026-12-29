@@ -140,3 +140,34 @@ def test_removing_the_last_chip_stays_on_the_table(admin_client):  # noqa: F811
     href = re.search(r'href="([^"]+)" aria-label="Remove filter', page).group(1)
     assert 'id="alerts-table"' in admin_client.get(href).text
     c.close()
+
+
+def _overview_with_sids(admin_client, n: int) -> str:
+    c = db.connect(admin_client.app.state.db_path)
+    c.execute("INSERT INTO analyses(id, name, mode, status, created_at) VALUES (1, 'a', 'offline', 'done', 'x')")
+    c.execute("INSERT INTO packet_stats(analysis_id, minute, packets, bytes) VALUES (1, '2026-10-21T10:00', 5, 500)")
+    for i in range(n):
+        add_alert(c, i, "203.0.113.9", "10.0.0.5", sid=3000 + i, dest_port=80)
+    admin_client.cookies.set("netseer_analysis", "1")
+    c.close()
+    return admin_client.get("/alerts?tab=overview").text
+
+
+def test_overview_time_chart_titles_have_no_bin(admin_client):  # noqa: F811
+    html = _overview_with_sids(admin_client, 1)
+    assert "Packets over time" in html and "Alerts over time" in html
+    assert "js-bin-label" not in html
+
+
+def test_rarest_card_shows_five_and_dialog_all(admin_client):  # noqa: F811
+    html = _overview_with_sids(admin_client, 7)
+    card = html.split('id="alerts-rare"', 1)[1].split('id="rare-dialog"', 1)[0]
+    dialog = html.split('id="rare-dialog"', 1)[1]
+    assert card.count('class="sig"') == 5 and dialog.count('class="sig"') == 7
+    button = re.search(r'<button[^>]*id="rare-open"[^>]*>([^<]*)</button>', html)
+    assert button.group(1) == "Show all 7" and "hidden" not in button.group(0)
+
+
+def test_rarest_button_hidden_with_five_or_fewer(admin_client):  # noqa: F811
+    html = _overview_with_sids(admin_client, 5)
+    assert re.search(r'<button[^>]*id="rare-open"[^>]* hidden>', html)
