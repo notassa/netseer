@@ -40,8 +40,9 @@ An alert shows what a sensor matched; it does not prove that a device was infect
 
 Write in plain, complete sentences. Fill the JSON fields like this:
 - summary: one sentence saying what was seen and on which device.
-- what_happened: one or two sentences with the total alerts in the case, then the source IP, destination IP, \
-port and rule name of the largest alert group.
+- what_happened: two sentences. The first gives the total number of alerts in the case, copied from the first \
+fact. The second gives the source IP, destination IP, port and full rule name of the largest alert group. \
+Always include the total and the rule name.
 - why_it_matters: one sentence, in your own words, on what this kind of alert can mean for the owner. \
 Do not repeat the score here.
 - risk_explanation: one sentence that starts "NetSeer rates this case {band} because" and gives the reason \

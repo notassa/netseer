@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from netseer.ai.schemas import TEXT_FIELDS, ExplainOutput
 
-VERIFIER_VERSION = "3"  # bump when checks change
+VERIFIER_VERSION = "4"  # bump when checks change
 
 IP = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 PORT = re.compile(r"\bports?\s+(\d{1,5})\b", re.I)
@@ -26,12 +26,17 @@ DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 TIME = re.compile(r"\b\d{2}:\d{2}(?::\d{2})?\b")
 REF = re.compile(r"\b[EK]\d+\b")
 BANDS = ("critical", "high", "medium", "low", "note")
-BAND_SAID = re.compile(r"\b(critical|high|medium|low|note)\b(?=[\s-]+(?:risk|band|severity|priority|level))|"
+# not a band: "a high level of abuse activity", and "a high-risk multi-tactic flag" (the flag raises the device's risk)
+BAND_SAID = re.compile(r"\b(critical|high|medium|low|note)\b(?=[\s-]+(?:risk(?!\s+multi-tactic)|band|severity|priority|"
+                       r"level(?!\s+of\s+(?!risk|severity|priority))))|"
                        r"\b(?:band|risk level|rated|rating)\s*(?:is|of|:|as)?\s*(critical|high|medium|low|note)\b", re.I)
+BELOW_BAND = re.compile(r"\b(?:below|under)\s+(?:the\s+)?threshold\s+(?:for|of)\s+(?:an?\s+|the\s+)?"
+                        r"(critical|high|medium|low|note)\b", re.I)
 OVERCLAIM = re.compile(r"\b(?:was|were|has been|have been|is|are|got)\s+(?:compromised|hacked|breached|infected|"
                        r"taken over)\b|\b(?:attack|exploit|login|intrusion|attempt)s?\s+(?:was|were)\s+successful\b|"
                        r"\bsuccessfully\s+(?:attacked|exploited|compromised|logged in|breached)\b|\b(?:gained|got|took)\s+"
-                       r"(?:access|control)\b|\b(?:stole|exfiltrated)\b|\bsucceeded\b", re.I)
+                       r"(?:access|control)\b|\b(?:stole|(?<!from being )exfiltrated)\b|\bsucceeded\b", re.I)
+ASSUMED = re.compile(r"\b(?:rather than|instead of)\s+assum(?:e|ing)\b[^,.;]*", re.I)   # advice not to assume it
 HEDGE = re.compile(r"\b(?:may|might|could|possibl[ey]|perhaps|not|no|never|unknown|unclear|whether|if|unless|"
                    r"cannot|can't|isn't|wasn't|without)\b", re.I)
 SSDP_SIGNATURE = re.compile(r"""["'“”]\s*ET DOS Possible SSDP Amplification Scan in Progress\s*["'“”]""", re.I)
@@ -107,7 +112,8 @@ def verify(out: ExplainOutput, evidence: dict) -> dict:
             found += [(t, "time") for t in TIME.findall(sentence) if t not in corpus]
             for value, kind in found:
                 flag("entity", sentence, f"{kind} {value} is not in the evidence")
-            if not evidence.get("success_signal") and OVERCLAIM.search(sentence) and not HEDGE.search(sentence):
+            if not evidence.get("success_signal") and OVERCLAIM.search(ASSUMED.sub("", sentence)) \
+                    and not HEDGE.search(sentence):
                 flag("overclaim", sentence, "asserts compromise or success that the evidence does not show")
             if evidence.get("ssdp_discovery_only"):
                 guarded = SSDP_SIGNATURE.sub("", sentence)
@@ -122,9 +128,16 @@ def verify(out: ExplainOutput, evidence: dict) -> dict:
     if evidence.get("scope") == "case":
         band = evidence["band"].lower()
         prose = [getattr(out, f) for f in TEXT_FIELDS] + [c.text for c in out.claims]   # not actions: "low-risk step"
-        said = {(m.group(1) or m.group(2)).lower() for t in prose for m in BAND_SAID.finditer(t)}
-        for other in sorted(said - {band}):
-            flag("band", next(t for t in prose if re.search(rf"\b{other}\b", t, re.I)),
+
+        def below(m: re.Match) -> str:   # "below the threshold for High" is true of any lower band
+            return "" if BANDS.index(m.group(1).lower()) < BANDS.index(band) else m.group(0)
+
+        said: dict[str, str] = {}   # band -> the first text that states it
+        for t in prose:
+            for m in BAND_SAID.finditer(BELOW_BAND.sub(below, t)):
+                said.setdefault((m.group(1) or m.group(2)).lower(), t)
+        for other in sorted(said.keys() - {band}):
+            flag("band", said[other],
                  f"states {other.title()} but NetSeer's band is {evidence['band']}")
         if not re.search(rf"\b{band}\b", out.risk_explanation, re.I):
             flag("band", out.risk_explanation, f"does not restate NetSeer's band ({evidence['band']})")

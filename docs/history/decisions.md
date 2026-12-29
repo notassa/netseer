@@ -5,6 +5,7 @@ Why past choices were made. Search it before changing a behaviour. `docs/CONCEPT
 ## Case prompt template and second local model (owner, 2026-12-29)
 - **Template:** one line per JSON field, evidence first, task last. Sources: [Ollama](https://docs.ollama.com/capabilities/structured-outputs) advises passing the schema in the prompt too; [Harada et al.](https://arxiv.org/abs/2509.21051) report that following degrades as instructions increase; [Liu et al.](https://arxiv.org/abs/2307.03172) report best use of the start and end of a prompt. No source gives one best template for this task.
 - **No worked example in the prompt:** `llama3.2:3b` has copied prompt text into its advice before (SSDP rule, 2026-12-26).
+- **Second change (owner approved, same day):** `what_happened` insists on the alert total and the rule name; the verifier's band and overclaim false alarms are fixed. An example sentence was tried and removed: both local models copied its number.
 - **`qwen2.5:3b`:** evaluation only, as a second local model; `llama3.2:3b` stays the default.
 
 ## Report questions, CSV export and data retention (owner, 2026-12-29)

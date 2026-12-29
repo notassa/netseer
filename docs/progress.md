@@ -4,6 +4,7 @@ Last updated: 2026-12-29
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-29] Verifier 4 (two kinds of false alarm fixed) and the `what_happened` line insists on the alert total and rule name; three-model rerun: local models 0.95–0.98, but more replies flagged (`report/REVISION-NOTES.md`); 668 tests
 - [2026-12-29] New case prompt template: one line per JSON field, evidence first and task last, one line per evidence item, higher reply limits (also sent to DeepSeek); three-model rerun done: writing faults mostly gone, but both local models leave out more key facts (`report/REVISION-NOTES.md`)
 - [2026-12-29] Data retention (90 days, Keep per session) and cases CSV export built; rewrite brief updated with the owner's three decisions
 - [2026-12-29] Report rewrite brief for the owner's IDE agent: `forme/NETSEER_REPORT_REWRITE.md`; the report text itself is not changed

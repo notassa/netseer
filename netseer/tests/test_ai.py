@@ -124,6 +124,31 @@ def test_wrong_band_is_flagged(case):
     assert checks(ev, risk_explanation=f"This is {wrong} risk.") == {"band"}
 
 
+def test_band_check_reads_only_statements_about_this_case(case):
+    _, conn, inc = case
+    low = prompt_maker.build_evidence(conn, inc["id"]) | {"band": "Low"}
+    why = "NetSeer rates this case Low because the score is 21 of 100, which is "
+    for text in ("below the threshold for a High risk alert.", "below the threshold for medium risk.",
+                 "below the threshold for high-risk alerts."):
+        assert checks(low, risk_explanation=why + text) == set()
+    for text in ("The abuse confidence of 100% indicates a high level of abuse activity.",
+                 "The group had a high-risk multi-tactic flag."):
+        assert checks(low, what_happened=text) == set()
+    for text in ("This is High risk.", "The score is above the threshold for High risk.",
+                 "This shows a high level of risk.", "The risk level is high.", "This is a high-risk alert."):
+        assert checks(low, what_happened=text) == {"band"}
+    high = low | {"band": "High"}
+    assert checks(high, what_happened="The score is below the threshold for Medium risk.") == {"band"}
+
+
+def test_band_flag_names_the_text_that_states_the_band(case):
+    _, conn, inc = case
+    low = prompt_maker.build_evidence(conn, inc["id"]) | {"band": "Low"}
+    out = ExplainOutput.model_validate(clean_output(low) | {
+        "what_happened": "The address has a high abuse score.", "why_it_matters": "This is High risk."})
+    assert [f["text"] for f in verifier.verify(out, low)["flags"]] == ["This is High risk."]
+
+
 def test_missing_ref_is_flagged(case):
     _, conn, inc = case
     ev = prompt_maker.build_evidence(conn, inc["id"])
@@ -137,6 +162,14 @@ def test_overclaim_is_flagged_but_hedged_wording_is_not(case):
     ev = prompt_maker.build_evidence(conn, inc["id"])
     assert checks(ev, summary="The server was compromised.") == {"overclaim"}
     assert checks(ev, summary="The server may have been compromised.") == set()
+    for text in ("Confirm the traffic is expected rather than assume the device is infected.",
+                 "Check that device rather than assume it was compromised.",
+                 "Policies can help prevent data from being exfiltrated."):
+        assert checks(ev, summary=text) == set()
+    for text in ("The server was compromised, so act rather than assume it is safe.",
+                 "Check it rather than assume it is safe, because the server was compromised.",
+                 "Data is being exfiltrated."):
+        assert checks(ev, summary=text) == {"overclaim"}
 
 
 def test_ssdp_guard_flags_claims_only_when_marked(case):

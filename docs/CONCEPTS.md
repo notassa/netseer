@@ -154,7 +154,7 @@ Score: **0** no knowledge retrieved · **1** knowledge retrieved, but none of th
 ### A7. Evidence package & LLM output contract
 - **Evidence package (JSON):** every fact gets an ID. `E#` for alert groups, hosts and their device types, TI, each risk factor, band and timeline; `K#` for retrieved knowledge. An explicit `unknowns[]` list says what is missing.
 - **LLM output (Ollama JSON-schema `format`):** `summary`, `what_happened`, `why_it_matters`, `risk_explanation`, `uncertainty`, `recommended_actions[{action, reason, refs[]}]`, `claims[{text, refs[]}]`.
-- **Case reply limits (local Ollama only):** summary 120 characters, other top-level texts 200, action 100, reason and claim 160; at most 3 actions and 3 claims; `refs` only from the IDs in the evidence package. Cloud models use the schema without these limits. Case prompts for every model ask for one short sentence per field and at most 3 actions; `what_happened` may use two, and must state the case's total alerts and the largest alert group's source IP, destination IP, port and full rule name. The SSDP rule is sent only for SSDP discovery cases.
+- **Case reply limits (Ollama and `json_object` clouds such as DeepSeek):** summary 240 characters, `what_happened` 450, `why_it_matters` and `risk_explanation` 350, `uncertainty` 300, action 220, reason and claim 260; at most 3 actions and 3 claims; `refs` only from the IDs in the evidence package. OpenAI and Claude use the schema without these limits. Case prompts for every model ask for one short sentence per field and at most 3 actions; `what_happened` uses two: the first gives the case's total alerts as a number, the second the largest alert group's source IP, destination IP, port and full rule name. The SSDP rule is sent only for SSDP discovery cases.
 - **Case Prompt Maker buttons:** "Explain simply", "What should I do now?", "Is this serious?", "Explain technically". They share case facts and use intent-specific instructions and required-evidence checks (A6).
 - **Analysis overview (Home, no LLM):** code writes every number, table and step for the header-selected analysis (`netseer/ai/summary.py`). It replaced the LLM Overall Summary on 2026-12-28.
   - **What was found:** every case, Note included, counted once under its most common alert class (Suricata classtype). SSDP discovery cases form their own class.
@@ -172,9 +172,9 @@ Score: **0** no knowledge retrieved · **1** knowledge retrieved, but none of th
 1. Schema check (pydantic; retry once).
 2. Citation check: every claim and action cites an existing `E#`/`K#`. An IP address named in a claim or action must appear in what it cites, when the cited facts name any address (catches evidence swapped between two devices).
 3. Entity check: IPs, ports, SIDs, CVEs, ATT&CK IDs, counts and timestamps must exist in the evidence package.
-4. Overclaim check: assertions of compromise or success are flagged unless the evidence confirms them.
+4. Overclaim check: assertions of compromise or success are flagged unless the evidence confirms them. Advice not to assume a compromise ("rather than assume it is infected") is not an assertion.
    For the SSDP discovery case in A4, the prompt asks for read-only checks. The verifier flags unsupported attack claims and disruptive advice that match its wording checks. Saved case explanations are checked when reopened and in the history badge.
-5. Risk consistency for case explanations: the stated band equals ACP's band.
+5. Risk consistency for case explanations: the stated band equals ACP's band. "Below the threshold for" a higher band, "a high level of" something other than risk, and "high-risk multi-tactic flag" do not state a band.
 6. Faithfulness (the share of claims the cited evidence supports, after Es et al. 2024) is **not a verifier check and has no code**. It is a planned measure that a human reviewer scores during the evaluation; it has not been done yet.
 
 The UI shows "Checks passed" (the automatic checks found nothing; not proof that the text is true) or "N flagged claims" and highlights flagged sentences.

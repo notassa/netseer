@@ -664,6 +664,31 @@ Same 30 cases, question and saved evidence as "Scoring cases"; one run per model
 - **Retrieval:** the 26 December gain (0.49 → 0.61) belongs to that day's prompt. With the 28 December prompt Llama showed none (5 better, 5 worse). With the new prompt Llama gains and Qwen does not. Do not claim that retrieval helps in general.
 - **Limits:** single runs at temperature 0.2; the score measures completeness, not correctness; DeepSeek is at the maximum, so the score cannot show a difference there. The lecturer's rating forms use replies from an older prompt.
 
+### Three models, second prompt change and verifier 4 (2026-12-29)
+
+Same 30 cases, question and saved evidence as the section above; one run per model and setting (180 replies, all usable). The `what_happened` line now asks for two sentences: the case's alert total, then the largest alert group with its full rule name. "Before" is commit `80e82c1`. Files: `~/netseer-data/evidence/model-comparison-2026-12-29-prompt3/`.
+
+| Mean keyword score | RAG-R0 before | RAG-R0 after | RAG-R3 before | RAG-R3 after |
+|---|---:|---:|---:|---:|
+| `llama3.2:3b` | 0.88 | 0.98 | 0.96 | 0.98 |
+| `qwen2.5:3b` | 0.88 | 0.95 | 0.85 | 0.97 |
+| `deepseek-flash` | 1.00 | 1.00 | 1.00 | 1.00 |
+
+| After | Median seconds, R0 / R3 | R3 against R0: better / worse / same | Right alert total in `what_happened`, before → after (of 60) | Replies with cut text, before → after | Replies flagged, before → after (both with verifier 4) |
+|---|---:|---:|---:|---:|---:|
+| `llama3.2:3b` | 83.4 / 96.9 | 3 / 2 / 25 | 55 → 58 | 14 → 17 | 1 → 4 |
+| `qwen2.5:3b` | 85.4 / 98.4 | 7 / 3 / 20 | 17 → 57 | 1 → 5 | 6 → 10 |
+| `deepseek-flash` | 7.3 / 8.1 | 0 / 0 / 30 | 60 → 60 | 0 → 0 | 2 → 6 |
+
+- **Verifier 4:** over the 180 replies of the section above, the 17 false-alarm replies clear and the 9 real ones stay flagged; no reply gains a flag. The wordings were taken from those replies, so this is not an independent test.
+- **Flags went up:** 20 replies against 9 under the same checks. Most are citation mismatches: an address named in a step or claim that the cited evidence is not about.
+- **New false alarm, not fixed:** "192.168.1.108 alert group" and "192.168.1.108 device" are read as a count of 108 (2 replies).
+- **Wrong totals:** 4 replies state a wrong alert total (Llama 15 for 13 and 7 for 5; Qwen 6 for 2 and 13 for 1). The verifier flags two; 15 and 13 pass because those digits occur elsewhere in the evidence.
+- **Other wrong facts, flagged:** two Qwen replies give the year 2022 for 2023, and one names an address that is not in the evidence.
+- **Retrieval:** no clear gain for any model with this prompt. Do not claim that retrieval helps in general.
+- **Limits:** the prompt was changed after reading replies to these same 30 cases, and it names the facts the score counts. The scores show that the instruction is followed, not general quality. Single runs at temperature 0.2. DeepSeek is at the maximum.
+- **Pilot:** a first wording with the example "4 alerts were raised." made both local models copy the 4: 6 of 8 replies gave a wrong total. The example was removed before the full run.
+
 ### RAG evaluation sources (2026-12-28)
 
 Table 3.3 now names what RAG-R0 and RAG-R3 receive, the no-degradation rate and the status of the 0.80 target:
