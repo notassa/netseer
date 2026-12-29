@@ -723,7 +723,7 @@ Not yet in `report/src/`: this text and the references for Nelson et al. (2025) 
 - **Volume reduction** in Table 6.1: 4,866 alerts to 1,006 cases on the held-out day = 79.3% (computed from Table 5.3).
 - **Not measured yet:** retrieval precision and recall, faithfulness, correctness, semantic completeness, citation precision. They need a person to fill the sheets from `python -m netseer.eval.assessment`.
 - **Keyword completeness** is an automatic text check. Do not report it as accuracy.
-- **Open point:** the sheets give precision over the items returned, which vary per case. Table 3.3 defines precision@k. Pick one before reporting.
+- **Retrieval precision (owner, 2026-12-29):** relevant items / all returned items, replacing precision@k in Table 3.3. Adapted from the context precision of Ru et al. (2024), §3.3.2, where k is the number of all retrieved chunks. Their relevance rule is stricter: a chunk must contain a reference-answer claim. Recall covers only the items listed per case. Check the recall definition in Manning et al. (2008), §8.3; the book could not be opened here.
 
 ## Before you submit
 1. **Screenshot for Figure 4.12.** Save `13-network-live.png` to `docs/screenshots/`, then rebuild.

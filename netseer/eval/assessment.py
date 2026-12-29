@@ -54,7 +54,7 @@ Work these out from the filled sheets and the key file, separately for the two v
 | Citation precision | citations with supports = 1 / all citations |
 
 - Retrieval applies only to the version with retrieval. The key file says which items were retrieved.
-- The number of retrieved items differs per case, so this is precision over the items returned, not precision@k. For precision@k, fix k first and count empty slots as misses.
+- The number of retrieved items differs per case, so report the number returned beside the precision. This is not precision@k.
 - Recall is measured against the items listed here, not the whole knowledge base. Leave network records out of recall: only the retrieved ones are listed.
 - Report a case with no relevant items, and a reply that could not be used, separately.
 - The key file also holds the automatic results: keyword completeness, response time and verifier flags. They are text checks and timings, not judgements of factual accuracy. Don't look at them until the sheets are filled.
