@@ -641,6 +641,29 @@ Local `llama3.2:3b`, one run per prompt: case 3597 0.50 → 0.83, case 2538 0.50
 - **Single runs vary:** the old prompt gave 0.33 to 1.00 on identical input. Report means over several runs.
 - Evidence: `~/netseer-data/evidence/prompt-facts-2026-12-28/`.
 
+### Three models, old and new case prompt (2026-12-29)
+
+Same 30 cases, question and saved evidence as "Scoring cases"; one run per model, setting and prompt (360 replies, all usable). "Old" is the 28 December prompt, "new" is commit `80e82c1`. Files: `~/netseer-data/evidence/model-comparison-2026-12-29/` and `~/netseer-data/evidence/model-comparison-2026-12-29-prompt2/`.
+
+| Mean keyword score | RAG-R0 old | RAG-R0 new | RAG-R3 old | RAG-R3 new |
+|---|---:|---:|---:|---:|
+| `llama3.2:3b` | 0.96 | 0.88 | 0.95 | 0.96 |
+| `qwen2.5:3b` | 0.95 | 0.88 | 0.94 | 0.85 |
+| `deepseek-flash` | 1.00 | 1.00 | 1.00 | 1.00 |
+
+| New prompt | Median seconds, R0 / R3 | R3 against R0: better / worse / same | Replies with cut text, old → new (of 60) | Replies flagged, old → new (of 60) |
+|---|---:|---:|---:|---:|
+| `llama3.2:3b` | 82.5 / 96.7 | 12 / 1 / 17 | 49 → 14 | 3 → 12 |
+| `qwen2.5:3b` | 83.5 / 93.8 | 5 / 10 / 15 | 60 → 1 | 9 → 9 |
+| `deepseek-flash` | 5.0 / 6.3 | 0 / 0 / 30 | 0 → 0 | 2 → 5 |
+
+- **Better:** `why_it_matters` copied from the evidence fell from 51 to 0 of 60 for Llama; its fixed summary "Network Security Alert" is gone.
+- **Worse:** the local models leave out more facts. Qwen omits the case's alert total in 33 of 60 replies, often giving only the largest group's count (old: 4). Llama omits the rule name in 20 of 60 (old: 11).
+- **Flags, read by hand:** 17 of the 26 flagged replies are false alarms. The band check reads "below the threshold for High" as a claim that the band is High; the overclaim check reads "rather than assume it is compromised" as a claim of compromise. The other 9 are real: 6 citation mismatches and 3 wrong years (2022 for 2023), all three by Qwen.
+- **Missed by the verifier:** three Llama replies invent a band threshold (20 and 60, 30, 50).
+- **Retrieval:** the 26 December gain (0.49 → 0.61) belongs to that day's prompt. With the 28 December prompt Llama showed none (5 better, 5 worse). With the new prompt Llama gains and Qwen does not. Do not claim that retrieval helps in general.
+- **Limits:** single runs at temperature 0.2; the score measures completeness, not correctness; DeepSeek is at the maximum, so the score cannot show a difference there. The lecturer's rating forms use replies from an older prompt.
+
 ### RAG evaluation sources (2026-12-28)
 
 Table 3.3 now names what RAG-R0 and RAG-R3 receive, the no-degradation rate and the status of the 0.80 target:
