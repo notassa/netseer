@@ -216,7 +216,7 @@ def test_config_validation(scored):
     client, conn = scored
     base = {"csrf_token": csrf(client, "/settings"), "max_upload_mb": "2048", "live_interval_s": "30", "retention_days": "90",
             "inside_rules": "on", "lan_cidrs": "10.0.0.0/24"}
-    for field, value in (("max_upload_mb", "5000"), ("lan_cidrs", "not-a-network"), ("live_interval_s", "abc")):
+    for field, value in (("max_upload_mb", "8193"), ("lan_cidrs", "not-a-network"), ("live_interval_s", "abc")):
         client.post("/settings/config", data={**base, field: value})
         assert conn.execute("SELECT 1 FROM settings WHERE key = ?", (field,)).fetchone() is None or field == "lan_cidrs"
     assert json.loads(conn.execute("SELECT value FROM settings WHERE key = 'lan_cidrs'").fetchone()[0]) == ["10.0.0.0/24"]

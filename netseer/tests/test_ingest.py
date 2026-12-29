@@ -285,8 +285,8 @@ def test_file_over_cap_is_rejected_mid_stream_and_removed(client, tmp_path, monk
 
 def test_announced_size_over_cap_is_refused(client):
     headers = admin(client)
-    r = client.post("/api/uploads", json={"name": "huge.pcap", "size": 3 << 30}, headers=headers)
-    assert r.status_code == 400 and "2048 MB per-file limit" in r.json()["detail"]
+    r = client.post("/api/uploads", json={"name": "huge.pcap", "size": (8 << 30) + 1}, headers=headers)
+    assert r.status_code == 400 and "8192 MB per-file limit" in r.json()["detail"]
 
 
 def test_low_disk_refuses_upload(conn, tmp_path, monkeypatch):

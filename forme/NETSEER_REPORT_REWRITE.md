@@ -147,7 +147,7 @@ Software in use: Suricata 8.0.7, Python 3.12, FastAPI 0.156, Jinja2 3.1, Pydanti
 **Two modes, one pipeline.** Each analysis is one stored record with its own name, status, files and results.
 
 **Offline.**
-- The administrator uploads PCAP or PCAPNG files one at a time into a session. The file header is validated, and a SHA-256 hash prevents storing the same capture twice. Limits: 2,048 MB per file by default, 52 GB per session.
+- The administrator uploads PCAP or PCAPNG files one at a time into a session. The file header is validated, and a SHA-256 hash prevents storing the same capture twice. Limits: 8,192 MB per file by default, 52 GB per session.
 - The files of a session are merged in time order with `mergecap` and analysed together, so activity that spans files stays connected.
 - Alternatively, one Suricata `eve.json` can be imported as its own session. Suricata is then skipped.
 - Capture checks are shown beside the results: gaps between files over 60 s, overlaps over 1 s, five or more silent minutes, cut-off files, packets lost in reassembly. They tell the user what the evidence may be missing.

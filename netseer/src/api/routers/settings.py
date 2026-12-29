@@ -28,7 +28,7 @@ THEMES = ("white", "black")
 
 # A15 numeric settings: key → (label, type, min, max, unit).
 CONFIG_FIELDS = {
-    "max_upload_mb": ("Max pcap upload size (per file)", int, 1, 2048, "MB"),
+    "max_upload_mb": ("Max pcap upload size (per file)", int, 1, 8192, "MB"),
     "live_interval_s": ("Live processing interval", int, 5, 3600, "seconds"),
     "retention_days": ("Delete sessions after", int, 0, 3650, "days"),
 }
