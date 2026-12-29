@@ -163,9 +163,12 @@ def alerts_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
     selected = ctx["selected"]
     if selected is None:
         return render(request, "alerts.html", ctx)
-    overview = request.query_params.get("tab") == "overview"
+    tab = request.query_params.get("tab")
+    # With no known tab, any filter/sort/page parameter means the table (old links such as ?src_ip=).
+    overview = tab == "overview" or (tab != "alerts" and not any(
+        v for k, v in request.query_params.multi_items() if k != "tab"))
     all_alerts = conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (selected["id"],)).fetchone()[0]
-    tabs = [("/alerts", "Alerts", all_alerts, not overview), ("/alerts?tab=overview", "Overview", None, overview)]
+    tabs = [("/alerts", "Overview", None, overview), ("/alerts?tab=alerts", "Alerts", all_alerts, not overview)]
     if overview:
         minutes = default_bin_minutes(conn, selected["id"])
         return render(request, "alerts.html", {
@@ -180,13 +183,14 @@ def alerts_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
             "device_types": DEVICE_TYPE_LABEL,
             "mix": alert_mix(conn, selected["id"]),
         })
-    # "tab" is not a filter; the Alerts tab is the default, so no other tab key needs carrying.
+    # "tab" is not a filter; it is added back to links so they stay on the table with no filter left.
     params: dict = {k: v for k, v in request.query_params.items() if v and k not in (*TICKS, "tab")}
     params |= {k: vs for k in TICKS if (vs := [v for v in request.query_params.getlist(k) if v])}
     filter_notes = _clean_filters(params)
     where, args = _filters(params, conn, selected["id"])
     total = conn.execute(f"SELECT COUNT(*) FROM alerts WHERE analysis_id = ?{where}", (selected["id"], *args)).fetchone()[0]
     pg = paging(params, total)
+    link_params = params | {"tab": "alerts"}
     rows = conn.execute(
         f"SELECT id, ts, src_ip, src_port, dest_ip, dest_port, proto, app_proto, sid, signature, classtype, "
         f"priority, direction FROM alerts WHERE analysis_id = ?{where} "
@@ -202,9 +206,9 @@ def alerts_page(request: Request, conn: sqlite3.Connection = Depends(get_db)):
         "total": total,
         "pg": pg,
         "params": params,
-        "qs": page_qs(params),
+        "qs": page_qs(link_params),
         "filter_notes": filter_notes,
-        "chips": _filter_chips(params),
+        "chips": _filter_chips(link_params),
         "ticks": {"priority": TICKS["priority"], "direction": DIRECTIONS,
                   "classtype": distinct_values(conn, "SELECT classtype AS v FROM alerts WHERE analysis_id = ?",
                                                (selected["id"],)),

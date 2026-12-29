@@ -95,19 +95,19 @@ def _seed(admin_client):
 
 def test_default_tab_has_table_no_charts_and_overview_the_reverse(admin_client):  # noqa: F811
     c = _seed(admin_client)
-    page = admin_client.get("/alerts").text
+    page = admin_client.get("/alerts?tab=alerts").text
     assert 'id="alerts-table"' in page and 'id="alerts-rows"' in page
     assert 'id="alerts-chart"' not in page and 'id="alerts-mix-data"' not in page
     ov = admin_client.get("/alerts?tab=overview").text
     assert 'id="alerts-chart"' in ov and 'id="alerts-mix-data"' in ov and "Top targeted ports" in ov
     assert 'id="alerts-table"' not in ov and 'id="alert-modal"' not in ov
-    assert 'id="alerts-table"' in admin_client.get("/alerts?tab=bogus").text
+    assert 'id="alerts-table"' in admin_client.get("/alerts?tab=bogus&src_ip=203.0.113.9").text
     c.close()
 
 
 def test_signature_column_after_time_and_sortable(admin_client):  # noqa: F811
     c = _seed(admin_client)
-    page = admin_client.get("/alerts").text
+    page = admin_client.get("/alerts?tab=alerts").text
     head = page.split('id="alerts-table"', 1)[1].split("</thead>", 1)[0]
     assert re.findall(r'data-key="([^"]+)"', head) == \
         ["id", "time", "signature", "src", "dest", "proto", "class", "severity"]
@@ -122,4 +122,21 @@ def test_tab_is_not_a_filter_or_chip(admin_client):  # noqa: F811
     page = admin_client.get("/alerts?tab=alerts&sid=2100498").text
     assert page.count('aria-label="Remove filter') == 1                      # only the SID chip
     assert "Remove filter Tab" not in page and "(1 matching)" in page
+    c.close()
+
+
+def test_plain_alerts_opens_overview_and_filtered_links_the_table(admin_client):  # noqa: F811
+    c = _seed(admin_client)
+    plain = admin_client.get("/alerts").text
+    assert 'id="alerts-chart"' in plain and 'id="alerts-table"' not in plain
+    assert 'href="/alerts" aria-current="page">Overview' in plain
+    assert 'id="alerts-table"' in admin_client.get("/alerts?src_ip=203.0.113.9").text
+    c.close()
+
+
+def test_removing_the_last_chip_stays_on_the_table(admin_client):  # noqa: F811
+    c = _seed(admin_client)
+    page = admin_client.get("/alerts?sid=2100498").text
+    href = re.search(r'href="([^"]+)" aria-label="Remove filter', page).group(1)
+    assert 'id="alerts-table"' in admin_client.get(href).text
     c.close()

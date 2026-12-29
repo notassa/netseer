@@ -91,6 +91,7 @@
 <details class="filter-frame" open>
 <summary>Filters{% if n_filters %} <span class="badge info">{{ n_filters }} active</span>{% endif %}</summary>
 <form method="get" action="/alerts">
+  <input type="hidden" name="tab" value="alerts">
   <div class="filters">
     <div><label for="f-q">Search</label>{{ search_input("f-q", "q", params.q, options.signature, "signature or class") }}</div>
     <div><label for="f-src">Source IP</label>{{ search_input("f-src", "src_ip", params.src_ip, options.src_ip, "IP, prefix or CIDR") }}</div>
@@ -108,7 +109,7 @@
     </fieldset>
   {% endfor %}
   </div>
-  <div class="row-actions"><button class="btn primary" type="submit">Filter</button> <a class="btn" href="/alerts">Clear</a> {{ reset_sort("alerts-table") }}</div>
+  <div class="row-actions"><button class="btn primary" type="submit">Filter</button> <a class="btn" href="/alerts?tab=alerts">Clear</a> {{ reset_sort("alerts-table") }}</div>
 </form>
 </details>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Alerts table, scrollable">

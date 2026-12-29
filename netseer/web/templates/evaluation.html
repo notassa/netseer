@@ -4,8 +4,8 @@
 {% block content %}
 <h1>Evaluation</h1>
 <p class="muted">The score measures completeness, not whether the explanation is correct.</p>
-{{ page_tabs("Evaluation tabs", [("/evaluation", "Controlled comparison", none, tab != "saved"),
-                                  ("/evaluation?tab=saved", "Saved explanations", none, tab == "saved")]) }}
+{{ page_tabs("Evaluation tabs", [("/evaluation", "Saved explanations", none, tab == "saved"),
+                                  ("/evaluation?tab=compare", "Controlled comparison", none, tab == "compare")]) }}
 
 {% if tab == "saved" %}
 <section class="card section">

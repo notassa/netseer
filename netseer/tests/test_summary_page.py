@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from netseer.ai.summary import analysis_summary
 from netseer.src.engine.acp import run_acp
@@ -28,9 +29,9 @@ def test_home_found_table_and_counts(case):
 def test_home_top_row_links_and_band_counts(case):
     client, conn, _ = case
     text = client.get("/").text
-    stats = text.split('id="home-stats"', 1)[1].split("</p>", 1)[0]
-    for page in ("alerts", "cases", "devices"):
-        assert f'<a href="/{page}">' in stats
+    stats = text.split('id="home-stats"', 1)[1].split('class="home-split', 1)[0]
+    for href in ("/alerts?tab=alerts", "/cases", "/devices?tab=devices"):
+        assert f'<a class="stat" href="{href}">' in stats
     cards = text.split('id="home-cases"', 1)[1].split('id="home-at-risk"', 1)[0]
     for band, n in conn.execute("SELECT band, COUNT(*) FROM cases WHERE analysis_id = 1 GROUP BY band").fetchall():
         after = cards.split(f'<a href="/cases?band={band}" style="text-decoration:none">', 1)[1].split("</a>", 1)[0]
@@ -38,6 +39,20 @@ def test_home_top_row_links_and_band_counts(case):
         assert f'style="flex-grow:{n}" aria-label="{band}: {n} case' in cards    # bar segment links and carries the count
         assert f'href="/cases?band={band}" style="flex-grow:{n}"' in cards
     assert "/cases?band=" not in text.split('id="home-at-risk"', 1)[1].split('id="home-found"', 1)[0]
+
+
+def test_home_stat_tiles_and_steps_inside_review_card(case):
+    client, _, _ = case
+    text = client.get("/").text
+    stats = text.split('id="home-stats"', 1)[1].split('class="home-split', 1)[0]
+    assert re.findall(r'<div class="label">([^<]+)</div>', stats) == ["Events", "Alerts", "Traffic", "Cases", "Devices"]
+    links = re.findall(r'<a class="stat" href="([^"]+)">.*?<div class="label">([^<]+)</div>', stats)
+    assert links == [("/alerts?tab=alerts", "Alerts"), ("/cases", "Cases"), ("/devices?tab=devices", "Devices")]
+    # steps follow the live review block and sit outside it, so a live refresh cannot close them
+    top = text.index('<div id="home-top-cases" data-live>')
+    steps = text.index('<details id="home-steps"')
+    between = text[top:steps]
+    assert top < steps and between.count("<div") == between.count("</div>")
 
 
 def _review_heading(text: str) -> str:

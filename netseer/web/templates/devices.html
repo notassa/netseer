@@ -20,8 +20,8 @@
   {% else %}The administrator can set device types.{% endif %}
 </div>
 {% endif %}
-{{ page_tabs("Devices sections", [("/devices", "Devices", device_rows | length, tab == "devices"),
-                                  ("/devices?tab=map", "Map", none, tab == "map"),
+{{ page_tabs("Devices sections", [("/devices", "Map", none, tab == "map"),
+                                  ("/devices?tab=devices", "Devices", device_rows | length, tab == "devices"),
                                   ("/devices?tab=networks", "Networks", networks | length, tab == "networks"),
                                   ("/devices?tab=external", "External sources", ext_all, tab == "external")]) }}
 
@@ -303,7 +303,7 @@
     const want = tabOf[location.hash.slice(1)];
     if (!want || want === current) return;
     const u = new URL(location.href);
-    if (want === "devices") u.searchParams.delete("tab"); else u.searchParams.set("tab", want);
+    u.searchParams.set("tab", want);
     location.replace(u.pathname + u.search + u.hash);
   }
   go();

@@ -24,7 +24,7 @@ from netseer.src.engine.scorer import device_alert_counts, device_bands, device_
 
 router = APIRouter()
 
-TABS = ("devices", "map", "networks", "external")   # first is the default
+TABS = ("map", "devices", "networks", "external")   # first is the default
 MAX_SERVICES = 50  # services listed per device; the page says how many more there are
 UNIDENTIFIED_RANK = {"ftp-data": 1, "failed": 2, None: 3}
 
@@ -139,7 +139,7 @@ def devices_page(request: Request, user=Depends(require_user), conn: sqlite3.Con
         "device_rows": device_rows,
         "networks": networks,
         "pending": pending,
-        "show_modal": bool(pending) and awaiting and tab == TABS[0],   # not again on every tab click
+        "show_modal": bool(pending) and awaiting and tab == "devices",   # not again on every tab click
         "types": DEVICE_TYPE_LABEL,
         "data_unit": get_setting(conn, "data_unit"),
         "tab": tab,
@@ -234,7 +234,7 @@ async def attribute(request: Request, admin=Depends(require_admin), conn: sqlite
         set_device_type(conn, device_id, chosen)
     _finish_attribution(conn, analysis_id)
     audit(conn, admin["id"], "attribution_saved", f"analysis {analysis_id}: {len(ids)} devices{' (skipped)' if skip else ''}")
-    return redirect("/devices", "ok", "Device types saved." if not skip else "Devices kept as Unknown. You can change them any time.")
+    return redirect("/devices?tab=devices", "ok", "Device types saved." if not skip else "Devices kept as Unknown. You can change them any time.")
 
 
 @router.post("/devices/{device_id}/type", dependencies=[Depends(verify_csrf)])
@@ -263,7 +263,7 @@ async def change_type(device_id: int, request: Request, admin=Depends(require_ad
     message = f"{row['ip']} is now {DEVICE_TYPE_LABEL[device_type]}."
     if extra:
         message = f"{row['ip']} and {extra} more are now {DEVICE_TYPE_LABEL[device_type]}."
-    return redirect("/devices", "ok", message)
+    return redirect("/devices?tab=devices", "ok", message)
 
 
 @router.get("/api/devices/{device_id}/cases")

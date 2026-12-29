@@ -41,7 +41,7 @@ def _device_ids(conn) -> dict[str, int]:
 
 def test_modal_lists_internal_hosts_after_upload(analysed):
     client, _ = analysed
-    page = client.get("/devices").text
+    page = client.get("/devices?tab=devices").text
     assert 'class="modal-backdrop open"' in page
     modal = page.split('id="attribution-modal"', 1)[1]
     for ip in INTERNAL_HOSTS:
@@ -55,7 +55,7 @@ def test_modal_lists_internal_hosts_after_upload(analysed):
 
 def test_device_row_opens_popup_data(analysed):
     client, conn = analysed
-    page = client.get("/devices").text
+    page = client.get("/devices?tab=devices").text
     assert 'id="device-modal"' in page
     assert 'data-device="' in page and 'aria-haspopup="dialog"' in page
     device_id = _device_ids(conn)["192.168.100.24"]
@@ -77,7 +77,7 @@ def test_saved_types_persist_and_finish_the_analysis(analysed):
     assert (rows["192.168.100.50"]["type"], rows["192.168.100.50"]["criticality"]) == ("workstation", 5)
     assert all(r["attributed"] == 1 for r in rows.values())
     assert conn.execute("SELECT status FROM analyses WHERE id = 1").fetchone()[0] == "done"
-    page = client.get("/devices").text
+    page = client.get("/devices?tab=devices").text
     assert 'class="modal-backdrop open"' not in page
     assert '<option value="server" selected>' in page
 
@@ -106,7 +106,7 @@ def test_user_sees_devices_but_cannot_attribute(analysed):
     client.post("/settings/users", data={"csrf_token": token, "username": "viewer", "password": USER_PW, "confirm": USER_PW})
     client.post("/logout", data={"csrf_token": token})
     login(client, "viewer", USER_PW)
-    page = client.get("/devices").text
+    page = client.get("/devices?tab=devices").text
     assert "192.168.100.50" in page and 'id="attribution-modal"' not in page
     token = csrf(client, "/devices")
     r = client.post("/devices/attribute", data={"csrf_token": token, "analysis_id": "1", "action": "skip"})
@@ -121,7 +121,7 @@ def test_upload_then_modal_then_type_persists(client, tmp_path):
     login(client)
     upload(client, [("a.pcap", pcapgen.demo_part_a(tmp_path / "a.pcap").read_bytes()),
                     ("b.pcap", pcapgen.demo_part_b(tmp_path / "b.pcap").read_bytes())])
-    page = client.get("/devices").text
+    page = client.get("/devices?tab=devices").text
     assert 'class="modal-backdrop open"' in page
     for ip in INTERNAL_HOSTS:
         assert ip in page
@@ -130,7 +130,7 @@ def test_upload_then_modal_then_type_persists(client, tmp_path):
     client.post("/devices/attribute", data={"csrf_token": csrf(client, "/devices"), "analysis_id": "1",
                                             "action": "save", f"type_{server}": "server"})
     assert conn.execute("SELECT type FROM devices WHERE id = ?", (server,)).fetchone()[0] == "server"
-    assert '<option value="server" selected>' in client.get("/devices").text
+    assert '<option value="server" selected>' in client.get("/devices?tab=devices").text
 
 
 def test_external_sources_table_search_and_sort(analysed):
@@ -158,7 +158,7 @@ def test_alerts_sort_whitelist_and_search_lists(analysed):
     assert asc.index(beacon) < asc.index(plain)
     desc = table("/alerts?sort=severity&dir=desc")
     assert desc.index(plain) < desc.index(beacon)
-    page = client.get("/alerts").text
+    page = client.get("/alerts?tab=alerts").text
     assert client.get("/alerts?sort=1;DROP TABLE alerts").status_code == 200
     assert conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0] == 4
     assert 'list="f-src-list"' in page and '<option value="192.168.100.60">' in page
@@ -264,7 +264,7 @@ def test_alerts_per_minutes_and_top_devices(analysed):
 
 def test_column_heads_get_their_meaning_as_tooltips(analysed):
     client, _ = analysed
-    page = client.get("/alerts").text
+    page = client.get("/alerts?tab=alerts").text
     assert "Suricata rule priority as severity" in page and 'th:not([title])' in page
     assert 'class="band high">High' in page
     head = page.split('id="alerts-table"', 1)[1].split("</thead>", 1)[0]
@@ -298,7 +298,7 @@ def test_bin_settings_replace_inline_controls(analysed):
     home = client.get("/").text
     assert "/static/js/binsettings.js" in home
     assert 'id="traffic-bin"' not in home
-    assert "js-bin-form" not in client.get("/alerts").text
+    assert "js-bin-form" not in client.get("/alerts?tab=alerts").text
 
 
 def test_home_shows_traffic_volume_not_alert_trend(analysed):
@@ -351,8 +351,9 @@ def test_format_total_bits_and_packets():
 def test_home_shows_total_traffic_not_alert_groups(analysed):
     client, _ = analysed
     page = client.get("/").text
-    stats = page.split('id="home-stats"', 1)[1].split("</p>", 1)[0]
-    assert " events" in stats and " alerts" in stats and re.search(r"\d (B|KB|MB|GB) ·", stats)
+    stats = page.split('id="home-stats"', 1)[1].split('class="home-split', 1)[0]
+    assert ">Events<" in stats and ">Alerts<" in stats
+    assert re.search(r'\d (B|KB|MB|GB)</div><div class="label">Traffic<', stats)
     assert "Alert groups" not in page
 
 
@@ -481,7 +482,7 @@ def test_randomised_mac_noted_in_type(analysed):
     conn.execute("UPDATE devices SET mac = 'b2:18:57:dc:ab:20' WHERE analysis_id = 1 AND ip = '192.168.100.50'")
     conn.execute("UPDATE devices SET mac = '00:50:56:00:00:01' WHERE analysis_id = 1 AND ip = '192.168.100.60'")
     conn.commit()
-    page = client.get("/devices").text
+    page = client.get("/devices?tab=devices").text
     assert "Randomized MAC" in page
     assert page.count("Randomized MAC") == 2      # table cell plus the one device's popup
 
@@ -495,7 +496,7 @@ def test_is_randomised():
 
 def test_devices_table_has_data_column(analysed):
     client, _ = analysed
-    page = client.get("/devices").text
+    page = client.get("/devices?tab=devices").text
     head = page.split('id="devices-table"', 1)[1].split("</thead>", 1)[0]
     assert ">Data</th>" in head
     assert "/static/js/protopies.js" in page
@@ -522,7 +523,7 @@ def test_devices_grouped_by_mac(analysed):
     conn.execute("UPDATE devices SET mac = '00:50:56:00:00:01' WHERE analysis_id = 1 "
                  "AND ip IN ('192.168.100.50', '192.168.100.60')")
     conn.commit()
-    page = client.get("/devices").text
+    page = client.get("/devices?tab=devices").text
     rows = _clickable_rows(page)
     assert len(rows) == conn.execute("SELECT COUNT(*) FROM devices WHERE analysis_id = 1").fetchone()[0] - 1
     grouped = [r for r in rows if "192.168.100.50" in r and "192.168.100.60" in r]
@@ -539,7 +540,7 @@ def _service_cells(client, conn, services: list[dict]) -> list[list[str]]:
     conn.execute("UPDATE devices SET services_json = ? WHERE analysis_id = 1 AND ip = '192.168.100.24'",
                  (json.dumps(services),))
     conn.commit()
-    cells = [c for c in re.findall(r"<td>(.*?)</td>", client.get("/devices").text, re.S) if 'class="badge">21/tcp' in c]
+    cells = [c for c in re.findall(r"<td>(.*?)</td>", client.get("/devices?tab=devices").text, re.S) if 'class="badge">21/tcp' in c]
     return [re.findall(r'<span class="badge">(.*?)</span>', c) + re.findall(r"[\d,]+ more not shown", c) for c in cells]
 
 
@@ -568,7 +569,7 @@ def test_router_mac_not_grouped(analysed):
     conn.execute("UPDATE devices SET mac = '00:50:56:00:00:01' WHERE analysis_id = 1 "
                  "AND ip IN ('192.168.100.1', '192.168.100.50', '192.168.100.60')")
     conn.commit()
-    rows = _clickable_rows(client.get("/devices").text)
+    rows = _clickable_rows(client.get("/devices?tab=devices").text)
     assert len(rows) == conn.execute("SELECT COUNT(*) FROM devices WHERE analysis_id = 1").fetchone()[0]
 
 
@@ -595,7 +596,8 @@ def test_group_type_change_applies_to_all(analysed):
 def test_devices_page_without_selected_analysis(analysed):
     client, _ = analysed
     client.cookies.delete("netseer_analysis")
-    assert client.get("/devices").status_code == 200
+    for url in ("/devices", "/devices?tab=devices"):
+        assert client.get(url).status_code == 200
 
 
 def test_devices_tabs_show_one_section_each(analysed):
@@ -606,9 +608,9 @@ def test_devices_tabs_show_one_section_each(analysed):
         page = client.get(f"/devices?tab={tab}").text
         assert [m for m in marks.values() if m in page] == [mark]
         assert 'aria-current="page"' in page
-    assert marks["devices"] in client.get("/devices").text and marks["devices"] in client.get("/devices?tab=bogus").text
-    assert "cytoscape" in client.get("/devices?tab=map").text and "cytoscape" not in client.get("/devices").text
-    n_dev = len(_clickable_rows(client.get("/devices").text))
+    assert marks["devices"] in client.get("/devices?tab=devices").text and marks["map"] in client.get("/devices?tab=bogus").text
+    assert "cytoscape" in client.get("/devices?tab=map").text and "cytoscape" not in client.get("/devices?tab=devices").text
+    n_dev = len(_clickable_rows(client.get("/devices?tab=devices").text))
     n_ext = conn.execute("SELECT COUNT(*) FROM external_hosts WHERE analysis_id = 1").fetchone()[0]
     nav = client.get("/devices?tab=external&ext_q=testmynids").text.split('id="page-tabs"', 1)[1].split("</nav>", 1)[0]
     assert f'Devices <span class="muted">{n_dev}</span>' in nav
@@ -621,7 +623,7 @@ def test_devices_services_one_line_with_more(analysed):
     conn.execute("UPDATE devices SET services_json = ? WHERE analysis_id = 1 AND ip = '192.168.100.24'",
                  (json.dumps([{"port": p, "proto": "tcp", "app": None} for p in (21, 22, 23, 24)]),))
     conn.commit()
-    row = next(r for r in _clickable_rows(client.get("/devices").text) if "192.168.100.24" in r)
+    row = next(r for r in _clickable_rows(client.get("/devices?tab=devices").text) if "192.168.100.24" in r)
     cell = re.search(r'<div style="white-space:nowrap">(.*?)</div></td>', row, re.S).group(1)
     assert cell.count('class="badge"') == 4 and "+2 more" in cell
     assert cell.index("22/tcp") < cell.index("+2 more") < cell.index("23/tcp")
@@ -644,3 +646,10 @@ def test_attribution_modal_on_every_tab(analysed):
         page = client.get(f"/devices?tab={tab}").text
         assert 'id="attribution-modal"' in page and 'id="open-attribution"' in page
         assert ('class="modal-backdrop open" id="attribution-modal"' in page) == (tab == "devices")   # opens itself once
+
+
+def test_map_is_the_default_tab_and_does_not_open_the_pop_up(analysed):
+    client, _ = analysed
+    page = client.get("/devices").text
+    assert 'id="netmap"' in page and 'class="modal-backdrop open"' not in page
+    assert 'class="modal-backdrop open"' in client.get("/devices?tab=devices").text

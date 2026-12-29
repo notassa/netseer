@@ -63,8 +63,8 @@ def saved_models(rows: list[dict]) -> list[dict]:
 
 @router.get("/evaluation")
 def evaluation_page(request: Request, tab: str = "", conn: sqlite3.Connection = Depends(get_db)):
-    """?tab=saved scores the saved explanations of the analysis selected in the header (none selected: empty); any other value shows the compare results from evaluation.json beside the database (none or bad is not an error)."""
-    ctx = {**layout_context(request, conn, "evaluation"), "tab": "saved" if tab == "saved" else "compare",
+    """?tab=compare shows the compare results from evaluation.json beside the database (none or bad is not an error); any other value scores the saved explanations of the analysis selected in the header (none selected: empty)."""
+    ctx = {**layout_context(request, conn, "evaluation"), "tab": "compare" if tab == "compare" else "saved",
            "result": None, "error": False, "saved": [], "saved_models": [], "target": TARGET}
     if ctx["tab"] == "saved":
         ctx["saved"] = saved_rows(conn, ctx["selected"]["id"]) if ctx["selected"] else []

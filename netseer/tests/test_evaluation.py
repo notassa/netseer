@@ -39,7 +39,7 @@ def result(*models):
 def test_no_file_shows_empty_state(client):
     do_setup(client)
     login(client)
-    page = client.get("/evaluation")
+    page = client.get("/evaluation?tab=compare")
     assert page.status_code == 200
     assert "No evaluation yet" in page.text
 
@@ -48,9 +48,9 @@ def test_completeness_note_is_visible_and_guide_collapsed(client):
     do_setup(client)
     login(client)
     note = "The score measures completeness, not whether the explanation is correct."
-    empty = client.get("/evaluation").text
+    empty = client.get("/evaluation?tab=compare").text
     write(client, json.dumps(result(model("llama3.2:3b"))))
-    full = client.get("/evaluation").text
+    full = client.get("/evaluation?tab=compare").text
     for text in (empty, full):
         assert text.count(note) == 1
         assert text.index(note) < text.index("How to read this")
@@ -63,7 +63,7 @@ def test_valid_file_shows_scores(client):
     do_setup(client)
     login(client)
     write(client, json.dumps(result(model("llama3.2:3b"), model("qwen2.5:3b"))))
-    page = client.get("/evaluation")
+    page = client.get("/evaluation?tab=compare")
     assert page.status_code == 200
     text = page.text
     assert "llama3.2:3b" in text and "qwen2.5:3b" in text
@@ -76,7 +76,7 @@ def test_model_name_is_escaped(client):
     do_setup(client)
     login(client)
     write(client, json.dumps(result(model("<b>bold</b>"))))
-    page = client.get("/evaluation")
+    page = client.get("/evaluation?tab=compare")
     assert page.status_code == 200
     assert "&lt;b&gt;bold&lt;/b&gt;" in page.text
     assert "<b>bold</b>" not in page.text
@@ -86,7 +86,7 @@ def test_broken_json_shows_error(client):
     do_setup(client)
     login(client)
     write(client, "{not json")
-    page = client.get("/evaluation")
+    page = client.get("/evaluation?tab=compare")
     assert page.status_code == 200
     assert "The evaluation file could not be read. Run the compare command again." in page.text
 
@@ -95,7 +95,7 @@ def test_non_object_json_shows_error(client):
     do_setup(client)
     login(client)
     write(client, json.dumps([1, 2, 3]))
-    page = client.get("/evaluation")
+    page = client.get("/evaluation?tab=compare")
     assert page.status_code == 200
     assert "The evaluation file could not be read. Run the compare command again." in page.text
 
@@ -108,7 +108,7 @@ def test_viewer_gets_403_and_no_nav(client):
                                          "password": USER_PW, "confirm": USER_PW})
     client.post("/logout", data={"csrf_token": token})
     login(client, "viewer", USER_PW)
-    assert client.get("/evaluation").status_code == 403
+    assert client.get("/evaluation?tab=compare").status_code == 403
     assert 'href="/evaluation"' not in client.get("/settings").text
 
 
@@ -116,7 +116,7 @@ def test_different_evidence_shows_note(client):
     do_setup(client)
     login(client)
     write(client, json.dumps(result(model("llama3.2:3b", different_evidence=3))))
-    page = client.get("/evaluation")
+    page = client.get("/evaluation?tab=compare")
     assert page.status_code == 200
     assert "llama3.2:3b: 3 replies used different case evidence from the first model, so compare with care." in page.text
 
@@ -254,11 +254,11 @@ def test_no_saved_explanations_shows_empty_state(case):
 NOTE = "The score measures completeness, not whether the explanation is correct."
 
 
-def test_default_tab_is_comparison_without_saved_explanations(case):
+def test_compare_tab_has_no_saved_explanations(case):
     client, _, _ = case
     save(case)
     write(client, json.dumps(result(model("llama3.2:3b"))))
-    page = client.get("/evaluation").text
+    page = client.get("/evaluation?tab=compare").text
     assert "Scores by model" in page and ">Time (UTC)<" not in page and "Explanations scored" not in page
 
 
@@ -270,11 +270,12 @@ def test_saved_tab_does_not_show_comparison(case):
     assert ">Time (UTC)<" in page and "Scores by model" not in page and "Mean score by severity band" not in page
 
 
-def test_unknown_tab_falls_back_to_comparison(client):
+def test_unknown_tab_falls_back_to_saved(client):
     do_setup(client)
     login(client)
     write(client, json.dumps(result(model("llama3.2:3b"))))
-    assert "Scores by model" in client.get("/evaluation?tab=nonsense").text
+    page = client.get("/evaluation?tab=nonsense").text
+    assert 'aria-current="page">Saved explanations' in page and "Scores by model" not in page
 
 
 def test_headline_shows_both_means_and_counts(client):
@@ -283,7 +284,7 @@ def test_headline_shows_both_means_and_counts(client):
     m = model("llama3.2:3b")
     m["variants"] = {"R0": variant(mean=0.41), "R3": variant(mean=0.73)}
     write(client, json.dumps(result(m)))
-    text = client.get("/evaluation").text
+    text = client.get("/evaluation?tab=compare").text
     assert "0.41 without retrieval → 0.73 with retrieval" in text
     assert "19 better, 6 same, 5 worse of 30 cases" in text
 
@@ -291,5 +292,13 @@ def test_headline_shows_both_means_and_counts(client):
 def test_note_appears_once_on_both_tabs(client):
     do_setup(client)
     login(client)
-    for url in ("/evaluation", "/evaluation?tab=saved"):
+    for url in ("/evaluation?tab=compare", "/evaluation?tab=saved"):
         assert client.get(url).text.count(NOTE) == 1
+
+
+def test_saved_explanations_is_the_default_tab(client):
+    do_setup(client)
+    login(client)
+    page = client.get("/evaluation").text
+    assert 'href="/evaluation" aria-current="page">Saved explanations' in page
+    assert "Scores by model" not in page

@@ -63,7 +63,7 @@
       <div class="flash error">{{ selected.error }} Waiting for the links to come back.</div>{% endif %}
       <div id="live-flash" data-live>
       {% if live_new_devices %}<div class="flash info">{{ live_new_devices }} new device{{ 's' if live_new_devices != 1 }} seen
-        on the live network. <a href="/devices">Attribute {{ 'them' if live_new_devices != 1 else 'it' }}</a>.</div>{% endif %}
+        on the live network. <a href="/devices?tab=devices">Attribute {{ 'them' if live_new_devices != 1 else 'it' }}</a>.</div>{% endif %}
       </div>
       {% block content %}{% endblock %}
     </main>

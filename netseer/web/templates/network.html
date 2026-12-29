@@ -129,7 +129,7 @@
       <form method="post" action="/analyses/select">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="analysis_id" value="{{ a.id }}">
-        <input type="hidden" name="next" value="{{ '/devices' if a.status == 'awaiting_attribution' else '/alerts' }}">
+        <input type="hidden" name="next" value="{{ '/devices?tab=devices' if a.status == 'awaiting_attribution' else '/alerts' }}">
         <button class="btn small primary" type="submit">Open</button>
       </form>
       {% if a.mode == "live" and a.status in live_open_states and user.role == "admin" %}
@@ -305,7 +305,7 @@
         }
         if (!active.includes(s.status)) {
           clearInterval(timer);
-          if (s.status === "awaiting_attribution" && s.id === selectedId) location.href = "/devices";
+          if (s.status === "awaiting_attribution" && s.id === selectedId) location.href = "/devices?tab=devices";
           else location.reload();
           return;
         }

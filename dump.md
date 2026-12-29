@@ -24,8 +24,8 @@ Blocked: E1 final scoring, until an independent reviewer labels the episodes.
 
 ## Reviewed
 
+- [2026-12-29] review 1-3 (chat): Home count tiles, default tabs, Home layout A → conflicted with CONCEPTS A10, approved, built, 682 tests passed, browser check passed on a database copy; not tried on the running app → this commit
 - [2026-12-29] ideas 1-3 (chat): AI & TI tab name, local model dropdown, AI and Evaluation pages per selected analysis → approved, built, 677 tests passed, browser check passed on a database copy; not tried on the running app → this commit
 - [2026-12-28] next (chat): Settings rearrangement → built, 644 tests passed, browser check passed on a database copy; not tried on the running app → this commit
 - [2026-12-28] next: AI page Regenerate button and Completeness score → built, 641 tests passed, browser check passed on a database copy with a stub model; not tried on the running app or with the real model → this commit
 - [2026-12-28] idea (chat): redesign Home, with charts → approved, built, 635 tests passed, browser check passed on a database copy; not tried on the running app → this commit
-- [2026-12-28] idea (chat): redesign AI and Evaluation again → approved, both built, 630 tests passed, browser check passed on a database copy; not tried on the running app → this commit
