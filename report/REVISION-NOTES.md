@@ -724,6 +724,7 @@ Not yet in `report/src/`: this text and the references for Nelson et al. (2025) 
 - **Not measured yet:** retrieval precision and recall, faithfulness, correctness, semantic completeness, citation precision. They need a person to fill the sheets from `python -m netseer.eval.assessment`.
 - **Keyword completeness** is an automatic text check. Do not report it as accuracy.
 - **Retrieval precision (owner, 2026-12-29):** relevant items / all returned items, replacing precision@k in Table 3.3. Adapted from the context precision of Ru et al. (2024), §3.3.2, where k is the number of all retrieved chunks. Their relevance rule is stricter: a chunk must contain a reference-answer claim. Recall covers only the items listed per case. Checked 2026-12-29 in chapter 8 of the 2009 online edition of Manning et al. (2008): §8.3 defines recall as relevant items retrieved / relevant items (eq. 8.2) and precision as relevant items retrieved / retrieved items (eq. 8.1), both for unranked sets; §8.4 lists drawbacks of precision at k; §8.5 describes judging relevance over a subset (pooling). The printed 2008 page numbers were not checked.
+- **Retrieval split (owner, 2026-12-29):** Table 3.3 reports exact lookup, playbooks and network records separately, for RAG-R3 only. In the 30 exported cases: 90 exact items, 55 playbooks and 37 network records retrieved. Recall of network records is not measured.
 
 ## Before you submit
 1. **Screenshot for Figure 4.12.** Save `13-network-live.png` to `docs/screenshots/`, then rebuild.

@@ -53,7 +53,8 @@ Work these out from the filled sheets and the key file, separately for the two v
 | Semantic completeness | reference_facts_present / reference_facts |
 | Citation precision | citations with supports = 1 / all citations |
 
-- Retrieval applies only to the version with retrieval. The key file says which items were retrieved.
+- Retrieval precision and recall describe only the version with retrieval (RAG-R3). The other version retrieves nothing, so there is no baseline for them. The key file says which items were retrieved.
+- Work out retrieval separately by `kind`, with counts beside percentages, and give no combined figure: exact lookup (rule, classtype, technique, mitigation), text search (playbook) and network records (precision only).
 - The number of retrieved items differs per case, so report the number returned beside the precision. This is not precision@k.
 - Recall is measured against the items listed here, not the whole knowledge base. Leave network records out of recall: only the retrieved ones are listed.
 - Report a case with no relevant items, and a reply that could not be used, separately.
