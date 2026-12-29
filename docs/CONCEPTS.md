@@ -171,7 +171,7 @@ Score: **0** no knowledge retrieved · **1** knowledge retrieved, but none of th
 ### A8. Hallucination check (verifier)
 1. Schema check (pydantic; retry once).
 2. Citation check: every claim and action cites an existing `E#`/`K#`. An IP address named in a claim or action must appear in what it cites, when the cited facts name any address (catches evidence swapped between two devices).
-3. Entity check: IPs, ports, SIDs, CVEs, ATT&CK IDs, counts and timestamps must exist in the evidence package.
+3. Entity check: IPs, ports, SIDs, CVEs, ATT&CK IDs, counts and timestamps must exist in the evidence package. A stated number of alerts or alert groups must match such a count in the evidence, not just any number there.
 4. Overclaim check: assertions of compromise or success are flagged unless the evidence confirms them. Advice not to assume a compromise ("rather than assume it is infected") is not an assertion.
    For the SSDP discovery case in A4, the prompt asks for read-only checks. The verifier flags unsupported attack claims and disruptive advice that match its wording checks. Saved case explanations are checked when reopened and in the history badge.
 5. Risk consistency for case explanations: the stated band equals ACP's band. "Below the threshold for" a higher band, "a high level of" something other than risk, and "high-risk multi-tactic flag" do not state a band.

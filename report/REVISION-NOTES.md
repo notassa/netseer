@@ -682,8 +682,10 @@ Same 30 cases, question and saved evidence as the section above; one run per mod
 
 - **Verifier 4:** over the 180 replies of the section above, the 17 false-alarm replies clear and the 9 real ones stay flagged; no reply gains a flag. The wordings were taken from those replies, so this is not an independent test.
 - **Flags went up:** 20 replies against 9 under the same checks. Most are citation mismatches: an address named in a step or claim that the cited evidence is not about.
-- **New false alarm, not fixed:** "192.168.1.108 alert group" and "192.168.1.108 device" are read as a count of 108 (2 replies).
-- **Wrong totals:** 4 replies state a wrong alert total (Llama 15 for 13 and 7 for 5; Qwen 6 for 2 and 13 for 1). The verifier flags two; 15 and 13 pass because those digits occur elsewhere in the evidence.
+- **False alarm found here, fixed in verifier 5:** "192.168.1.108 alert group" and "192.168.1.108 device" were read as a count of 108 (2 replies).
+- **Wrong totals:** 4 replies state a wrong alert total (Llama 15 for 13 and 7 for 5; Qwen 6 for 2 and 13 for 1). Verifier 4 flags two; 15 and 13 passed because those digits occur elsewhere in the evidence. Verifier 5 flags all four.
+- **Verifier 5 over all 540 saved replies (three prompts):** alert counts are compared only with alert counts. Two replies clear and four more are flagged, 43 to 45; all newly flagged sentences are wrong when read against the evidence. For this run the flagged replies become 5 (Llama), 10 (Qwen) and 5 (DeepSeek). The table keeps verifier 4. The rule was written from these replies, so this is not an independent test.
+- **Still missed:** a group's own alert count given as the case total, for example "a total of 1 alert in the case" when the case has 2; and wrong counts written as words.
 - **Other wrong facts, flagged:** two Qwen replies give the year 2022 for 2023, and one names an address that is not in the evidence.
 - **Retrieval:** no clear gain for any model with this prompt. Do not claim that retrieval helps in general.
 - **Limits:** the prompt was changed after reading replies to these same 30 cases, and it names the facts the score counts. The scores show that the instruction is followed, not general quality. Single runs at temperature 0.2. DeepSeek is at the maximum.

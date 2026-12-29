@@ -14,14 +14,16 @@ from pydantic import ValidationError
 
 from netseer.ai.schemas import TEXT_FIELDS, ExplainOutput
 
-VERIFIER_VERSION = "4"  # bump when checks change
+VERIFIER_VERSION = "5"  # bump when checks change
 
 IP = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 PORT = re.compile(r"\bports?\s+(\d{1,5})\b", re.I)
 SID = re.compile(r"\bSID\s*:?\s*(\d{4,10})\b", re.I)
 CVE = re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.I)
 ATTACK_ID = re.compile(r"\b(?:T\d{4}(?:\.\d{3})?|TA\d{4}|M\d{4})\b")
-COUNT = re.compile(r"\b(\d[\d,]*)\s+(?:alerts?|hosts?|devices?|signatures?|groups?|attempts?|cases?|events?)\b", re.I)
+# not a count: the end of an address, or the number in "priority 3 alert", "SID 11 alert", "port 22 alert", "group 7 alert"
+COUNT = re.compile(r"(?<![\d.,])(?<!priority )(?<!SID )(?<!port )(?<!group )(\d+(?:,\d{3})*)\s+"
+                   r"(alert groups?|alerts?|hosts?|devices?|signatures?|groups?|attempts?|cases?|events?)\b", re.I)
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 TIME = re.compile(r"\b\d{2}:\d{2}(?::\d{2})?\b")
 REF = re.compile(r"\b[EK]\d+\b")
@@ -65,6 +67,11 @@ def _numbers(text: str) -> set[str]:
     return {n.replace(",", "") for n in re.findall(r"\d[\d,]*(?:\.\d+)?", text)}
 
 
+def _counts(text: str) -> set[tuple[str, str]]:
+    """(number, noun without its plural s) of every count in the text."""
+    return {(n.replace(",", ""), noun.lower().rstrip("s")) for n, noun in COUNT.findall(text)}
+
+
 def verify(out: ExplainOutput, evidence: dict) -> dict:
     """Checks 2–5; returns {passed, flags[{check, text, detail}]}. Each flag names the sentence to highlight."""
     flags: list[dict] = []
@@ -72,6 +79,7 @@ def verify(out: ExplainOutput, evidence: dict) -> dict:
     ids = {f["id"] for f in evidence["facts"]} | {k["id"] for k in evidence["knowledge"]}
     corpus = json.dumps(evidence, ensure_ascii=False)
     numbers = _numbers(corpus)
+    counts = _counts(corpus)
 
     def flag(check: str, text: str, detail: str) -> None:
         if not any(f["check"] == check and f["text"] == text for f in flags):
@@ -107,7 +115,9 @@ def verify(out: ExplainOutput, evidence: dict) -> dict:
             found += [(s, "SID") for s in SID.findall(sentence) if s not in numbers]
             found += [(c, "CVE") for c in CVE.findall(sentence) if c.upper() not in corpus.upper()]
             found += [(t, "ATT&CK ID") for t in ATTACK_ID.findall(sentence) if t not in corpus]
-            found += [(n, "count") for n in COUNT.findall(sentence) if n.replace(",", "") not in numbers]
+            # alert counts must match an alert count: any other number in the evidence is not enough
+            found += [(n, "alert count" if noun.startswith("alert") else "count") for n, noun in sorted(_counts(sentence))
+                      if ((n, noun) not in counts if noun.startswith("alert") else n not in numbers)]
             found += [(d, "date") for d in DATE.findall(sentence) if d not in corpus]
             found += [(t, "time") for t in TIME.findall(sentence) if t not in corpus]
             for value, kind in found:

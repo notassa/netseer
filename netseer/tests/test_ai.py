@@ -117,6 +117,19 @@ def test_fake_ip_is_flagged(case):
     assert checks(ev, what_happened="The attacker 203.0.113.250 scanned port 31337.") == {"entity"}
 
 
+def test_alert_counts_are_compared_with_alert_counts(case):
+    _, conn, inc = case
+    ev = prompt_maker.build_evidence(conn, inc["id"])
+    total = inc["n_alerts"]
+    ev["facts"].append({"id": "E99", "kind": "factor", "text": "27 rules from 2026-01-01 00:00:15 UTC."})
+    for text in (f"There were {total} alerts in total.", f"The {WORKSTATION} alert group is the largest.",
+                 f"Check the {WORKSTATION} device.", "It came from a Suricata priority 3 alert.",
+                 "The severity is 21 of 100, alert SID 11."):
+        assert checks(ev, what_happened=text) == set(), text
+    for text in ("There were 27 alerts in total.", "There were 15 alerts in total.", "There were 9,999 alerts."):
+        assert checks(ev, what_happened=text) == {"entity"}, text
+
+
 def test_wrong_band_is_flagged(case):
     _, conn, inc = case
     ev = prompt_maker.build_evidence(conn, inc["id"])
