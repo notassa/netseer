@@ -47,7 +47,7 @@ def test_no_file_shows_empty_state(client):
 def test_completeness_note_is_visible_and_guide_collapsed(client):
     do_setup(client)
     login(client)
-    note = "Keyword completeness is an automatic text check: the share of required case facts an explanation mentions. It does not measure factual accuracy."
+    note = "Keyword coverage (completeness proxy) is an automatic text check: the share of required case facts an explanation mentions. It does not measure factual accuracy."
     empty = client.get("/evaluation?tab=compare").text
     write(client, json.dumps(result(model("llama3.2:3b"))))
     full = client.get("/evaluation?tab=compare").text
@@ -254,7 +254,7 @@ def test_no_saved_explanations_shows_empty_state(case):
     assert "No saved case explanations yet." in page.text
 
 
-NOTE = "Keyword completeness is an automatic text check: the share of required case facts an explanation mentions. It does not measure factual accuracy."
+NOTE = "Keyword coverage (completeness proxy) is an automatic text check: the share of required case facts an explanation mentions. It does not measure factual accuracy."
 
 
 def test_compare_tab_has_no_saved_explanations(case):
@@ -270,7 +270,7 @@ def test_saved_tab_does_not_show_comparison(case):
     save(case)
     write(client, json.dumps(result(model("llama3.2:3b"))))
     page = client.get("/evaluation?tab=saved").text
-    assert ">Time (UTC)<" in page and "Results by model" not in page and "Mean keyword completeness by severity band" not in page
+    assert ">Time (UTC)<" in page and "Results by model" not in page and "Mean keyword coverage by severity band" not in page
 
 
 def test_unknown_tab_falls_back_to_saved(client):

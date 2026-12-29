@@ -58,7 +58,7 @@ Work these out from the filled sheets and the key file, separately for the two v
 - The number of retrieved items differs per case, so report the number returned beside the precision. This is not precision@k.
 - Recall is measured against the items listed here, not the whole knowledge base. Leave network records out of recall: only the retrieved ones are listed.
 - Report a case with no relevant items, and a reply that could not be used, separately.
-- The key file also holds the automatic results: keyword completeness, response time and verifier flags. They are text checks and timings, not judgements of factual accuracy. Don't look at them until the sheets are filled.
+- The key file also holds the automatic results: keyword coverage (`keyword_completeness`), response time and verifier flags. They are text checks and timings, not judgements of factual accuracy. Don't look at them until the sheets are filled.
 """
 
 

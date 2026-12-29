@@ -10,10 +10,10 @@
   <div style="flex:1 1 24rem;min-width:0">
     <h1>Cases</h1>
     <p class="muted" id="cases-intro" data-live>Cases: alerts between the same source and destination within {{ case_window_h }} hours, ranked by their highest alert severity.
-      {{ n_alerts }} alerts → {{ n_groups }} alert groups → {{ total }} cases. Fewer rows means less to read, not fewer threats.{% if left_out %} {{ '{:,}'.format(left_out) }} "invalid checksum" alerts left out of cases.{% endif %}</p>
+      {{ n_alerts }} alerts → {{ n_groups }} alert groups → {{ total }} cases. Severity comes from the alerts; it does not prove an attack. Fewer rows means less to read, not fewer threats.{% if left_out %} {{ '{:,}'.format(left_out) }} "invalid checksum" alerts left out of cases.{% endif %}</p>
   </div>
   <section aria-labelledby="cases-status-h" style="flex:0 1 22rem">
-    <h2 id="cases-status-h">Case status</h2>
+    <h2 id="cases-status-h">Case review status</h2>
     <div class="stats stats-3" id="cases-status" data-live>
       {% for s in statuses %}
       <a class="stat" href="/cases?status={{ s }}"><div class="value">{{ '{:,}'.format(status_counts[s]) }}</div><div class="label">{{ s }}</div></a>
@@ -25,7 +25,7 @@
 <div id="findings" data-live>
 {% if tab == 'findings' and findings %}
 <h2>Findings <span class="muted" style="font-weight:normal">({{ total_findings }})</span></h2>
-<p class="muted">Related alerts on one of your devices, linked across cases. A finding does not mean one attack or one attacker.</p>
+<p class="muted">Related activity linked across cases through a shared host and matching detection conditions. The band comes from the finding's own alerts. A finding does not mean one attack or one attacker.</p>
 <div class="table-wrap">
 <table class="data">
   <thead><tr><th>Band</th><th>Host</th><th>Host role</th><th>Category</th><th>Signatures</th><th>Peers</th><th>Cases</th><th>Span (UTC)</th></tr></thead>
@@ -108,7 +108,7 @@
     </form>
     <div class="table-wrap">
     <table class="data sortable" id="cases-table">
-      <thead><tr><th data-key="id">Case ID</th><th data-key="band">Band</th><th data-key="score">Score</th><th data-key="title">Title</th><th data-key="rule">Rule</th><th data-key="hosts">Hosts</th><th data-key="span">Span (UTC)</th><th data-key="alerts">Alerts</th><th data-key="status">Status</th></tr></thead>
+      <thead><tr><th data-key="id">Case ID</th><th data-key="band">Band</th><th data-key="score">Score</th><th data-key="title">Title</th><th data-key="rule">Rule</th><th data-key="hosts">Hosts</th><th data-key="span">Span (UTC)</th><th data-key="alerts">Alerts</th><th data-key="status">Review status</th></tr></thead>
       <tbody id="cases-rows" data-live>
       {% for i in rows %}
       <tr class="clickable" data-href="/cases/{{ i.id }}" data-id="{{ i.id }}" tabindex="0" aria-selected="false"

@@ -69,7 +69,7 @@
       {% if d.randomised %}<br><span class="muted">Randomized MAC</span>{% endif %}
       {% if not d.attributed %}<span class="badge warn">not attributed</span>{% endif %}
     </td>
-    <td data-sort="{{ '%.4f' | format(d.risk) }}"><span class="band {{ d.risk_label | lower }}" title="{{ d.risk_label }} device risk. Worst case: {{ d.worst_band or 'none' }}">{{ '%.0f' | format(100 * d.risk) }}%</span>{% if d.risk_note %}<br><span class="muted" style="white-space:nowrap">{{ d.risk_note | replace(" from", "<br>from" | safe) }}</span>{% endif %}</td>
+    <td data-sort="{{ '%.4f' | format(d.risk) }}"><span class="band {{ d.risk_label | lower }}" title="{{ d.risk_label }} alert-based device risk, not proof of compromise. Worst case: {{ d.worst_band or 'none' }}">{{ '%.0f' | format(100 * d.risk) }}%</span>{% if d.risk_note %}<br><span class="muted" style="white-space:nowrap">{{ d.risk_note | replace(" from", "<br>from" | safe) }}</span>{% endif %}</td>
     <td data-sort="{{ d.first_seen or '' }}" style="white-space:nowrap">{{ (d.first_seen or '')[:19] | replace('T', ' ') }}<br><span class="muted">to {{ (d.last_seen or '')[:19] | replace('T', ' ') }}</span></td>
   </tr>
   {% else %}
@@ -474,7 +474,7 @@
     if (d.kind === "internet") { panel.innerHTML = `<h3>Internet</h3><p>${outsideCount} outside sources (${extShown ? "shown" : "hidden"}). Click this node to ${extShown ? "hide" : "show"} them.</p>`; return; }
     const role = d.sent && d.received ? "sent and received" : d.sent ? "sent" : d.received ? "received" : null;
     const rows = [["Type", d.type ? types[d.type] : (d.kind === "external" ? "outside source" : "host (not a device)")],
-                  ["Risk", d.risk != null ? `${d.risk}%${d.risk_note ? ` (${esc(d.risk_note)})` : ""}` : null], ["Hostname", d.hostname], ["MAC", d.mac], ["Vendor", d.vendor],
+                  ["Alert-based risk", d.risk != null ? `${d.risk}%${d.risk_note ? ` (${esc(d.risk_note)})` : ""}` : null], ["Hostname", d.hostname], ["MAC", d.mac], ["Vendor", d.vendor],
                   ["Network", d.network], ["Traffic", mb(d.bytes || 0)], ["Alerts", d.alerts], ["Alert role", role]];
     const ip = d.id === "other-external" ? null : d.id;
     panel.innerHTML = `<h3>${esc(d.label).replace("\n", "<br>")}</h3><table class="kv">${rows.filter(r => r[1] != null && r[1] !== "")
@@ -778,7 +778,7 @@
         line("AbuseIPDB: lookup failed (" + errors.abuseipdb + ")");
       } else if (results.abuseipdb) {
         const r = results.abuseipdb;
-        line("AbuseIPDB: confidence " + Math.round(r.score * 100) + "%" + (r.reports != null ? ", " + r.reports + " reports" : "") + (r.country ? ", country " + r.country : ""));
+        line("AbuseIPDB: abuse confidence " + Math.round(r.score * 100) + "%" + (r.reports != null ? ", " + r.reports + " reports" : "") + (r.country ? ", country " + r.country : ""));
       } else {
         line("AbuseIPDB: not looked up", "muted");
       }
@@ -786,7 +786,7 @@
         line("VirusTotal: lookup failed (" + errors.virustotal + ")");
       } else if (results.virustotal) {
         const r = results.virustotal;
-        line(r.engines ? "VirusTotal: " + r.malicious + " of " + r.engines + " engines malicious" : "VirusTotal: no engine results");
+        line(r.engines ? "VirusTotal: " + r.malicious + " of " + r.engines + " engines rate it malicious" : "VirusTotal: no engine results");
       } else {
         line("VirusTotal: not looked up", "muted");
       }

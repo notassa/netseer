@@ -11,6 +11,7 @@ import pytest
 from netseer.src.api.routers.cases import _what_was_seen
 from netseer.src.database import db
 from netseer.src.engine.acp import ensure_acp, needs_acp
+from netseer.src.engine.contextor import SSDP_DISCOVERY_TITLE
 from netseer.tests.test_auth import USER_PW, admin_client, csrf, login  # noqa: F401 - fixture
 from netseer.tests.test_contextor import add_alert
 from netseer.tests.test_scorer import SERVER, WORKSTATION, worked_example
@@ -27,6 +28,20 @@ def scored(admin_client):  # noqa: F811
     admin_client.cookies.set("netseer_analysis", "1")
     yield admin_client, conn
     conn.close()
+
+
+def test_case_pages_use_neutral_host_labels(scored):
+    """Alert direction is not attribution: ordinary and SSDP cases both say source and destination."""
+    client, conn = scored
+    add_alert(conn, 0, "203.0.113.77", SERVER, sid=2019102, dest_port=1900, proto="UDP",
+              classtype="attempted-dos", signature="ET DOS Possible SSDP Amplification Scan in Progress")
+    client.get("/cases")
+    rows = conn.execute("SELECT id, title FROM cases").fetchall()
+    assert SSDP_DISCOVERY_TITLE in {r["title"] for r in rows} and len(rows) > 1
+    for r in rows:
+        main = client.get(f"/cases/{r['id']}").text.split('id="case-pairs"', 1)[1].split('id="case-links"', 1)[0]
+        assert "<th>Source host</th>" in main and "<th>Destination host</th>" in main
+        assert not re.search(r"attacker|victim|attack to", main, re.I)
 
 
 def test_cases_page_builds_and_shows_left_out_checksum(scored):
@@ -68,7 +83,7 @@ def test_case_detail_and_missing_case(scored):
     page = client.get(f"/cases/{flagged}")
     assert page.status_code == 200
     for text in ("Why this score", "Rules that fired", "C2 beacon", "Explain with AI",
-                 "Attack → Victim", WORKSTATION, "Workstation/Laptop", "outside the LAN",
+                 "Source → Destination", "Source host", "Destination host", WORKSTATION, "Workstation/Laptop", "outside the LAN",
                  "Same source and destination", "Multi-tactic host", "Group ID",
                  "This flag raises the device's risk. It does not change this case's band."):
         assert text in page.text

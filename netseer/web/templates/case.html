@@ -23,7 +23,7 @@
   <p class="muted" style="margin-bottom:0">
     {{ inc.first_seen[:19] | replace('T', ' ') }} to {{ inc.last_seen[:19] | replace('T', ' ') }} UTC ·
     Sources: {{ inc.src_ips | join(', ') or 'unknown' }} · Destinations: {{ inc.dest_ips | join(', ') or 'unknown' }}
-    {% if evidence.tactics %}<br>ATT&amp;CK tactics: {% for t in evidence.tactics %}<span class="badge">{{ t.name }}</span> {% endfor %}{% endif %}
+    {% if evidence.tactics %}<br>Mapped ATT&amp;CK tactics: {% for t in evidence.tactics %}<span class="badge">{{ t.name }}</span> {% endfor %}{% endif %}
     {% if evidence.techniques %}· techniques: {{ evidence.techniques | join(', ') }}{% endif %}
   </p>
   </div>
@@ -47,7 +47,7 @@
 
 <div id="case-tactics" data-live>
 {% if tactic_progression %}
-<h2 id="tactic-progression">ATT&amp;CK tactic progression (order observed)</h2>
+<h2 id="tactic-progression">Mapped ATT&amp;CK tactics (order first observed)</h2>
 {% for flag in tactic_progression %}
 <div class="card">
   <p class="muted" style="margin-bottom:.4rem">
@@ -56,7 +56,7 @@
   {% if flag.outside %}
   <p class="muted" style="margin-bottom:.4rem">This case is outside that time window. The flag covers the whole host, so these alerts belong to other cases.</p>
   {% endif %}
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Tactic progression table">
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Mapped ATT&amp;CK tactics table">
   <table class="data">
     <thead><tr><th>First seen (UTC)</th><th>Tactic</th><th>Signature</th><th>Alert ID</th></tr></thead>
     <tbody>
@@ -66,7 +66,7 @@
     </tbody>
   </table>
   </div>
-  <p class="muted" style="margin-bottom:0">Shows when each tactic was first seen on this host. It does not prove the steps are connected.</p>
+  <p class="muted" style="margin-bottom:0">Shows when each tactic was first seen on this host. The tactics come from the rules' metadata. They do not prove the steps are connected or that an attack happened.</p>
 </div>
 {% endfor %}
 <p>
@@ -77,13 +77,13 @@
 </div>
 
 <div id="case-pairs" data-live>
-<h2>{% if ssdp %}Source → Destination{% else %}Attack → Victim{% endif %}</h2>
+<h2>Source → Destination</h2>
 {% if ssdp %}<p class="muted">Suricata flagged SSDP discovery traffic. The signature match alone does not establish attack intent or service impact.</p>{% endif %}
-<p class="muted">Source and destination as Suricata saw them{% if n_pairs > attack_pairs | length %} (top {{ attack_pairs | length }} of {{ n_pairs }} pairs){% endif %}.</p>
+<p class="muted">Source and destination as Suricata saw them{% if n_pairs > attack_pairs | length %} (top {{ attack_pairs | length }} of {{ n_pairs }} pairs){% endif %}. Direction alone does not show who attacked whom.</p>
 {% macro host(ip, dev) %}<strong>{{ unk(ip) }}</strong>{% if dev %} <span class="muted">{{ dev.hostname or '' }} · {{ device_types.get(dev.type, dev.type) }}</span>{% elif ip %} <span class="muted">outside the LAN</span>{% endif %}{% endmacro %}
-<div class="table-wrap" tabindex="0" role="region" aria-label="{{ 'Source and destination table' if ssdp else 'Attack to victim table' }}">
+<div class="table-wrap" tabindex="0" role="region" aria-label="Source and destination table">
 <table class="data">
-  <thead><tr>{% if ssdp %}<th>Source</th><th></th><th>Destination</th><th>Alerts</th>{% else %}<th>Attacker (source)</th><th></th><th>Victim (destination)</th><th>Alerts</th><th>Main signature</th>{% endif %}</tr></thead>
+  <thead><tr><th>Source host</th><th></th><th>Destination host</th><th>Alerts</th>{% if not ssdp %}<th>Main signature</th>{% endif %}</tr></thead>
   <tbody>
   {% for p in attack_pairs %}
   <tr><td>{{ host(p.src, p.src_dev) }}</td><td aria-hidden="true">→</td><td>{{ host(p.dest, p.dest_dev) }}</td>
@@ -176,7 +176,7 @@
     <div class="stat"><div class="value">{{ inc.n_alerts }}</div><div class="label">Alerts in {{ groups | length }} group{{ 's' if groups | length != 1 }}</div></div>
   </div>
   {% if inc.score is not none and deciding %}
-  <p>This case's band is {{ inc.band }}: its highest alert severity (score {{ inc.score | int }} of 100), from alert SID {{ deciding.sid }} "{{ deciding.signature }}", Suricata priority {{ deciding.priority }}.</p>
+  <p>This case's band is {{ inc.band }}: its highest alert severity (score {{ inc.score | int }} of 100), from alert SID {{ deciding.sid }} "{{ deciding.signature }}", Suricata priority {{ deciding.priority }}. The band and score rank what to review first. They are not a probability or proof of an attack.</p>
   <table class="kv">
     <tr><th>Signature</th><td>{{ deciding.signature }}</td></tr>
     <tr><th>SID</th><td>{{ deciding.sid }}</td></tr>

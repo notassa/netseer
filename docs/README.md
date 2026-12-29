@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-28)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 685 of 685 passed (2026-12-29, `docs/history/build-record.md`).
+- **Last recorded full test run:** 694 of 694 passed (2026-12-29, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
@@ -25,7 +25,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 2. **Device attribution** of `RUSSEL merged` (analysis 18).
 
 **Dataset:** `RUSSEL merged` (analysis 18, full capture) is the B0 baseline since 2026-12-25. K1, G1, the E1 pilot and A2 were repeated on it 2026-12-26.
-**Findings layer (L1):** engine, the Findings table on the Cases page and the tactic progression on flagged cases built 2026-12-27 (model A5-2.1). All three tickets are done.
+**Findings layer (L1):** engine, the Findings table on the Cases page and the mapped ATT&CK tactics on flagged cases built 2026-12-27 (model A5-2.1). All three tickets are done.
 **Device risk (A5-2.2, 2026-12-28):** each Suricata rule counts once per device; OCSF level names; alert and rule counts beside the score. Weakness: heavy activity from few rules scores low (CTU 22 Feb, `192.168.1.105`).
 **Known weakness:** 2 of 8 repeated local model replies hit the 900-token limit and cited evidence that does not exist. The verifier flagged both.
 

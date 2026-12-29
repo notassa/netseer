@@ -32,7 +32,7 @@
   <span class="muted" id="ai-outdated-status" role="status"></span>
 </p>
 {% if completeness %}
-<p class="row-actions" style="align-items:center">Keyword completeness {{ score_bar(completeness.score, completeness.target) }} <span class="muted">target {{ '%.2f' | format(completeness.target) }}</span>
+<p class="row-actions" style="align-items:center">Keyword coverage (completeness proxy) {{ score_bar(completeness.score, completeness.target) }} <span class="muted">target {{ '%.2f' | format(completeness.target) }}</span>
   <span>{% if completeness.score is none %}Not scored{% elif not completeness.usable %}Unusable reply{% elif completeness.missing %}Missing: {{ completeness.missing | join(', ') }}{% else %}nothing missing{% endif %}</span></p>
 {% endif %}
 {% if state.error is defined and state.state == 'done' %}

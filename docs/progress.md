@@ -4,6 +4,7 @@ Last updated: 2026-12-29
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-29] Terminology audit: neutral Source host / Destination host on every case, Mapped ATT&CK tactics, Case review status, Keyword coverage (completeness proxy), alert-based risk and severity notes; stale 300 s and 30 min windows removed from CONCEPTS; no rule, score, prompt or schema change; 694 tests
 - [2026-12-29] Retrieval precision defined over returned items (Ru et al., 2024), split by exact lookup, playbooks and network records, RAG-R3 only, in Table 3.3, CURRENT-PLAN §5 and the assessor guide; 693 tests
 - [2026-12-29] Objective iii replaced by the owner; `netseer.eval.assessment` exports blinded sheets for the human-judged RAG measures; scores on Evaluation and AI renamed Keyword completeness, with a note that it is not factual accuracy; 693 tests
 - [2026-12-29] Alerts Overview: time charts in Home's bar style, three compact rows (1,498 → 1,139 px at 1920 px, 1,719 → 1,139 px at 1366 px, UNSW-17), Rarest signatures shows 5 with all 10 in a pop-up; Case ID added to Saved explanations and to a finding's linked cases; 685 tests

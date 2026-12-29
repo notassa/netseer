@@ -54,7 +54,7 @@
       {% else %}
       <div class="table-wrap">
       <table class="data">
-        <thead><tr><th>Case</th><th>Time (UTC)</th><th>Alerts</th><th>Status</th></tr></thead>
+        <thead><tr><th>Case</th><th>Time (UTC)</th><th>Alerts</th><th>Review status</th></tr></thead>
         <tbody>
         {% for c in overall.review_cases %}
           {% set a = (c.first_seen or '')[:16] | replace('T', ' ') %}
@@ -135,9 +135,10 @@
     </div>
     <div class="card" id="home-at-risk" data-live>
       <h2>Top 10 Devices at Risk</h2>
+      <p class="muted">Ranked by alert-based risk: what to check first, not proof of compromise.</p>
       <ul class="list-plain">
       {% for d in overall.devices %}
-        <li><div><span class="band {{ d.label | lower }}" title="Worst case: {{ d.band }}">Device risk: {{ d.label }}</span>{% if d.risk_note %} <span class="muted">{{ d.risk_note }}</span>{% endif %} {{ d.ip }}
+        <li><div><span class="band {{ d.label | lower }}" title="Alert-based device risk, not proof of compromise. Worst case: {{ d.band }}">Device risk: {{ d.label }}</span>{% if d.risk_note %} <span class="muted">{{ d.risk_note }}</span>{% endif %} {{ d.ip }}
             {% if d.hostname %}<span class="muted">{{ d.hostname }}</span>{% endif %} · {{ types[d.type] }}</div>
             {% if d.top_case %}<div class="one-line">Main case: <a href="/cases/{{ d.top_case.id }}" title="{{ d.top_case.title }}">{{ d.top_case.title }}</a></div>{% endif %}</li>
       {% else %}

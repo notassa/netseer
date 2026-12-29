@@ -318,7 +318,7 @@ def case_detail(case_id: int, request: Request, conn: sqlite3.Connection = Depen
         "ORDER BY a.ts, a.id LIMIT ?", (case_id, RAW_ALERTS)).fetchall()
     devices = {d["ip"]: d for d in conn.execute("SELECT ip, hostname, type FROM devices WHERE analysis_id = ?",
                                                 (row["analysis_id"],))}
-    pairs: dict[tuple, Counter] = defaultdict(Counter)        # (attacker, victim) → alerts per signature
+    pairs: dict[tuple, Counter] = defaultdict(Counter)        # (source, destination) → alerts per signature
     for g in groups:
         pairs[(g["src_ip"], g["dest_ip"])][g["signature"] or f"SID {g['sid']}"] += g["count"]
     attack_pairs = [{"src": src, "dest": dest, "alerts": sum(sigs.values()), "top": sigs.most_common(1)[0][0],
