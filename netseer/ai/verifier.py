@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from netseer.ai.schemas import TEXT_FIELDS, ExplainOutput
 
-VERIFIER_VERSION = "5"  # bump when checks change
+VERIFIER_VERSION = "6"  # bump when checks change
 
 IP = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 PORT = re.compile(r"\bports?\s+(\d{1,5})\b", re.I)
@@ -26,6 +26,11 @@ COUNT = re.compile(r"(?<![\d.,])(?<!priority )(?<!SID )(?<!port )(?<!group )(\d+
                    r"(alert groups?|alerts?|hosts?|devices?|signatures?|groups?|attempts?|cases?|events?)\b", re.I)
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 TIME = re.compile(r"\b\d{2}:\d{2}(?::\d{2})?\b")
+CLOCK = re.compile(r"(?<![\w:])([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?![\w:])")   # not part of a MAC or IPv6 address
+# the HH:MM that ends a time window: "03:03 to 03:07 UTC", "between 03:03 and 03:07"
+_START = r"\b\d{2}:\d{2}(?::\d{2})?(?:\s+UTC)?\s*"
+WINDOW_END = re.compile(rf"(?:{_START}(?:\bto\b|\buntil\b|[-–])|\bbetween\s+(?:\d{{4}}-\d{{2}}-\d{{2}}\s+)?{_START}\band\b)"
+                        r"\s*(?:\d{4}-\d{2}-\d{2}\s+)?(\d{2}:\d{2})\b(?!:\d)", re.I)
 REF = re.compile(r"\b[EK]\d+\b")
 BANDS = ("critical", "high", "medium", "low", "note")
 # not a band: "a high level of abuse activity", and "a high-risk multi-tactic flag" (the flag raises the device's risk)
@@ -72,6 +77,12 @@ def _counts(text: str) -> set[tuple[str, str]]:
     return {(n.replace(",", ""), noun.lower().rstrip("s")) for n, noun in COUNT.findall(text)}
 
 
+def _next_minutes(text: str) -> set[str]:
+    """Every HH:MM:SS in the text that is not a full minute, rounded up to the next HH:MM."""
+    ups = [(int(h) * 60 + int(m) + 1) % 1440 for h, m, s in CLOCK.findall(text) if s != "00"]
+    return {f"{up // 60:02d}:{up % 60:02d}" for up in ups}
+
+
 def verify(out: ExplainOutput, evidence: dict) -> dict:
     """Checks 2–5; returns {passed, flags[{check, text, detail}]}. Each flag names the sentence to highlight."""
     flags: list[dict] = []
@@ -80,6 +91,7 @@ def verify(out: ExplainOutput, evidence: dict) -> dict:
     corpus = json.dumps(evidence, ensure_ascii=False)
     numbers = _numbers(corpus)
     counts = _counts(corpus)
+    next_minutes = _next_minutes("\n".join(f["text"] for f in evidence["facts"]))
 
     def flag(check: str, text: str, detail: str) -> None:
         if not any(f["check"] == check and f["text"] == text for f in flags):
@@ -119,7 +131,9 @@ def verify(out: ExplainOutput, evidence: dict) -> dict:
             found += [(n, "alert count" if noun.startswith("alert") else "count") for n, noun in sorted(_counts(sentence))
                       if ((n, noun) not in counts if noun.startswith("alert") else n not in numbers)]
             found += [(d, "date") for d in DATE.findall(sentence) if d not in corpus]
-            found += [(t, "time") for t in TIME.findall(sentence) if t not in corpus]
+            # a window to check may end at the next full minute: 03:06:59 in the evidence allows "03:03 to 03:07"
+            window_ends = next_minutes.intersection(WINDOW_END.findall(sentence))
+            found += [(t, "time") for t in TIME.findall(sentence) if t not in corpus and t not in window_ends]
             for value, kind in found:
                 flag("entity", sentence, f"{kind} {value} is not in the evidence")
             if not evidence.get("success_signal") and OVERCLAIM.search(ASSUMED.sub("", sentence)) \

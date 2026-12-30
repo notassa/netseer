@@ -130,6 +130,20 @@ def test_alert_counts_are_compared_with_alert_counts(case):
         assert checks(ev, what_happened=text) == {"entity"}, text
 
 
+def test_time_window_may_end_at_the_next_full_minute(case):
+    _, conn, inc = case
+    ev = prompt_maker.build_evidence(conn, inc["id"])
+    ev["facts"].append({"id": "E99", "kind": "group",
+                        "text": "2 alerts from 2023-02-20 03:03:19 to 2023-02-20 03:06:59 UTC, then 23:59:30, then 05:10:00."})
+    for text in ("Check the log around 2023-02-20 03:03 to 03:07 UTC.", "Check 03:03-03:07.", "Check 03:03 – 03:07 UTC.",
+                 "Check from 2023-02-20 03:03 UTC until 2023-02-20 03:07 UTC.", "Check between 03:03 and 03:07.",
+                 "Check 23:59 to 00:00.", "It ran from 03:03:19 to 03:06:59."):
+        assert checks(ev, what_happened=text) == set(), text
+    for text in ("Check 03:03 to 03:08.", "Check 03:03 to 03:07:00.", "It happened at 03:07.", "Check 03:07 to 03:06.",
+                 "Seen at 03:03 and 03:07.", "Check 03:02 to 03:07.", "Check 05:10 to 05:11."):
+        assert checks(ev, what_happened=text) == {"entity"}, text
+
+
 def test_wrong_band_is_flagged(case):
     _, conn, inc = case
     ev = prompt_maker.build_evidence(conn, inc["id"])

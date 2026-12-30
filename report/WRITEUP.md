@@ -213,7 +213,7 @@ On the real database (2026-12-21, "What should I do now?", 267 cases), exact-plu
 - **Prompt Maker** buttons use the same case facts with different instructions and retrieval requirements.
 - **Analysis overview on Home** covers every case of the selected analysis. NetSeer writes the totals, the table of alert classes, up to ten devices at risk, the **Cases Need Review** list and its steps without the model. The list shows up to ten cases from the highest band that still has cases marked New, or cases that gained alerts after they were marked. The steps are adapted from NIST SP 800-61r3 (Nelson et al., 2025) and Kersten et al. (2023); the expected / not sure / confirmed structure is a project design. Cases with equal scores are ordered by signals adapted from Elastic's triage guide (device risk, alert diversity), then recency; the order is a project decision. Limits: ranking does not detect false positives, and the steps have not been tested with users.
 - **Verifier** before display: (1) schema, retried once; (2) every claim cites an existing E#/K#; (3) every IP, port,
-  SID, CVE, ATT&CK ID, count and time exists in the evidence; (4) overclaim: "was compromised" is flagged unless the
+  SID, CVE, ATT&CK ID, count and time exists in the evidence (a time window may end at the next full minute); (4) overclaim: "was compromised" is flagged unless the
   evidence confirms it, while hedged wording ("may have") is not; (5) for a case explanation, the stated band equals ACP's band.
   The checks do not block the output: the UI shows "Verified" or "N flagged claims" and highlights the flagged
   sentences, so the reader sees exactly which statements are not supported.
