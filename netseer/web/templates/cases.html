@@ -87,7 +87,7 @@
 {% endif %}
 </div>
 {% if tab == 'cases' %}
-<div class="home-split">
+<div class="home-split cases-split">
   <div style="min-width:0">
     <h2>Cases <span class="muted" style="font-weight:normal" id="cases-count" data-live>({{ rows | length }} matching)</span></h2>
     <form method="get" action="/cases" class="filters">
@@ -157,7 +157,7 @@
 (function () {
   const table = document.getElementById("cases-table"), tbody = document.getElementById("cases-rows");
   const prev = document.getElementById("case-preview");
-  const wide = matchMedia("(min-width: 940px)");
+  const wide = matchMedia("(min-width: 1270px)");   // below this the table and preview do not fit side by side
   const f = k => prev.querySelector(`[data-f="${k}"]`);
   const rows = () => [...tbody.querySelectorAll("tr[data-id]")];
   let current = null;

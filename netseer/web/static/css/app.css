@@ -159,6 +159,10 @@ html.menu-open .rail .brand-mini, .rail:has(:focus-visible) .brand-mini { opacit
 .found-bar > span { display: block; height: 100%; }
 .found-wrap:not(.found-all) .found-extra { display: none; }
 @media (max-width: 939px) { .home-split { grid-template-columns: minmax(0, 1fr); } }
+/* Cases: the table needs about 810px, so the preview gets a quarter, and no column at all while hidden. */
+.cases-split { grid-template-columns: minmax(0, 1fr); }
+.cases-split:has(> #case-preview:not([hidden])) { grid-template-columns: minmax(0, 3fr) minmax(18rem, 1fr); }
+#case-preview h2, #case-preview td { overflow-wrap: anywhere; }   /* IPv6 addresses, long device names */
 .home-grid > * { min-width: 0; }
 .home-grid .home-pair { margin-bottom: 0; }
 @media (min-width: 940px) { .home-grid > #home-found-wrap { grid-column: 1 / -1; } }

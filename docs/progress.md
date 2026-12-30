@@ -4,6 +4,7 @@ Last updated: 2026-12-30
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-30] Cases table no longer cut off on the right at window widths under about 1,330 px: the preview takes a quarter of the width instead of a third and shows only from 1270 px; 694 tests
 - [2026-12-30] Report handoff `forme/REPORT_HANDOFF.md` (W10 → W11, CTU-SME-11 as the main dataset): 38 text edits, 19 references, figure list, new CTU screenshots in `docs/screenshots/ctu-sme-11/`
 - [2026-12-30] Report text for correlation and risk scoring now matches A5-2.2: `04_ch4.txt` §4.4.2–4.4.6, 13 references, `WRITEUP.md` §3–§4; paste-ready text for the W10 report in `forme/NETSEER_REPORT_REWRITE_2.md`
 - [2026-12-29] Raise the per-file pcap upload limit from 2,048 MB to 8,192 MB (default and Settings maximum); the 52 GB session limit is unchanged; 694 tests
