@@ -42,7 +42,7 @@ Scrapped by the owner 2026-12-27, don't build: analyse only on click, a 100 GB c
 Earlier items 1–10 were finished 2026-12-26 and cleared 2026-12-27; results are in `report/REVISION-NOTES.md`, evidence paths in `docs/history/build-record.md`.
 
 **Still open from the finished items** (not queued):
-- The report text still describes the old ACP model (A5-1.2), not A5-2.2. Exception since 2026-12-30: `04_ch4.txt` §4.4.2–4.4.6 and `WRITEUP.md` §3–§4 are current; paste-ready W10 text: `forme/NETSEER_REPORT_REWRITE_2.md`. Rewrite brief for the owner's IDE agent: `forme/NETSEER_REPORT_REWRITE.md`.
+- The report text still describes the old ACP model (A5-1.2), not A5-2.2. Exception since 2026-12-30: `04_ch4.txt` §4.4.2–4.4.6 and `WRITEUP.md` §3–§4 are current; W10 → W11 edits: `forme/REPORT_HANDOFF.md`. Rewrite brief for the owner's IDE agent: `forme/NETSEER_REPORT_REWRITE.md`.
 - The lecturer has to fill in `forme/Answer sheet.md` before reading `forme/Rating form.md`.
 - NetSeer's own port scan alert has no Suricata record, so it gets no related records (K1).
 - The local model's advice quality is still weak.

@@ -14,8 +14,9 @@ Agents work from `docs/`. This folder is yours.
 Your data: dataset in `~/netseer-data/ait-webserver/`, report evidence in `~/netseer-data/evidence/`, database backup from before the merged import in `~/netseer-data/backup/`, which links to the second drive (`/mnt/storage/netseer/backup/`). Each file is on one disk only, so keep a copy elsewhere.
 
 ## Files
-- `NETSEER_REPORT_REWRITE_2.md`: **paste this** into the revised W10 report. Correlation, risk scoring and their references only.
-- `NETSEER_REPORT_REWRITE.md`: **give this to the IDE agent** to rewrite the report. Whole system, sources, allowed numbers, changes per chapter. Part 11 has two questions left for you.
+- `REPORT_HANDOFF.md`: **give this to the IDE agent.** It turns the revised W10 into W11 with CTU-SME-11 as the main dataset: 38 checked text edits, references, figures and checks. Part 8 has six questions for you.
+- `NETSEER_REPORT_REWRITE_2.md`: folded into the handoff. Kept for the full §4.4.2–4.4.6 text.
+- `NETSEER_REPORT_REWRITE.md`: older background brief on the whole system.
 - `Research backing audit.md`: which features have a source, which are your own choice, and what to fix first.
 - `Expert worksheet.md` / `.docx`: give this to the expert.
 - `Facilitator guide.md`: your steps for the expert session.
