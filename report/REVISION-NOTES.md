@@ -9,6 +9,10 @@ Report source is `report/src/`. The implementation baseline is `c2f248b`; the pl
 
 The baseline used Python 3.12.3, SQLite 3.45.1 with FTS5 and Suricata 8.0.7. The measured 358-test baseline applies to the working tree, including the existing AI template capitalisation change. Network health and I1 scoring were part of Revision 2 and are no longer in the model; the Revision 2 change log is in git history. The current worked example uses `P(d)` of 0.216 and 0.494. Windows Word finalisation and missing screenshots remain open. Report results from separate runs retain their run context. RF-1 defines prospective methods. The AIT capture list, time alignment, scoring limits and independent labels still need to be frozen before tuning.
 
+### Correlation and scoring text matches A5-2.2 (2026-12-30)
+
+`04_ch4.txt` §4.4.2–4.4.6 (Tables 4.3–4.7) and `WRITEUP.md` §3–§4 now describe the current case, finding, multi-tactic and scoring rules. 13 references were added. No measurement changed. The "big" demo figures are marked as results of the old rules. Chapter 2 still describes the old model; replacement text is in `forme/NETSEER_REPORT_REWRITE_2.md` Part 1.
+
 ### Online MAC lookup is opt-in (2026-12-29)
 
 The default of `mac_lookup_online` changed from on to off. NFR4 (chapter 3), the chapter 1 scope bullet and `WRITEUP.md` §7 now say so. No measurement changed. Rebuild the report to pick up the text.

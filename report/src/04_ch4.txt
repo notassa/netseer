@@ -8,8 +8,9 @@ Module | ACP Stage | Responsibility
 Ingest | Input (offline) | Validates one or more uploaded PCAP files, merges files uploaded together, runs Suricata in offline mode and tracks the analysis.
 Live | Input (real-time) | Detects the mirror and LAN interfaces, waits until both are connected and traffic is observed, runs live capture and passes new eve.json records to the pipeline.
 Logger | 1. Normalisation; 2. Preliminary enrichment | Parses eve.json into a common alert schema, keeps the raw record, adds network, device and application context, and builds the device inventory.
-Contextor | 3. Aggregation; 4. Correlation; 5. Case enrichment | Groups repeated alerts, links related groups into possible cases and attaches device, MITRE ATT&CK and category context.
-Scorer | 6. Risk prioritisation | Computes the case risk score with a stored factor breakdown and derives device risk.
+Contextor | 3. Aggregation; 4. Correlation; 5. Case enrichment | Assigns alerts to possible cases by address pair, groups repeated alerts inside each case, flags multi-tactic hosts and attaches device, MITRE ATT&CK and category context.
+Linker | 4. Correlation (across cases) | Links related cases on one host in findings without merging them.
+Scorer | 6. Risk prioritisation | Sets the case band and score from the most severe alert, stores the breakdown and calculates device risk separately.
 Prompt Maker and RAG | 7. Evidence package | Builds the evidence package with identified facts, retrieves knowledge and renders the prompt.
 LLM Caller | Interpretation | Sends the prompt to the local model through Ollama (or an optional cloud model) and requests structured JSON output.
 Verifier | Validation | Checks the explanation against the evidence package and flags unsupported claims before display.
@@ -34,64 +35,68 @@ direction | External-to-internal, internal-to-external, internal-to-internal or 
 raw_json | The original eve.json record, kept for traceability.
 @endtable
 @h3 4.4.2 Preliminary Enrichment
-Preliminary enrichment adds context at the alert level. Network context is the traffic direction and whether each address belongs to the local network. Device context is collected for every internal address seen in any eve.json record: the MAC address from the Ethernet fields, the vendor obtained by looking up the first three bytes of the MAC address in the IEEE organisationally unique identifier (OUI) registry, the host name from DHCP records, and the services observed when the device is the destination of a flow. Protocol observations supply passive context and remain in each analysis's EVE output. Per-case retrieval of additional scoped flow or transaction records is planned. Threat-intelligence enrichment from AbuseIPDB and VirusTotal is optional, applies only to external addresses, is cached and rate-limited, and is enabled only when the user supplies their own API keys. All context that cannot be determined from the capture is recorded as unknown.
-The administrator can assign a discovered device a type. The highest internal-device criticality is retained as I1 evidence. It contributes to the case explanation only. Unknown device types remain visible as a data gap.
+Preliminary enrichment adds context at the alert level. Network context is the traffic direction and whether each address belongs to the local network, based on the LAN ranges of the analysis. Device context covers internal addresses and includes, where observed, the MAC address and vendor, the host name and the observed services. The vendor is looked up in local lists first. An optional online lookup sends only the vendor prefix of the MAC address and is off by default. Threat-intelligence enrichment from AbuseIPDB and VirusTotal is optional, applies only to external addresses and requires the user's own API keys. Context that cannot be determined from the capture is recorded as unknown.
+The administrator can assign a type to each discovered device. Device type, direction, destination port, signature severity and threat-intelligence results are shown as evidence. None of them changes a score, so the scoring clause of FR10 remains unmet.
+NetSeer adds one check of its own, for port scans. From flow records, an internal source that contacts at least 50 different ports, or at least five sensitive ports, on one host within one clock minute raises an alert with SID 9000001. The thresholds follow an Elastic detection rule (Elastic, n.d.-d). The alert has priority 3 and is therefore rated Low. A scan slower than these thresholds is not raised by this check.
+Suricata's seven invalid-checksum alerts (SIDs 2200073 to 2200079) are stored and remain visible, but they are left out of cases and scores. Checksum offloading can make valid outgoing packets look invalid at the capture point (Wireshark Foundation, n.d.). Leaving these alerts out is a design choice of NetSeer, and a real checksum problem will not raise a case.
 @h3 4.4.3 Aggregation
-Alerts are sorted by time and grouped by the key source address, destination address, rule identifier, protocol and destination port. A new group is started when the gap since the previous matching alert exceeds a configurable window, which is 300 seconds by default. Each group stores its first-seen and last-seen times, the alert count, the highest severity, a representative alert and the identifiers of all member alerts. Consistent with Section 2.3.3, aggregation is reported as a reduction in alert volume and not as false-positive removal.
+NetSeer assigns each alert to a case, as described in Section 4.4.4, and then groups the alerts inside that case. Alerts with the same source address, destination address, SID, protocol and destination port form one alert group. There is no separate time gap between groups. Each group stores its first and last time, alert count, highest priority, a representative alert and the identifiers of all member alerts. Consistent with Section 2.3.3, aggregation is reported as a reduction in alert volume and not as false-positive removal.
 @h3 4.4.4 Correlation
-ACP links groups with the deterministic rules in Table 4.3. The default 30-minute window limits the gap between the next group's start and the latest end of the current run. A chain of eligible gaps can extend the total duration. Union-find can also join groups transitively across rules. The case stores its member groups and the rules that fired. Each rule run records its scope, time range and contributing group IDs. The case page shows which groups contributed to each run.
-@table Table 4.3: Correlation Rules | 12,38,50
-Rule | Condition | Typical Meaning
-R1 | Same source and destination pair with different rule identifiers. | Several stages of activity between the same two hosts, such as enumeration followed by an exploit attempt.
-R2 | One source, the same SID and at least five distinct destination values in a qualifying run. | Repeated matches across destinations. R2 alone does not establish reconnaissance.
-R3 | At least five distinct source values, one destination and the same SID in a qualifying run. | Several sources matched the same rule for a destination.
-R4 | A later group on one internal host has a tactic further along the ATT&CK order than an earlier group. | Possible progression, with the highest correlation strength.
-Single | No rule applies. | The alert group forms its own case.
+Correlation uses the three deterministic rules in Table 4.3. A case is a set of related alerts for review and does not confirm an attack.
+@table Table 4.3: Case, Finding and Tactic Rules | 15,37,28,20
+Rule | Condition | Effect | Adapted from
+Case | Same source and destination address, within five hours of the first alert in the case. The signature does not matter. | Forms one case. The reverse direction is a separate case, and a later alert starts a new case. | Microsoft (n.d.-b, n.d.-c)
+Shared-host finding | Priority 1 or 2 alerts that share an internal host in the same role and the same Suricata category, within five hours of the first such alert, with at least two different peers. | Links existing cases. It does not merge cases or change their band or score. | Debar and Wespi (2001); Valeur et al. (2004)
+Multi-tactic host flag | One internal host with priority 1 or 2 alerts from at least two rules covering at least three ATT&CK tactics within eight hours, in any order. | Marks the cases of that host and adds one score of 73 to its device risk. It does not merge cases or change their band or score. | Elastic (n.d.-c)
 @endtable
+ATT&CK tactics therefore do not decide which alerts belong to a case. When a host is flagged, its case pages list the mapped tactics in the order in which they were first observed. The order is descriptive and does not prove a multi-stage attack. The flag also depends on rule metadata: 28,040 of the 109,263 rules in the knowledge base of 29 December 2026 (26%) carry ATT&CK information. A capture whose alerts come from other rules cannot raise the flag.
+The time windows were taken from the cited sources and were not tested against independently labelled attack episodes. An earlier prototype linked alert groups with four rules (R1 to R4) inside a 30-minute window. It was replaced on 26 December 2026 so that each threshold could be traced to a published source.
 @h3 4.4.5 Case-Level Enrichment
-Cases carry device context, alert categories, tactics, techniques and eligible reputation evidence. In the earlier build a non-recon SID could produce an R2 case titled “Sweep”. The current title reads “Alerts across N destination addresses” and counts known destinations in the case, which can contain transitive links. When R2 supplies L3, its reason describes the same-signature match. AI prompts require separate evidence for scan attribution. A signature message remains available as attributed sensor evidence. This revision preserves case membership, L3 and the other score inputs.
+Each case keeps its hosts, directions, signatures, classifications, alert groups and any available ATT&CK tactics and techniques. Its title names the most frequent signature and the two addresses. One exception applies to single-group SSDP discovery cases, which are titled as observations because the signature shows a discovery pattern and does not prove abuse. All of this is evidence for the reader and does not change the score.
 @h3 4.4.6 Risk Prioritisation
-Risk prioritisation in NetSeer uses a hybrid model drawn from three sources. The structure of each case rating is adapted from the OWASP Risk Rating Methodology (OWASP Foundation, n.d.), which rates likelihood and impact factors on a scale of 0 to 9, converts the averages into levels and combines the levels through a severity matrix. Munir (2014) applied this methodology to an enterprise network, where the factors were chosen manually by an analyst. In NetSeer every factor is derived automatically from the evidence collected by ACP, so the rating is repeatable and requires no security expertise from the user. The numeric score follows the likelihood-and-impact risk model of NIST SP 800-30 Rev. 1 (NIST, 2012), and device risk adapts the probabilistic aggregation proposed by Munir (2014). Tables 4.4 and 4.5 define the likelihood and impact factors.
-@table Table 4.4: Likelihood Factors | 22,20,58
-Factor | Source Evidence | Values (0 to 9)
-L1 Detection confidence | Rule priority or signature severity | Priority 1–4 maps to 9, 6, 3, 1. Critical, Major and Minor signature severity override with 9, 7 and 4. Informational defers to rule priority.
-L2 Activity volume | Number of alerts | min(9, 3 × log10(1 + number of alerts)), so that about 1,000 alerts give the maximum.
-L3 Correlation strength | Correlation rule | Single 2, R1 6, R2 5, R3 7, R4 9.
-L4 Exposure | Traffic direction | External to internal 9, internal to external 7, internal to internal 6, external to external 1.
-L5 Threat reputation (optional) | AbuseIPDB and VirusTotal | 9 × max(AbuseIPDB confidence / 100, min(1, VirusTotal malicious engines / 5)). Include known L5 only when it exceeds the L1–L4 mean.
+The current scoring model, A5-2.2, rates cases and devices separately. Most of its sources are vendor documentation and published rule code, not peer-reviewed studies, and their combination is specific to NetSeer.
+A case takes the severity of its most severe alert, a convention documented by Microsoft Defender (Microsoft, n.d.-a). Table 4.4 lists the values. The mapping from Suricata priority to severity follows Security Onion (Security Onion Solutions, n.d.), and each score is the top of the matching Elastic severity range (Elastic, n.d.-b).
+@table Table 4.4: Case Band and Score | 50,25,25
+Best Suricata priority in the case | Case band | Score
+1 | High | 73
+2 | Medium | 47
+3 | Low | 21
+4 or missing for all alerts | Note | Unscored
 @endtable
-@table Table 4.5: Impact Factors | 22,20,58
-Factor | Source Evidence | Values (0 to 9)
-I1 Asset criticality | Device attribution | Highest internal-device criticality. Recorded as explanatory evidence only.
-I2 Service sensitivity | Destination port | 9 for remote administration, file-sharing and database services (ports 21, 22, 23, 139, 445, 1433, 3306, 3389, 5432, 5900); 6 for web services; 4 otherwise.
-I3 Potential technical impact | Suricata classification type | 9 for trojan activity, command and control and successful privilege gain; 8 for attempted administrator privilege gain, shellcode and exploit kits; 7 for attempted user privilege gain and web application attacks; 6 for denial of service, default login and credential theft; 3 for reconnaissance and scanning; 2 for policy violations and miscellaneous activity; 1 for traffic marked not suspicious; 4 otherwise.
+The alert that decides the band is the one with the highest priority. Ties are broken by the earliest time and then the smallest alert ID. The case stores this alert, its severity and score, the rules that applied and the model version, so the question "why is this case High?" can be answered from stored evidence. The number of alerts does not raise the band. No case can be Critical, because the highest Suricata priority maps to High.
+Device risk adapts Elastic entity risk scoring (Elastic, n.d.-a). Table 4.5 lists its inputs. The scores of a device are sorted from highest to lowest as s₁, s₂ and so on, and each further score counts less:
+@eq Device risk = Σₖ (sₖ / k^1.5) ÷ Σₖ₌₁..₁₀₀₀₀ (1 / k^1.5)
+The divisor is 2.5924, the constant used in Kibana 9.0.0 (Elastic, 2025). It is the same for every device, however few scores the device has.
+@table Table 4.5: Inputs to Device Risk | 25,75
+Input | Treatment
+Rule score | Each Suricata rule counts once per device, with the highest score it produced while the device was the source or the destination. Checksum and unscored alerts are left out.
+Look-back | The last 30 days, ending at the last alert (offline) or at the current time (live).
+Multi-tactic flag | Adds one score of 73 when present.
+Limit | At most 10,000 scores.
 @endtable
-Likelihood L is the mean of L1–L4 and eligible L5. Impact I uses the technical impact as its ceiling and service sensitivity as a modifier.
-@eq I = I3 × (0.5 + 0.5 × I2 / 9)
-L and I are each mapped to a level of Low (below 3), Medium (3 to below 6) or High (6 to 9), and the risk band of the case is read from the OWASP severity matrix in Table 4.6. Within a band, cases are ordered by the score R, which ranges from 0 to 10:
-@eq R = 10 × (L / 9) × (I / 9)
-@table Table 4.6: Risk Band Matrix | 34,22,22,22
-Likelihood Level | Impact Low | Impact Medium | Impact High
-High | Medium | High | Critical
-Medium | Low | Medium | High
-Low | Note | Low | Medium
+Counting each rule once is NetSeer's own change, because Elastic counts every alert. It prevents one repeating rule from raising the score of a device by volume alone. The idea was motivated by a preprint on the variety of alert types (Uetz et al., 2026). Table 4.6 gives the levels. The boundaries come from Elastic (n.d.-a) and the names from the Open Cybersecurity Schema Framework (n.d.). The boundaries were designed for a model that counts every alert and were not recalibrated.
+@table Table 4.6: Device Risk Levels | 40,60
+Level | Device risk score
+Info | Below 20
+Low | 20 to below 40
+Medium | 40 to below 70
+High | 70 to 90
+Critical | Above 90
 @endtable
-Every factor value, the evidence it was derived from and a one-line reason (for example, "activity volume 6.0 because 100 alerts were observed") are stored as the factor breakdown of the case. The breakdown is displayed on the case detail page and included in the evidence package, so that the question "why is this case High?" can always be answered from stored evidence, as recommended by Jalalvand et al. (2024).
-Device risk adapts Munir's union using a per-case proxy pᵢ = (Rᵢ / 10) × 0.5^(ageᵢ / half-life). Exclude Note cases and measure age from case last-seen to the analysis end offline or the current time live. The demo half-life is three hours. Rank case values from highest to lowest. NetSeer uses the rank exponent 1.5 as a project heuristic.
-@eq P(d) = 1 − Πₖ(1 − pₖ / k^1.5)
-The percentage represents this proxy. The device label is its worst non-Note case band, with Low for a device without such cases.
-@table Table 4.7: Worked Example of the Risk Model | 26,37,37
-Item | Case A: External Scan of a Server | Case B: Workstation Contacting a Malware Server
-L1, L2, L3, L4 | 4 (Minor), 5.36 (60 alerts), 5 (R2), 9 (external to internal) | 9 (Critical), 3.34 (12 alerts), 2 (single), 7 (internal to external)
-Likelihood L | 5.84 (Medium) | 5.34 (Medium)
-I1, I2, I3 | 9 (server), 9 (SSH), 3 (reconnaissance) | 6 (workstation), 6 (HTTPS), 9 (trojan activity)
-Impact I | 3.0 (Medium) | 7.5 (High)
-Band and score R | Medium, 2.16 | High, 4.94
-Device risk P(d) | Server: 0.216 | Workstation: 0.494
+No input exceeds 73, so a device cannot reach Critical. The level Info means that there is little alert evidence. It does not mean that the device is safe. The score ranks observed rule evidence and is not a probability of compromise.
+Table 4.7 shows both calculations on invented inputs. Case A has more alerts but a lower band, because volume does not decide the band.
+@table Table 4.7: Illustrative Case and Device Scoring Example | 30,35,35
+Item | Case A | Case B
+Alerts | 60 alerts from one priority 2 rule | One alert from a priority 1 rule and 11 alerts from one priority 3 rule
+Case band and score | Medium, 47 | High, 73
+Scores counted for the device | 47 | 73 and 21
+Device risk, if each case is on a different device | 18.13 (Info) | 31.02 (Low)
+Device risk, if both cases are on the same device | 36.13 (Low), from 73, 47 and 21 | Same device as Case A
 @endtable
-In this age-zero fixture each device has one case, so its device risk equals its case proxy. I1 remains evidence. The workstation case ranks higher because its estimated technical impact is higher.
+A device can therefore be Low while one of its cases is High, and the dashboard shows both values. The implementation is also tested against the example published by Elastic. Scores of 70, 45, 21, 21 and 21 give 36.44 in NetSeer. Elastic prints 36.16, which matches division by the infinite sum.
+NetSeer no longer calculates a network health score, so that part of FR12 remains unmet. The case and finding windows, the tactic window, the look-back and the score values are fixed in the code. The parts of FR16 and NFR7 that ask for configurable time windows and scoring weights therefore remain unmet.
 @h3 4.4.7 Evidence Package Construction
-The final ACP stage builds a structured evidence package for each case in JSON format. Every fact in the package receives an identifier: E-identifiers for observed evidence, such as alert groups with their rule, count, first and last seen times and 5-tuple, the hosts involved with their device types, each risk factor, the risk band and the score; and K-identifiers for retrieved knowledge. The package also contains an explicit list of unknowns, such as "attack success not observed" or "operating system unknown", so that the language model is told what the evidence does not show. The identifiers allow every statement in the explanation to be traced to the evidence it relies on.
+The final ACP stage builds a structured evidence package for each case in JSON format. Every fact in the package receives an identifier: E-identifiers for observed evidence, such as alert groups with their rule, count, first and last seen times and 5-tuple, the hosts involved with their device types, the deciding alert, the risk band and the score, any multi-tactic flag; and K-identifiers for retrieved knowledge. The package also contains an explicit list of unknowns, such as "attack success not observed" or "operating system unknown", so that the language model is told what the evidence does not show. The identifiers allow every statement in the explanation to be traced to the evidence it relies on.
 @h2 4.5 AI-Assisted Interpretation Module
 @h3 4.5.1 Knowledge Base and Retrieval
 The knowledge base used for Retrieval-Augmented Generation is stored in SQLite and built offline, so that retrieval does not require Internet access. It contains four sources: the text and metadata of every loaded Suricata rule; MITRE ATT&CK Enterprise techniques, descriptions, detection notes and mitigations, imported with the mitreattack-python library from a locally stored copy (MITRE Corporation, 2025); plain-language descriptions of Suricata classification types; and short investigation playbooks written for non-experts for common categories such as scanning, brute force, malware communication, exploit attempts, policy violations and denial of service, aligned with the case response guidance of NIST SP 800-61 Rev. 3 (Nelson et al., 2025).
@@ -121,9 +126,9 @@ audit_log | Security-relevant actions such as logins, uploads, user management a
 analyses, analysis_files | Offline and real-time analyses with mode, name, status, interfaces, timestamps and counts, and the uploaded PCAP files with their SHA-256 hashes.
 settings | NetSeer configuration values set by the administrator, such as time windows, local network ranges and the language model.
 alerts | Normalised alerts with the original eve.json record.
-devices | Device inventory with MAC address, vendor, host name, services, device type, criticality and risk.
+devices | Device inventory with MAC address, vendor, host name, services, device type and risk.
 alert_groups | Aggregated alert groups with time span, count and member alert identifiers.
-cases, case_groups | Possible cases with correlation rule, likelihood, impact, band, score, factor breakdown and evidence package, and their alert groups.
+cases, case_groups | Possible cases with the rules that applied, band, score, score breakdown and evidence package, and their alert groups.
 interpretations | AI explanations with model name, evidence hash, structured output, verification result and latency.
 packet_stats | Packets and bytes per hour derived from flow records, used for the traffic chart.
 @endtable
@@ -135,7 +140,7 @@ Login | Username and password; on first launch, creation of the administrator ac
 Home | Analysis counts, traffic volume, up to ten devices at risk, first steps for the top cases, cases per alert class and a PDF snapshot with a first check scoped to that analysis.
 Network | Choice of offline or real-time mode, PCAP upload with progress, interface selection and status messages for real-time sessions, and the browser of stored analyses with renaming.
 Alerts | Packets-per-hour chart, alert-mix chart (share of alerts, not risk) and a filterable alert table with access to the original eve.json record.
-Cases | Case list with risk band, score, title, correlation rule, hosts and time span. Case detail gives a first check with a link to raw alerts, the alert-group timeline and the risk factor breakdown.
+Cases | Case list with risk band, score, title, correlation rule, hosts and time span. Case detail gives a first check with a link to raw alerts, the alert-group timeline and the score breakdown.
 Devices | Device inventory with MAC address, vendor, host name, services, device type and risk, with device attribution.
 AI | Read-only first check for the case, intent prompts, verifier result and expandable model explanation with cited evidence.
 Settings | White or black theme; for the administrator, account management, API keys and the NetSeer configuration.
@@ -177,7 +182,7 @@ Reference retrieval, Prompt Maker, local and optional cloud interpretation and v
 Live capture and analysis status | C4 | Completed. RAD steps 11–12 record live sessions 7 and 8.
 Bundle metadata, ordinal confidence, cache and live input consistency | C5 | Completed for the baseline. C5 RAD entry records LLM-free bundle export and input cursor tests.
 Analysis overview on Home and Home PDF | C5 | Completed. The overview is written by code without the language model.
-Report-first R2 wording | C5 | Completed. Neutral title and factor reason checked against synthetic alerts and the copied RUSSEL analysis.
+Sourced case, finding and scoring rules | C5 | Completed. They replaced the earlier R1 to R4 rules and factor model on 26 December 2026.
 New operational evidence and held-out evaluation | C5 | Related network records added to offline case explanations; offline evidence export and guidance reply checks implemented. Independent labels and held-out evaluation pending.
 Deployment hardening | Cutover | Planned. LAN-only deployment acceptance remains a separate check.
 @endtable
@@ -185,11 +190,11 @@ The measurements in Table 4.13 retain their individual run contexts. They provid
 @table Table 4.13: Preliminary Engineering Evidence | 38,62
 Measure | Recorded Result and Run Context
 Capture size | 7,629 MB across four UNSW-NB15 files in the preliminary “big” analysis.
-Raw alerts, groups and cases | Preliminary “big” snapshot with LAN adoption and inside-rule expansion off: 1,349 alerts, 1,004 groups and 209 cases.
-Alert volume reduction | Preliminary “big” snapshot: 25.6% to groups and 84.5% to cases.
+Raw alerts, groups and cases | Earlier rules, replaced on 26 December 2026. Preliminary “big” snapshot with LAN adoption and inside-rule expansion off: 1,349 alerts, 1,004 groups and 209 cases.
+Alert volume reduction | Earlier rules, same snapshot: 25.6% to groups and 84.5% to cases.
 Processing time | Separate 2026-12-06 sys_metrics run on a copy of “unsw”, analysis 5: 171.4 s for 7,629 MB. This timing does not share the count snapshot above.
 AI latency and automatic checks | Earlier local five-explanation demo: mean 91 s and four of five passed current automatic checks. The fifth was flagged for a band mismatch.
 Automated tests | 358 passed on the 2026-12-24 report-first baseline checkout, HEAD c2f248b.
 @endtable
 @h2 4.10 Chapter Summary
-This chapter presented the design and development of NetSeer. The architecture was refined into modules that map directly onto the seven ACP stages, followed by language-model interpretation and output verification, with offline and real-time data acquisition feeding the same pipeline. The chapter described the implementation of normalisation, enrichment, aggregation and correlation; a hybrid risk model that combines automatically derived OWASP-style likelihood and impact factors, a severity matrix and the probabilistic aggregation of Munir (2014) into case bands and device risk, with stored case factor breakdowns; and evidence-package construction. It also described the knowledge base, prompt construction, local language-model integration and verification checks of the interpretation module; the database and dashboard design; and the security controls that protect NetSeer itself. Table 4.12 records the progress of each iteration. The next chapter will report the testing and evaluation of the system.
+This chapter presented the design and development of NetSeer. The architecture was refined into modules that map directly onto the seven ACP stages, followed by language-model interpretation and output verification, with offline and real-time data acquisition feeding the same pipeline. The chapter described the implementation of normalisation, enrichment, aggregation and correlation; separate case and device scoring, in which a case takes the severity of its most severe alert and a device is ranked by the different rules that involve it, with stored score breakdowns; and evidence-package construction. It also described the knowledge base, prompt construction, local language-model integration and verification checks of the interpretation module; the database and dashboard design; and the security controls that protect NetSeer itself. Table 4.12 records the progress of each iteration. The next chapter will report the testing and evaluation of the system.

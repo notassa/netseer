@@ -4,6 +4,7 @@ Last updated: 2026-12-29
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2026-12-30] Report text for correlation and risk scoring now matches A5-2.2: `04_ch4.txt` §4.4.2–4.4.6, 13 references, `WRITEUP.md` §3–§4; paste-ready text for the W10 report in `forme/NETSEER_REPORT_REWRITE_2.md`
 - [2026-12-29] Raise the per-file pcap upload limit from 2,048 MB to 8,192 MB (default and Settings maximum); the 52 GB session limit is unchanged; 694 tests
 - [2026-12-29] Online MAC vendor lookup is now opt-in (`mac_lookup_online` off by default), so no external lookup service is on by default; CONCEPTS A3/A9/A15, NFR4 and the write-up follow; 694 tests
 - [2026-12-29] Terminology audit: neutral Source host / Destination host on every case, Mapped ATT&CK tactics, Case review status, Keyword coverage (completeness proxy), alert-based risk and severity notes; stale 300 s and 30 min windows removed from CONCEPTS; no rule, score, prompt or schema change; 694 tests
