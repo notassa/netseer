@@ -240,14 +240,21 @@ class FileSink:
 
 
 def abort_upload(conn: sqlite3.Connection, data_dir: Path, analysis_id: int) -> None:
-    """Undo a failed upload: a new session disappears; an existing session keeps its earlier files and status."""
-    name, _, previous = _expected.pop(analysis_id, (None, 0, None))
-    if previous is None:
-        conn.execute("DELETE FROM analyses WHERE id = ? AND status = 'uploading'", (analysis_id,))
-        shutil.rmtree(pcap_dir(data_dir, analysis_id), ignore_errors=True)
+    """Undo a failed upload: a new session disappears; an existing session keeps its earlier files and status.
+
+    Does nothing when no upload is open: the stored files then belong to a finished session.
+    """
+    entry = _expected.pop(analysis_id, None)
+    if entry is None:
         return
-    conn.execute("DELETE FROM analysis_files WHERE analysis_id = ? AND filename = ?", (analysis_id, name))
+    name, _, previous = entry
+    # files go first: on a full disk the database needs the freed space
+    if previous is None:
+        shutil.rmtree(pcap_dir(data_dir, analysis_id), ignore_errors=True)
+        conn.execute("DELETE FROM analyses WHERE id = ? AND status = 'uploading'", (analysis_id,))
+        return
     (pcap_dir(data_dir, analysis_id) / name).unlink(missing_ok=True)
+    conn.execute("DELETE FROM analysis_files WHERE analysis_id = ? AND filename = ?", (analysis_id, name))
     conn.execute("UPDATE analyses SET status = ? WHERE id = ?", (previous, analysis_id))
 
 

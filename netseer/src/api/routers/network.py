@@ -147,6 +147,10 @@ async def upload_file(analysis_id: int, request: Request, admin=Depends(require_
         ingest.abort_upload(conn, data_dir, analysis_id)
         audit(conn, admin["id"], "analysis_failed", f"analysis {analysis_id}: upload cancelled by the browser")
         raise HTTPException(status_code=400, detail="Upload cancelled.") from None
+    except (OSError, sqlite3.OperationalError) as exc:    # e.g. disk full
+        ingest.abort_upload(conn, data_dir, analysis_id)
+        audit(conn, admin["id"], "analysis_failed", f"analysis {analysis_id}: upload not stored: {exc}"[:1000])
+        raise HTTPException(status_code=500, detail=f"Could not store the file: {exc}") from exc
     return {"stored": sink.name, "size": sink.size}
 
 

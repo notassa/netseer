@@ -4,6 +4,7 @@ Last updated: 2027-01-02
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2027-01-02] Fixed OWASP finding A10-1: a rejected upload with no open upload no longer deletes the session's stored captures, and a disk or database error during an upload is undone instead of leaving the session stuck on `uploading`.
 - [2027-01-02] Audited NetSeer against OWASP Top 10:2025. `forme/OWASP_AUDIT.md` records findings, fixes and acceptance checks. Priorities cover upload cleanup, deletion and reset recovery, first-admin setup, and HTTPS deployment.
 - [2027-01-02] One control script: `netseer.sh <start|stop|restart|status|log>`, linked as `netseer`; replaces `startnetseer.sh` and `stopnetseer.sh`; `start` runs in the background and leaves a running app alone; 702 of 703 tests passed; the other one fails only on the uncommitted `ai.html` wording and passes on a clean checkout
 - [2026-12-30] Copied the paired RAG and no-RAG evaluation script to `forme/scoring_cases.py` for report evidence. Verified it matches the source byte for byte.

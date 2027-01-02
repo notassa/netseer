@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -281,6 +282,53 @@ def test_file_over_cap_is_rejected_mid_stream_and_removed(client, tmp_path, monk
     conn = db.connect(client.app.state.db_path)
     assert conn.execute("SELECT COUNT(*) FROM analyses").fetchone()[0] == 0
     assert not (client.app.state.data_dir / "pcaps" / str(aid)).exists()
+
+
+def _done_session(client, tmp_path):
+    """Admin headers, capture bytes, and a finished session holding a.pcap with its DB connection and folder."""
+    headers = admin(client)
+    data = pcapgen.demo_part_a(tmp_path / "a.pcap").read_bytes()
+    aid = upload(client, [("a.pcap", data)], analyse=False)
+    conn = db.connect(client.app.state.db_path)
+    conn.execute("UPDATE analyses SET status = 'done' WHERE id = ?", (aid,))
+    return headers, data, aid, conn, client.app.state.data_dir / "pcaps" / str(aid)
+
+
+def _assert_untouched(conn, folder, data):
+    assert [p.name for p in folder.iterdir()] == ["a.pcap"]
+    assert (folder / "a.pcap").read_bytes() == data
+    assert [r[0] for r in conn.execute("SELECT filename FROM analysis_files")] == ["a.pcap"]
+    assert conn.execute("SELECT status FROM analyses").fetchone()[0] == "done"
+
+
+def test_upload_that_is_not_open_keeps_existing_captures(client, tmp_path):
+    headers, data, aid, conn, folder = _done_session(client, tmp_path)
+    r = client.put(f"/api/analyses/{aid}/file", content=data, headers=headers)
+    assert r.status_code == 400 and "not open" in r.json()["detail"]
+    _assert_untouched(conn, folder, data)
+
+
+def test_repeated_failed_upload_keeps_existing_captures(client, tmp_path):
+    headers, data, aid, conn, folder = _done_session(client, tmp_path)
+    bad = b"MZ not a capture"
+    client.post("/api/uploads", json={"name": "b.pcap", "size": len(bad), "analysis_id": aid}, headers=headers)
+    for _ in range(2):                                   # the first failure closes the upload; the second finds none open
+        assert client.put(f"/api/analyses/{aid}/file", content=bad, headers=headers).status_code == 400
+        _assert_untouched(conn, folder, data)
+
+
+@pytest.mark.parametrize("step, error", [("write", OSError(28, "No space left on device")),
+                                         ("finish", sqlite3.OperationalError("database or disk is full"))])
+def test_storage_error_undoes_the_upload(client, tmp_path, monkeypatch, step, error):
+    headers, data, aid, conn, folder = _done_session(client, tmp_path)
+
+    def fail(*args):
+        raise error
+    monkeypatch.setattr(ingest.FileSink, step, fail)
+    client.post("/api/uploads", json={"name": "b.pcap", "size": len(data), "analysis_id": aid}, headers=headers)
+    r = client.put(f"/api/analyses/{aid}/file", content=data, headers=headers)
+    assert r.status_code == 500 and "Could not store" in r.json()["detail"]
+    _assert_untouched(conn, folder, data)
 
 
 def test_announced_size_over_cap_is_refused(client):

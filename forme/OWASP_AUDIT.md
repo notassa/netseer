@@ -186,6 +186,8 @@ Admins can clear audit tabs. Factory reset deletes audit rows before writing a n
 
 ### A10-1 · P1 · Code · Upload failure cleanup can delete existing captures
 
+**Status 2027-01-02: main defect fixed.** Cleanup does nothing when no upload is open, and storage errors undo the upload. Still open: staged files with publish after validation, one writer per upload, and partial files left by a crash.
+
 The upload handler calls `abort_upload` for any `IngestError` during sink construction or streaming. If no reservation exists, the sink rejects the request. Cleanup treats the absent reservation like a new session and unconditionally removes the capture directory. The DB delete in that branch checks `status = 'uploading'`. The filesystem removal has no equivalent guard. With admin access and valid CSRF, a stale or invalid upload can therefore leave a valid analysis row pointing to missing captures. The handler also leaves generic I/O errors outside its cleanup branches. [Request handling](../netseer/src/api/routers/network.py#L128-L150), [sink creation](../netseer/src/engine/ingest.py#L183-L195), [cleanup](../netseer/src/engine/ingest.py#L242-L251)
 
 **Fix.** Make cleanup a no-op for absent or stale reservations. Tie abort to the acquired upload attempt and remove only its temporary file. Publish only a fully validated file. Let one writer acquire a reservation. Handle I/O failure and cancellation through the same attempt-scoped cleanup. Review startup recovery for abandoned staged files.
