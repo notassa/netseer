@@ -3,7 +3,7 @@
 {% from "macros.html" import band_chip, page_tabs, score_bar %}
 {% block content %}
 <h1>Evaluation</h1>
-<p class="muted">Keyword coverage (completeness proxy) is an automatic text check: the share of required case facts an explanation mentions. It does not measure factual accuracy.</p>
+<p class="muted">Keyword coverage (completeness) is an automatic text check: the share of required case facts an explanation mentions. It does not measure factual accuracy.</p>
 {{ page_tabs("Evaluation tabs", [("/evaluation", "Saved explanations", none, tab == "saved"),
                                   ("/evaluation?tab=compare", "Controlled comparison", none, tab == "compare")]) }}
 

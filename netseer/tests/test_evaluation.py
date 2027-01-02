@@ -47,7 +47,7 @@ def test_no_file_shows_empty_state(client):
 def test_completeness_note_is_visible_and_guide_collapsed(client):
     do_setup(client)
     login(client)
-    note = "Keyword coverage (completeness proxy) is an automatic text check: the share of required case facts an explanation mentions. It does not measure factual accuracy."
+    note = "Keyword coverage (completeness) is an automatic text check: the share of required case facts an explanation mentions. It does not measure factual accuracy."
     empty = client.get("/evaluation?tab=compare").text
     write(client, json.dumps(result(model("llama3.2:3b"))))
     full = client.get("/evaluation?tab=compare").text
@@ -254,7 +254,7 @@ def test_no_saved_explanations_shows_empty_state(case):
     assert "No saved case explanations yet." in page.text
 
 
-NOTE = "Keyword coverage (completeness proxy) is an automatic text check: the share of required case facts an explanation mentions. It does not measure factual accuracy."
+NOTE = "Keyword coverage (completeness) is an automatic text check: the share of required case facts an explanation mentions. It does not measure factual accuracy."
 
 
 def test_compare_tab_has_no_saved_explanations(case):

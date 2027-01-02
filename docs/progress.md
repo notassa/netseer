@@ -4,6 +4,7 @@ Last updated: 2027-01-02
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2027-01-02] Evaluation page label matches the AI page: "Keyword coverage (completeness)"; all 725 tests passed
 - [2027-01-02] AI page label shortened to "Keyword coverage (completeness)" (owner's edit); its test and CONCEPTS follow; all 725 tests passed
 - [2027-01-02] Fixed OWASP finding A10-2: Delete and Detonate refuse while an analysis runs or a live session is open, and a failed file removal keeps the session (or accounts) for a retry instead of reporting success; 724 of 725 tests passed; the other one fails only on the uncommitted `ai.html` wording and passes on a clean export
 - [2027-01-02] Fixed OWASP finding A10-1: a rejected upload with no open upload no longer deletes the session's stored captures, and a disk or database error during an upload is undone instead of leaving the session stuck on `uploading`.

@@ -2,6 +2,9 @@
 
 Why past choices were made. Search it before changing a behaviour. `docs/CONCEPTS.md` wins when they disagree. Owner questions still open are listed in `docs/RAD-PLAN.md`.
 
+## Keyword coverage label (owner, 2027-01-02)
+- **"Keyword coverage (completeness)"** on the AI and Evaluation pages replaces "(completeness proxy)" from 2026-12-29. Formula and 0.80 target stay, and the Evaluation page still says it is a text check, not factual accuracy.
+
 ## One control script (owner, 2027-01-02)
 - **`netseer.sh <start|stop|restart|status|log>`** replaces the two scripts, which held the same stop code twice. `./netseer` is not possible: `netseer/` is the package folder.
 - **`start` leaves a running app alone,** so it cannot end an open live session by accident. Use `restart` after code changes.
