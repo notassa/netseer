@@ -2,6 +2,10 @@
 
 Why past choices were made. Search it before changing a behaviour. `docs/CONCEPTS.md` wins when they disagree. Owner questions still open are listed in `docs/RAD-PLAN.md`.
 
+## One control script (owner, 2027-01-02)
+- **`netseer.sh <start|stop|restart|status|log>`** replaces the two scripts, which held the same stop code twice. `./netseer` is not possible: `netseer/` is the package folder.
+- **`start` leaves a running app alone,** so it cannot end an open live session by accident. Use `restart` after code changes.
+
 ## Saved explanations follow the selected analysis (owner, 2026-12-29)
 - **AI page:** with no analysis selected it asks for one. This replaces the list of the 10 latest explanations of all analyses (2026-12-28).
 - **Evaluation → Saved explanations:** the selected analysis only, including the mean per model, so there is no mean across analyses any more. The header picker is shown on this page. The controlled comparison comes from one file and does not follow the picker.

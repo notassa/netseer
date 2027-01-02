@@ -82,7 +82,7 @@ For anything that needs root (apt installs, `suricata-update`, files under `/etc
 ## Environment
 - Ubuntu Server 24.04, user `netseer`, host 192.168.100.24 (LAN). Repo at `~/FYP2_netseer`.
 - Python venv: `~/FYP2_netseer/.venv` (`. .venv/bin/activate`).
-- App: `./startnetseer.sh` from the repo root restarts it (runs the stop steps of `./stopnetseer.sh` first, then `uvicorn` on `0.0.0.0:8000` with the `suricata` group; output also goes to `netseer.log` in the repo root); `./stopnetseer.sh` stops it, its open live sessions and any leftover Suricata/mergecap/tcpdump; also reachable over Tailscale at `100.68.136.34:8000`. It uses the real database and needs a restart after Python changes. The orchestrator does not start, stop or restart it unless the owner asks. Never run the app as root.
+- App: `./netseer.sh <start|stop|restart|status|log>` from the repo root, or `netseer <command>` from anywhere (symlink `~/.local/bin/netseer`, on this machine only). `start` runs `uvicorn` on `0.0.0.0:8000` with the `suricata` group in the background, output in `netseer.log` in the repo root, and changes nothing if the app already runs; `stop` stops it, its open live sessions and any leftover Suricata/mergecap/tcpdump; `restart` does both; `status` and `log` only read. Also reachable over Tailscale at `100.68.136.34:8000`. It uses the real database and needs a restart after Python changes. The orchestrator does not start, stop or restart it unless the owner asks. Never run the app as root.
 - Ollama on `localhost:11434`, model `llama3.2:3b`. CPU only (i5-9600T), about 1.5 min per explanation.
 - NICs: `eno1` = LAN, `enxec1ac300527e` = switch mirror port (see `docs/PROTOTYPE-BRIEF.md` §3a).
 - opencode v2.3.2 (`~/.opencode/bin/opencode`), DeepSeek credentials stored.

@@ -1,9 +1,10 @@
 # NetSeer — progress
 
-Last updated: 2026-12-30
+Last updated: 2027-01-02
 
 ## Change log
 Format: `[YYYY-MM-DD] change`, newest first. One line per finished task. Details: `docs/history/build-record.md`, `docs/history/decisions.md`, `report/WRITEUP.md` §8 (Tables 4.12/4.13), `docs/PROTOTYPE-BRIEF.md` §3a (environment).
+- [2027-01-02] One control script: `netseer.sh <start|stop|restart|status|log>`, linked as `netseer`; replaces `startnetseer.sh` and `stopnetseer.sh`; `start` runs in the background and leaves a running app alone; 702 of 703 tests passed; the other one fails only on the uncommitted `ai.html` wording and passes on a clean checkout
 - [2026-12-30] Copied the paired RAG and no-RAG evaluation script to `forme/scoring_cases.py` for report evidence. Verified it matches the source byte for byte.
 - [2026-12-30] Verifier no longer flags a time window that ends at the next full minute (03:06:59 → "03:03 to 03:07"); other rounded times are still flagged; verifier version 6; 695 tests
 - [2026-12-30] Cases table no longer cut off on the right at window widths under about 1,330 px: the preview takes a quarter of the width instead of a third and shows only from 1270 px; 694 tests

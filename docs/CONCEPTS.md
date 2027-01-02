@@ -251,7 +251,7 @@ Still open: fill Table 4.12 statuses and the Table 4.13 numbers after building; 
   4. **Every live session (start → stop) is its own analysis record**, even on the same network.
   5. **Reprocess** (admin, stopped or failed session): rebuilds alerts, devices, groups, cases and scores from the stored eve.json and keeps device types. Suricata does not run, so no new detections appear; saved AI explanations are replaced. It cannot be stopped; a failed or interrupted run can be retried.
 - If a link drops while running, the session returns to `waiting_interfaces` and shows a banner. Data collected so far is kept.
-- **Stopping NetSeer stops everything it started.** On shutdown (`./stopnetseer.sh`, Ctrl-C) every open live session is stopped as if Stop was pressed (unit stopped, remaining eve.json read, status `stopped`). A session left open by a crash is closed the same way at the next start; it never resumes silently. Offline tools (Suricata, mergecap, tcpdump) run under `setpriv --pdeathsig TERM`, so they end even when the app is killed.
+- **Stopping NetSeer stops everything it started.** On shutdown (`netseer stop` or `netseer restart`, script `netseer.sh`) every open live session is stopped as if Stop was pressed (unit stopped, remaining eve.json read, status `stopped`). A session left open by a crash is closed the same way at the next start; it never resumes silently. Offline tools (Suricata, mergecap, tcpdump) run under `setpriv --pdeathsig TERM`, so they end even when the app is killed.
 
 ### A14. Device attribution
 Seven types, shown as evidence. The values are not used in any score (A5.2):

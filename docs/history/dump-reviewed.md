@@ -3,6 +3,7 @@
 Newest first. The five newest stay in `dump.md`; move the oldest one here when a new one is added.
 
 ## Parked until the report is submitted
+- [2026-12-28] next: AI page Regenerate button and Completeness score → built, 641 tests passed, browser check passed on a database copy with a stub model; not tried on the running app or with the real model → this commit
 - [2026-12-28] idea (chat): redesign Home, with charts → approved, built, 635 tests passed, browser check passed on a database copy; not tried on the running app → this commit
 - [2026-12-28] idea (chat): redesign AI and Evaluation again → approved, both built, 630 tests passed, browser check passed on a database copy; not tried on the running app → this commit
 - [2026-12-28] next 1-3: Network Offline / Live tabs, port choice pop-up, Other (N ports) → all three built, 620 tests passed, browser check passed on a database copy; not tried on the running app → this commit

@@ -182,7 +182,7 @@ Reference script (read-only): `~/netseer-data/evidence/acp-l1-window/ref_l1.py <
 3. Live refresh: rows update and an open row stays open. If this is only simulated, say so.
 4. AIT scan case, on a copy of `~/netseer-data/evidence/acp-scan-case/rerun-nonoise.db`, analysis 18: one "Web Application Attack" finding on `172.19.130.68` links both scan cases.
 5. Docs: remove "approved, not built" in CONCEPTS A0, A2, A4 and A10; update PROTOTYPE-BRIEF §5, §6b and §9; add lines to `docs/progress.md` and `docs/history/build-record.md`; update "Now" in `docs/README.md`.
-6. Commit per ticket and push, as the repo rules say. Tell the owner to restart the app with `./startnetseer.sh`, and that each older analysis rebuilds once when first opened.
+6. Commit per ticket and push, as the repo rules say. Tell the owner to restart the app with `netseer restart`, and that each older analysis rebuilds once when first opened.
 
 ## What not to claim
 
