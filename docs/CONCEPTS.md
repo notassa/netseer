@@ -231,11 +231,11 @@ Still open: fill Table 4.12 statuses and the Table 4.13 numbers after building; 
 - Only the Admin can create, reset or delete the User. The Admin account can't be deleted from the UI.
 - **Logout** invalidates the session and redirects to `/login`.
 - Theme preference is stored per account.
-- **Detonate (factory reset):** the Admin can wipe every analysis with its stored pcap/eve files, both accounts, settings, API keys and logs, returning NetSeer to first launch. Needs the Admin password and the typed word DETONATE; refused while an analysis runs. One audit entry (`netseer_detonated`, with IP/MAC) is kept.
+- **Detonate (factory reset):** the Admin can wipe every analysis with its stored pcap/eve files, both accounts, settings, API keys and logs, returning NetSeer to first launch. Needs the Admin password and the typed word DETONATE; refused while an analysis runs or a live session is open. Files are removed first: if one cannot be removed, accounts and sessions stay, the error is shown and Detonate can be retried. One audit entry (`netseer_detonated`, with IP/MAC) is kept.
 
 ### A13. Analyses & network selection
 - **Analysis** = one stored unit of work with: id, name, mode (`offline` | `live`), status, timestamps, files or interfaces, and counts.
-  - Auto names: `Offline — <first file> (+N) — <YYYY-MM-DD HH:MM>`, `Live — <mirror NIC> — <start time>`. Users can rename; the admin can delete.
+  - Auto names: `Offline — <first file> (+N) — <YYYY-MM-DD HH:MM>`, `Live — <mirror NIC> — <start time>`. Users can rename; the admin can delete. Delete is refused while the analysis runs or its live session is open; if a stored file cannot be removed the session stays (audited as `delete_failed`) and Delete can be retried. Uploads and starts wait while a delete runs.
 - **Network selection:** if no analysis is selected, the Network page asks for the mode.
 - **Offline flow:**
   1. Upload **one** pcap/pcapng at a time, picked or dropped on the upload form (a drop only selects the file; several files or a folder are refused) (validated: a real pcap/pcapng file header, not only the magic bytes, and a **SHA-256 not already stored** in any analysis, so each capture is kept once) into a **session**: a new one or an existing offline session. "Analyse after upload" keeps its last state in the browser. The admin can **delete any file** of a session: its results are cleared and it waits as `pending` for Analyse; deleting the last file deletes the session.

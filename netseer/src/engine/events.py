@@ -33,6 +33,7 @@ EVENTS: dict[str, tuple[str, str, str]] = {
     "analysis_note": ("process", "info", "Note saved"),
     "case_review": ("process", "info", "Case status saved"),
     "analysis_deleted": ("process", "warning", "Analysis deleted"),
+    "delete_failed": ("process", "error", "Stored files could not be deleted"),
     "analysis_expired": ("process", "warning", "Analysis deleted by data retention"),
     "retention_error": ("process", "error", "Data retention could not delete an analysis"),
     "analysis_kept": ("process", "info", "Data retention exemption changed"),

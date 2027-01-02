@@ -29,6 +29,26 @@ def test_default_is_90_days():
     assert setting_defaults()["retention_days"] == 90 == retention.MIN_DAYS
 
 
+def test_failed_file_removal_is_reported_and_retried(conn, tmp_path, monkeypatch):  # noqa: F811
+    _add(conn, 10, 91)
+    files = ingest.pcap_dir(tmp_path, 10)
+    files.mkdir(parents=True)
+    (files / "a.pcap").write_bytes(b"x")
+
+    def deny(*_a, **_k):
+        raise PermissionError(13, "Permission denied")
+    monkeypatch.setattr(ingest.shutil, "rmtree", deny)
+    assert retention.sweep(conn, tmp_path) == 0
+    assert _ids(conn) == [10] and files.exists()
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'retention_error'").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'analysis_expired'").fetchone()[0] == 0
+
+    monkeypatch.undo()
+    assert retention.sweep(conn, tmp_path) == 1
+    assert _ids(conn) == [] and not files.exists()
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'analysis_expired'").fetchone()[0] == 1
+
+
 def test_sweep_deletes_only_expired_sessions(conn, tmp_path):  # noqa: F811
     _add(conn, 10, 91)                                    # expired
     _add(conn, 11, 89)                                    # too young

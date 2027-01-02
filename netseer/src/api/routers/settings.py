@@ -309,10 +309,6 @@ def reset_user(
 def detonate(request: Request, password: str = Form(""), confirm: str = Form(""), admin=Depends(require_admin),
              conn: sqlite3.Connection = Depends(get_db)):
     """Factory reset (CONCEPTS A12): wipe every analysis, file, account, setting and log; back to first launch."""
-    busy = conn.execute(f"SELECT 1 FROM analyses WHERE status IN ({','.join('?' * len(ingest.ACTIVE_STATUSES))})",
-                        ingest.ACTIVE_STATUSES).fetchone()
-    if busy:
-        return redirect("/settings?tab=maintenance#tab-detonate", "error", "An analysis is still running. Wait for it to finish before detonating.")
     if confirm.strip() != "DETONATE":
         return redirect("/settings?tab=maintenance#tab-detonate", "error", "Type DETONATE to confirm.")
     try:
@@ -320,7 +316,10 @@ def detonate(request: Request, password: str = Form(""), confirm: str = Form("")
     except auth.AuthError as exc:
         return redirect("/settings?tab=maintenance#tab-detonate", "error", f"Detonate refused: {exc}")
     ip, mac = who(request)
-    ingest.detonate(conn, request.app.state.data_dir)
+    try:
+        ingest.detonate(conn, request.app.state.data_dir)
+    except ingest.IngestError as exc:
+        return redirect("/settings?tab=maintenance#tab-detonate", "error", str(exc))
     audit(conn, None, "netseer_detonated", f"factory reset by administrator '{admin['username']}'", ip, mac)
     request.app.state.admin_exists = False
     response = RedirectResponse("/setup", status_code=303)

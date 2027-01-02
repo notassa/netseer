@@ -5,6 +5,7 @@ Status flow: queued → running_suricata → processing → awaiting_attribution
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -31,12 +32,15 @@ from netseer.src.engine.oui import sll_macs, vendor_for
 
 PCAP_MAGICS = {bytes.fromhex(m) for m in ("d4c3b2a1", "a1b2c3d4", "4d3cb2a1", "a1b23c4d", "0a0d0d0a")}
 ACTIVE_STATUSES = ("uploading", "queued", "running_suricata", "processing")
+OPEN_STATES = ("waiting_interfaces", "waiting_traffic", "ready", "running")  # live session statuses that are still open
+BUSY_STATUSES = ACTIVE_STATUSES + OPEN_STATES
 CHUNK = 1 << 20
 EVE_FIRST_LINE_MAX = 1 << 20       # cap on the first eve.json line buffered for validation
 DELETE_BATCH = 5000
 
 _run_lock = threading.Lock()     # one Suricata run at a time: rule loading alone needs ~1 GB RAM
 _progress_lock = threading.Lock()
+_state_lock = threading.RLock()
 PROGRESS: dict[int, dict] = {}
 _expected: dict[int, tuple[str, int, str | None]] = {}  # open uploads: id → (file name, size, previous status)
 _stop: set[int] = set()          # analyses whose run the administrator stopped
@@ -44,6 +48,29 @@ _stop: set[int] = set()          # analyses whose run the administrator stopped
 
 class IngestError(ValueError):
     """A user-facing ingest failure (bad file, size cap, tool error)."""
+
+
+def exclusive(fn):
+    """Run `fn` holding the state lock: a start and a delete never overlap; a start waits for a delete to
+    end and then sees the row gone."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with _state_lock:
+            return fn(*args, **kwargs)
+    return wrapper
+
+
+def _remove_files(conn: sqlite3.Connection, paths: Iterable[Path], retry: str) -> None:
+    """Remove files and folders; one already gone is fine. A failure is audited and raised, never hidden."""
+    try:
+        for path in paths:
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
+    except OSError as exc:
+        db.audit(conn, None, "delete_failed", str(exc)[:500])
+        raise IngestError(f"Some stored files could not be removed ({exc.strerror}). {retry}") from exc
 
 
 class Stopped(IngestError):
@@ -136,6 +163,7 @@ def _require_free(data_dir: Path, needed: float) -> None:
                           f"{needed / (1 << 30):.1f} GB needed. Delete old analyses first.")
 
 
+@exclusive
 def begin_upload(conn: sqlite3.Connection, data_dir: Path, name: str, size: int, max_file_bytes: int,
                  analysis_id: int | None = None, session_name: str | None = None) -> int:
     """Open a one-file upload into a new session or an existing offline session; return the analysis id.
@@ -534,19 +562,21 @@ def mark_interrupted(conn: sqlite3.Connection, data_dir: Path) -> None:
         db.audit(conn, None, "analysis_interrupted", f"analysis {row['id']}: NetSeer restarted during the job")
 
 
+@exclusive
 def delete_analysis(conn: sqlite3.Connection, data_dir: Path, analysis_id: int, force: bool = False) -> None:
     """Delete an analysis, its rows (cascade) and its stored captures and Suricata output.
 
-    The two largest result tables are deleted in autocommit batches so a delete does not hold the write
-    lock for one long transaction; an interruption marks the row failed and the next Delete retries.
+    Files go first, so a failed removal keeps the row and Delete can be retried. The two largest result
+    tables are deleted in autocommit batches so a delete does not hold the write lock for one long
+    transaction; an interruption marks the row failed and the next Delete retries.
     """
-    row = conn.execute("SELECT status FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
-    if row is None:
+    if conn.execute("SELECT 1 FROM analyses WHERE id = ?", (analysis_id,)).fetchone() is None:
         raise IngestError("No such analysis.")
-    if row["status"] in ACTIVE_STATUSES and not force:
-        raise IngestError("This analysis is still running. Wait for it to finish before deleting it.")
-    conn.execute("UPDATE analyses SET status = 'failed', error = 'Deleting was interrupted; press Delete again.' "
-                 "WHERE id = ?", (analysis_id,))
+    guard = "" if force else f" AND status NOT IN ({','.join('?' * len(BUSY_STATUSES))})"
+    if conn.execute("UPDATE analyses SET status = 'failed', error = 'Deleting was interrupted; press Delete again.' "
+                    "WHERE id = ?" + guard, (analysis_id, *(() if force else BUSY_STATUSES))).rowcount == 0:
+        raise IngestError("This analysis is still running. Stop it or wait for it to finish before deleting it.")
+    _remove_files(conn, (pcap_dir(data_dir, analysis_id), eve_dir(data_dir, analysis_id)), "Press Delete again.")
     for table in ("alerts", "alert_groups"):
         while True:
             cur = conn.execute(f"DELETE FROM {table} WHERE id IN "
@@ -557,10 +587,9 @@ def delete_analysis(conn: sqlite3.Connection, data_dir: Path, analysis_id: int, 
             time.sleep(0.15)  # SQLite's busy handler polls at most every 100 ms, so waiting writers need a gap that long
     conn.execute("DELETE FROM analyses WHERE id = ?", (analysis_id,))
     conn.execute("DELETE FROM settings WHERE key IN (?, ?)", (f"lan_cidrs:{analysis_id}", f"reprocess_devices:{analysis_id}"))
-    shutil.rmtree(pcap_dir(data_dir, analysis_id), ignore_errors=True)
-    shutil.rmtree(eve_dir(data_dir, analysis_id), ignore_errors=True)
 
 
+@exclusive
 def delete_file(conn: sqlite3.Connection, data_dir: Path, analysis_id: int, filename: str) -> bool:
     """Remove one capture from an offline session: its results are cleared and it waits as `pending` for
     Analyse. Deleting the last file deletes the session; returns True then."""
@@ -569,10 +598,11 @@ def delete_file(conn: sqlite3.Connection, data_dir: Path, analysis_id: int, file
         raise IngestError("No such offline session.")
     if row["status"] in ACTIVE_STATUSES:
         raise IngestError("This session is busy (uploading or analysing). Wait for it to finish.")
-    if conn.execute("DELETE FROM analysis_files WHERE analysis_id = ? AND filename = ?",
-                    (analysis_id, filename)).rowcount == 0:
-        raise IngestError("No such file in this session.")
-    (pcap_dir(data_dir, analysis_id) / filename).unlink(missing_ok=True)
+    if not conn.execute("SELECT 1 FROM analysis_files WHERE analysis_id = ? AND filename = ?",
+                        (analysis_id, filename)).fetchone():
+        raise IngestError("No such file in this session.")  # filename is form input: touch no file before this
+    _remove_files(conn, (eve_dir(data_dir, analysis_id), pcap_dir(data_dir, analysis_id) / filename), "Press Delete again.")
+    conn.execute("DELETE FROM analysis_files WHERE analysis_id = ? AND filename = ?", (analysis_id, filename))
     if not conn.execute("SELECT 1 FROM analysis_files WHERE analysis_id = ?", (analysis_id,)).fetchone():
         delete_analysis(conn, data_dir, analysis_id)
         return True
@@ -580,7 +610,6 @@ def delete_file(conn: sqlite3.Connection, data_dir: Path, analysis_id: int, file
     conn.execute("DELETE FROM analysis_info WHERE analysis_id = ? AND kind = 'capture'", (analysis_id,))
     conn.execute("UPDATE analyses SET status = 'pending', error = NULL, started_at = NULL, stopped_at = NULL "
                  "WHERE id = ?", (analysis_id,))
-    shutil.rmtree(eve_dir(data_dir, analysis_id), ignore_errors=True)
     return False
 
 
@@ -596,6 +625,7 @@ def _clear_results(conn: sqlite3.Connection, analysis_id: int, commit: bool = Tr
         conn.execute("COMMIT")
 
 
+@exclusive
 def reset_analysis(conn: sqlite3.Connection, data_dir: Path, analysis_id: int) -> None:
     """Clear an analysis's results so its stored captures can be analysed again; leaves it queued.
 
@@ -623,18 +653,24 @@ def reset_analysis(conn: sqlite3.Connection, data_dir: Path, analysis_id: int) -
     set_progress(analysis_id, "queued")
 
 
+@exclusive
 def detonate(conn: sqlite3.Connection, data_dir: Path) -> None:
-    """Factory reset: delete every row and every stored capture/eve file (keeps .gitkeep)."""
+    """Factory reset: delete every row and every stored capture/eve file (keeps .gitkeep).
+
+    Refuses while any analysis or live session is busy. Files go first, so a failed removal keeps the
+    accounts and sessions and detonate can be run again.
+    """
+    marks = ",".join("?" * len(BUSY_STATUSES))
+    if conn.execute(f"SELECT 1 FROM analyses WHERE status IN ({marks})", BUSY_STATUSES).fetchone():
+        raise IngestError("An analysis or live session is still running. Stop it or wait for it to finish before detonating.")
+    _remove_files(conn, [c for sub in ("pcaps", "eves") for c in (Path(data_dir) / sub).glob("*") if c.name != ".gitkeep"],
+                  "Accounts and sessions are kept; detonate again.")
     conn.execute("BEGIN")
     for table in ("analyses", "interpretations", "sessions", "users", "login_attempts", "audit_log",
                   "settings", "api_keys", "ti_cache", "ip_names"):
         conn.execute(f"DELETE FROM {table}")      # analyses cascades to files, alerts, devices, groups, cases
     conn.execute("COMMIT")
     conn.execute("VACUUM")
-    for sub in ("pcaps", "eves"):
-        for child in (Path(data_dir) / sub).glob("*"):
-            if child.name != ".gitkeep":
-                shutil.rmtree(child) if child.is_dir() else child.unlink()
     with _progress_lock:
         PROGRESS.clear()
     _expected.clear()

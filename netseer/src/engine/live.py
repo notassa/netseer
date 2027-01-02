@@ -23,13 +23,12 @@ from netseer.src.database import db
 from netseer.src.engine import discovery, oui, ti
 from netseer.src.engine.acp import run_acp
 from netseer.src.engine.evidence import NetEvidence
-from netseer.src.engine.ingest import PROGRESS, _clear_results, _progress_lock, _run_lock, classification_file, eve_dir, set_progress
+from netseer.src.engine.ingest import OPEN_STATES, PROGRESS, _clear_results, _progress_lock, _run_lock, classification_file, eve_dir, exclusive, set_progress
 from netseer.src.engine.logger import EveLogger, canonical_ip, load_classtypes, own_identity, parse_networks, process_eve_file
 from netseer.src.engine.networks import run_discovery
 
 SYS_NET = Path("/sys/class/net")
 POLL_S = 5                            # state polls; waiting_traffic needs rx_packets to rise between two of them
-OPEN_STATES = ("waiting_interfaces", "waiting_traffic", "ready", "running")
 MESSAGES = {
     "waiting_interfaces": "Waiting for both network links: check the cables of {mirror} (mirror) and {lan} (LAN).",
     "waiting_traffic": "Waiting for traffic on {mirror}: check the switch mirror (SPAN) port.",
@@ -127,6 +126,7 @@ def own_ips(conn, lan_if: str | None) -> frozenset[str]:
     return frozenset(out)
 
 
+@exclusive
 def create_session(conn, mirror: str, lan: str, sys_net: Path = SYS_NET) -> int:
     """Open a new live session (one analysis record per session) in waiting_interfaces, adopting the LAN NIC's subnet."""
     names = {n["name"]: n for n in interfaces(sys_net)}
@@ -401,6 +401,7 @@ def can_control(nic: str) -> bool:
     return r.returncode == 0
 
 
+@exclusive
 def begin_reprocess(conn, data_dir: Path, analysis_id: int) -> None:
     """Claim a stopped or failed live session for rebuilding from its stored eve.json (no Suricata run)."""
     eve = eve_dir(data_dir, analysis_id) / "eve.json"

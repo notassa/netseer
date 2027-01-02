@@ -196,6 +196,8 @@ The upload handler calls `abort_upload` for any `IngestError` during sink constr
 
 ### A10-2 · P1 · Code · Destructive operations can report success with surviving data or active capture state
 
+**Status 2027-01-02: fixed.** Delete and Detonate refuse while a job runs or a live session is open, under one lock shared with starts. Files are removed before rows, so a failed removal is shown, audited and retryable. Not covered: a vendor or threat-intelligence lookup still running after its job ended.
+
 `delete_analysis` removes DB records before deleting directories and ignores filesystem errors. Retention calls that helper and records expiry on return. Detonate commits table deletion before file cleanup and checks offline work states only. A running live session uses separate states. Reset may remove the session state the stop path needs. These paths can leave private files behind or fail after irreversible DB work. [Delete sequence](../netseer/src/engine/ingest.py#L530-L554), [retention caller](../netseer/src/engine/retention.py#L33-L49), [reset guard](../netseer/src/api/routers/settings.py#L308-L328), [wipe sequence](../netseer/src/engine/ingest.py#L619-L633), [live stop dependency](../netseer/src/engine/live.py#L218-L238)
 
 **Fix.** Guard deletion and reset against active capture and jobs under the same coordination boundary used for starts. Require a confirmed stop before erasing stop state. Make filesystem failure visible and recoverable, for example by retaining enough deletion state to retry. Report success only after the intended data and processes are gone.

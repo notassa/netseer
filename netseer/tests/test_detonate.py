@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from netseer.src.database import db
+from netseer.src.engine import ingest
 from netseer.tests import pcapgen
 from netseer.tests.test_auth import ADMIN_PW, USER_PW, csrf, do_setup, login
 from netseer.tests.test_ingest import upload
@@ -29,6 +30,36 @@ def loaded(client, tmp_path, monkeypatch):
 def detonate(client, password=ADMIN_PW, confirm="DETONATE"):
     return client.post("/settings/detonate", data={"csrf_token": csrf(client, "/settings"),
                                                    "password": password, "confirm": confirm})
+
+
+@pytest.mark.parametrize("status", ingest.OPEN_STATES)
+def test_detonate_refuses_while_a_live_session_is_open(loaded, status):
+    client, conn = loaded
+    conn.execute("INSERT INTO analyses(name, mode, status, created_at) VALUES ('Live', 'live', ?, 'x')", (status,))
+    files = sorted(p.name for p in (client.app.state.data_dir / "pcaps").rglob("*"))
+    r = detonate(client)
+    assert r.status_code == 303 and "still running" in client.get(r.headers["location"]).text
+    assert conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 2
+    assert conn.execute("SELECT COUNT(*) FROM analyses").fetchone()[0] == 2
+    assert sorted(p.name for p in (client.app.state.data_dir / "pcaps").rglob("*")) == files
+
+
+def test_detonate_failed_removal_keeps_accounts_and_retry_wipes(loaded, monkeypatch):
+    client, conn = loaded
+
+    def deny(*_a, **_k):
+        raise PermissionError(13, "Permission denied")
+    monkeypatch.setattr(ingest.shutil, "rmtree", deny)
+    r = detonate(client)
+    assert r.status_code == 303 and "could not be removed" in client.get(r.headers["location"]).text
+    assert conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 2
+    assert conn.execute("SELECT COUNT(*) FROM analyses").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'netseer_detonated'").fetchone()[0] == 0
+
+    monkeypatch.undo()
+    r = detonate(client)
+    assert r.status_code == 303 and r.headers["location"] == "/setup"
+    assert conn.execute("SELECT COUNT(*) FROM analyses").fetchone()[0] == 0
 
 
 def test_detonate_wipes_everything_and_returns_to_setup(loaded):

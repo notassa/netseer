@@ -216,6 +216,105 @@ def test_interrupted_delete_marks_failed_then_retry_succeeds(conn, tmp_path, mon
     assert conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (aid,)).fetchone()[0] == 0
 
 
+def _stored(conn, tmp_path, status, mode="offline", files=1):
+    """One stored offline session with `files` captures, forced to `status` (and `mode`)."""
+    parts = [pcapgen.demo_part_a(tmp_path / "a.pcap"), pcapgen.demo_part_b(tmp_path / "b.pcap")][:files]
+    aid = ingest.create_offline_analysis(conn, tmp_path / "data", [(p.name, io.BytesIO(p.read_bytes())) for p in parts], 10**9)
+    conn.execute("UPDATE analyses SET status = ?, mode = ? WHERE id = ?", (status, mode, aid))
+    return aid
+
+
+def _deny_rmtree(monkeypatch):
+    def deny(*_a, **_k):
+        raise PermissionError(13, "Permission denied")
+    monkeypatch.setattr(ingest.shutil, "rmtree", deny)
+
+
+@pytest.mark.parametrize("status", ingest.BUSY_STATUSES)
+def test_delete_refuses_while_busy(conn, tmp_path, status):
+    aid = _stored(conn, tmp_path, status, mode="live" if status in ingest.OPEN_STATES else "offline")
+    _add_alerts(conn, aid, 2, "a")
+    with pytest.raises(ingest.IngestError, match="still running"):
+        ingest.delete_analysis(conn, tmp_path / "data", aid)
+    assert conn.execute("SELECT status FROM analyses WHERE id = ?", (aid,)).fetchone()[0] == status
+    assert (tmp_path / "data" / "pcaps" / str(aid) / "a.pcap").exists()
+    assert conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (aid,)).fetchone()[0] == 2
+    assert conn.execute("SELECT COUNT(*) FROM analysis_files WHERE analysis_id = ?", (aid,)).fetchone()[0] == 1
+
+
+def test_failed_removal_keeps_the_row_and_retry_succeeds(conn, tmp_path, monkeypatch):
+    aid = _stored(conn, tmp_path, "done")
+    _add_alerts(conn, aid, 2, "a")
+    _deny_rmtree(monkeypatch)
+    with pytest.raises(ingest.IngestError, match="could not be removed"):
+        ingest.delete_analysis(conn, tmp_path / "data", aid)
+    assert conn.execute("SELECT status FROM analyses WHERE id = ?", (aid,)).fetchone()[0] == "failed"
+    assert conn.execute("SELECT COUNT(*) FROM alerts WHERE analysis_id = ?", (aid,)).fetchone()[0] == 2
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'delete_failed'").fetchone()[0] == 1
+    assert (tmp_path / "data" / "pcaps" / str(aid)).exists()
+
+    monkeypatch.undo()
+    ingest.delete_analysis(conn, tmp_path / "data", aid)
+    assert conn.execute("SELECT COUNT(*) FROM analyses WHERE id = ?", (aid,)).fetchone()[0] == 0
+    assert not (tmp_path / "data" / "pcaps" / str(aid)).exists()
+
+
+def test_delete_file_failed_removal_keeps_the_row_and_retry_succeeds(conn, tmp_path, monkeypatch):
+    aid = _stored(conn, tmp_path, "done", files=2)
+    (tmp_path / "data" / "eves" / str(aid)).mkdir(parents=True)
+    _deny_rmtree(monkeypatch)
+    with pytest.raises(ingest.IngestError, match="could not be removed"):
+        ingest.delete_file(conn, tmp_path / "data", aid, "a.pcap")
+    assert conn.execute("SELECT COUNT(*) FROM analysis_files WHERE analysis_id = ? AND filename = 'a.pcap'",
+                        (aid,)).fetchone()[0] == 1
+
+    monkeypatch.undo()
+    assert ingest.delete_file(conn, tmp_path / "data", aid, "a.pcap") is False
+    assert conn.execute("SELECT COUNT(*) FROM analysis_files WHERE analysis_id = ?", (aid,)).fetchone()[0] == 1
+    assert not (tmp_path / "data" / "pcaps" / str(aid) / "a.pcap").exists()
+
+
+def test_delete_file_unknown_name_removes_nothing(conn, tmp_path):
+    aid = _stored(conn, tmp_path, "done", files=2)
+    (tmp_path / "data" / "pcaps" / "x").write_bytes(b"keep")
+    with pytest.raises(ingest.IngestError, match="No such file"):
+        ingest.delete_file(conn, tmp_path / "data", aid, "../x")
+    assert (tmp_path / "data" / "pcaps" / "x").exists()
+    assert (tmp_path / "data" / "pcaps" / str(aid) / "a.pcap").exists()
+
+
+def test_a_start_waits_for_a_delete_then_sees_the_row_gone(conn, tmp_path, monkeypatch):
+    import threading
+    aid = _stored(conn, tmp_path, "done")
+    inside, release = threading.Event(), threading.Event()
+    real = shutil.rmtree
+
+    def slow(*a, **k):
+        inside.set()
+        release.wait(5)
+        return real(*a, **k)
+    monkeypatch.setattr(ingest.shutil, "rmtree", slow)
+    result: dict = {}
+
+    def start():
+        c = db.connect(tmp_path / "i.db")
+        try:
+            ingest.reset_analysis(c, tmp_path / "data", aid)
+        except ingest.IngestError as exc:
+            result["error"] = str(exc)
+    deleter = threading.Thread(target=ingest.delete_analysis, args=(conn, tmp_path / "data", aid))
+    starter = threading.Thread(target=start)
+    deleter.start()
+    assert inside.wait(5)
+    starter.start()
+    starter.join(0.5)
+    assert starter.is_alive() and not result
+    release.set()
+    deleter.join(5)
+    starter.join(5)
+    assert result["error"] == "No such analysis."
+
+
 def upload(client, files: list[tuple[str, bytes]], chunk: int | None = None, analyse: bool = True,
            analysis_id: int | None = None):
     """Upload files one at a time into one session, like network.html (announce → PUT → start); return its id.
