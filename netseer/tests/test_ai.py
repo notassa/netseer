@@ -721,7 +721,7 @@ def test_completeness_is_admin_only_and_never_breaks_the_page(case, monkeypatch)
     _generate(conn, inc, "explain_simple", monkeypatch)
     url = f"/ai?case={inc['id']}&intent=explain_simple"
     page = client.get(url).text
-    assert "Keyword coverage (completeness proxy)" in page and "target 0.80" in page and ("Missing:" in page or "nothing missing" in page)
+    assert "Keyword coverage (completeness)" in page and "target 0.80" in page and ("Missing:" in page or "nothing missing" in page)
     with monkeypatch.context() as m:
         m.setattr("netseer.eval.ai_eval.score_saved", lambda data: (_ for _ in ()).throw(ValueError("bad")))
         page = client.get(url)

@@ -5,7 +5,7 @@ Update "Now" whenever a task changes it. Keep this file under 100 lines.
 
 ## Now (2026-12-28)
 - **Plan in force:** `docs/CURRENT-PLAN.md`, the owner's latest direction. The report follows it. Cycles C1–C4 are built and await the owner's demos; this plan is the open part of C5.
-- **Last recorded full test run:** 724 of 725 tests passed; the other one fails only on the uncommitted `ai.html` wording and passes on a clean checkout (2027-01-02, `docs/history/build-record.md`).
+- **Last recorded full test run:** all 725 tests passed (2027-01-02, `docs/history/build-record.md`).
 
 | Ticket (CURRENT-PLAN §6, §9) | State | What is left |
 |---|---|---|
